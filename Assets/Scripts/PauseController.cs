@@ -148,6 +148,7 @@ public class PauseController : MonoBehaviour
     /// </summary>
     public void LoadMainMenu()
     {
+        RunPersistence.SaveActiveRun();
         SetPaused(false);
         SceneManager.LoadScene("MainMenu");
     }

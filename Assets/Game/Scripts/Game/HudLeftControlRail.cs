@@ -25,6 +25,19 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const int QteBadgeTextureSize = 64;
     private const float QteBadgeCircleInset = 2f;
     private const string QteBadgeFontResourcePath = "BankGothicMediumSDF";
+    private const string StatusReadoutFontResourcePath = "BankGothicMediumSDF";
+    private const string RoutineReadoutObjectName = "CurrentRoutineReadout";
+    private const string RandomEventReadoutObjectName = "CurrentRandomEventReadout";
+    private const float StatusReadoutWidth = 370f;
+    private const float StatusReadoutHeight = 54f;
+    private const float SnapshotBodyWidth = 240f;
+    private const float SnapshotBodyHeight = 380f;
+    private const float SnapshotBodyVerticalOffset = 45f;
+    private const float RoutineReadoutBottomOffset = -28f;
+    private const float RandomEventReadoutBottomOffset = -86f;
+    private const int StatusReadoutTextureSize = 64;
+    private const float StatusReadoutCornerRadius = 14f;
+    private const float StatusReadoutBorderSize = 18f;
     private const float RailTopOffset = 100f;
     private const float RailItemSpacing = 116f;
     private const float SnapshotTopOffset = 84f;
@@ -35,12 +48,16 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const float LayerRowGap = 6f;
     private static readonly Dictionary<string, Sprite> LoadedIconSprites = new Dictionary<string, Sprite>();
     private static readonly Color QteBadgeColor = new Color(0.91f, 0.08f, 0.12f, 1f);
+    private static readonly Color RoutineReadoutColor = new Color(0.0f, 0.43f, 0.38f, 1f);
+    private static readonly Color RandomEventReadoutColor = new Color(0.82f, 0.11f, 0.14f, 1f);
     private static Sprite closeArrowSprite;
     private static Sprite qteBadgeSprite;
+    private static Sprite statusReadoutSprite;
 
     private Canvas hudCanvas;
     private RectTransform canvasRect;
     private RectTransform snapshotRect;
+    private RectTransform snapshotBodyImageRect;
     private RectTransform consoleRect;
     private RectTransform dayPanelRect;
     private RectTransform controlsRect;
@@ -58,6 +75,8 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private TextMeshProUGUI qteBadgeLabel;
     private Image eventCountBadgeBackground;
     private TextMeshProUGUI eventCountBadgeLabel;
+    private TextMeshProUGUI routineStatusLabel;
+    private TextMeshProUGUI randomEventStatusLabel;
     private LayerSelectionDropdownController layerDropdownController;
     private bool panelsAvailable;
     private bool snapshotOpen;
@@ -85,6 +104,9 @@ public sealed class HudLeftControlRail : MonoBehaviour
         hudCanvas = canvas;
         canvasRect = canvas != null ? canvas.transform as RectTransform : null;
         snapshotRect = snapshotPanel;
+        snapshotBodyImageRect = snapshotPanel != null
+            ? snapshotPanel.Find("BodyActivityImage") as RectTransform
+            : null;
         consoleRect = consolePanel;
         dayPanelRect = dayPanel;
         controlsRect = controlsRoot;
@@ -103,6 +125,10 @@ public sealed class HudLeftControlRail : MonoBehaviour
         QTETracker.ActiveQTECountChanged += HandleActiveQTECountChanged;
         RandomEventSystem.OnRunEventCountChanged -= HandleRunEventCountChanged;
         RandomEventSystem.OnRunEventCountChanged += HandleRunEventCountChanged;
+        RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
+        RandomEventSystem.OnRandomEventTriggered += HandleRandomEventTriggered;
+        RoutineSystem.OnRoutineActivityChanged -= HandleRoutineActivityChanged;
+        RoutineSystem.OnRoutineActivityChanged += HandleRoutineActivityChanged;
 
         snapshotCanvasGroup = GetOrAddCanvasGroup(snapshotRect.gameObject);
         consoleCanvasGroup = GetOrAddCanvasGroup(consoleRect.gameObject);
@@ -137,6 +163,8 @@ public sealed class HudLeftControlRail : MonoBehaviour
         snapshotIconButton = CreateIconButton(SnapshotButtonObjectName, SnapshotIconResourcePath, ToggleSnapshot);
         consoleIconButton = CreateIconButton(ConsoleButtonObjectName, ConsoleIconResourcePath, ToggleConsole);
         CreateRunEventCountBadge();
+        CreateSnapshotStatusReadouts();
+        RefreshSnapshotStatusReadouts();
         AddHoverTooltip(layerToggleRect.gameObject, "Layer Selection");
         AddHoverTooltip(snapshotIconButton.gameObject, "Human Snapshot");
         AddHoverTooltip(consoleIconButton.gameObject, "Console");
@@ -154,6 +182,8 @@ public sealed class HudLeftControlRail : MonoBehaviour
     {
         QTETracker.ActiveQTECountChanged -= HandleActiveQTECountChanged;
         RandomEventSystem.OnRunEventCountChanged -= HandleRunEventCountChanged;
+        RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
+        RoutineSystem.OnRoutineActivityChanged -= HandleRoutineActivityChanged;
         if (layerDropdownController != null)
             layerDropdownController.ExpandedStateChanged -= HandleLayerDropdownExpandedStateChanged;
     }
@@ -166,6 +196,154 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private void HandleRunEventCountChanged(int eventCount)
     {
         UpdateRunEventCountBadge(eventCount);
+    }
+
+    private void HandleRoutineActivityChanged(RoutineActivity activity)
+    {
+        UpdateRoutineStatusReadout(activity);
+    }
+
+    private void HandleRandomEventTriggered(RandomEventData eventData)
+    {
+        UpdateRandomEventStatusReadout(eventData);
+    }
+
+    private void CreateSnapshotStatusReadouts()
+    {
+        CreateStatusReadout(RoutineReadoutObjectName, RoutineReadoutColor, RoutineReadoutBottomOffset,
+            out routineStatusLabel);
+        CreateStatusReadout(RandomEventReadoutObjectName, RandomEventReadoutColor, RandomEventReadoutBottomOffset,
+            out randomEventStatusLabel);
+    }
+
+    private void CreateStatusReadout(string objectName, Color backgroundColor, float bottomOffset,
+        out TextMeshProUGUI statusLabel)
+    {
+        Transform existingReadout = snapshotRect.Find(objectName);
+        if (existingReadout != null)
+            Destroy(existingReadout.gameObject);
+
+        GameObject readoutObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        readoutObject.transform.SetParent(snapshotRect, false);
+        RectTransform readoutRect = readoutObject.GetComponent<RectTransform>();
+        readoutRect.anchorMin = new Vector2(0.5f, 0f);
+        readoutRect.anchorMax = new Vector2(0.5f, 0f);
+        readoutRect.pivot = new Vector2(0.5f, 0.5f);
+        readoutRect.sizeDelta = new Vector2(StatusReadoutWidth, StatusReadoutHeight);
+        readoutRect.anchoredPosition = new Vector2(0f, bottomOffset);
+
+        Image background = readoutObject.GetComponent<Image>();
+        background.sprite = GetStatusReadoutSprite();
+        background.type = Image.Type.Sliced;
+        background.color = backgroundColor;
+        background.raycastTarget = false;
+
+        GameObject labelObject = new GameObject("Label",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(readoutObject.transform, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(10f, 2f);
+        labelRect.offsetMax = new Vector2(-10f, -2f);
+
+        statusLabel = labelObject.GetComponent<TextMeshProUGUI>();
+        statusLabel.font = Resources.Load<TMP_FontAsset>(StatusReadoutFontResourcePath);
+        if (statusLabel.font == null)
+            statusLabel.font = TMP_Settings.defaultFontAsset;
+        statusLabel.fontSize = 19f;
+        statusLabel.fontStyle = FontStyles.Bold;
+        statusLabel.enableAutoSizing = true;
+        statusLabel.fontSizeMin = 10f;
+        statusLabel.fontSizeMax = 19f;
+        statusLabel.alignment = TextAlignmentOptions.Center;
+        statusLabel.color = Color.white;
+        statusLabel.characterSpacing = 1f;
+        statusLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        statusLabel.overflowMode = TextOverflowModes.Ellipsis;
+        statusLabel.raycastTarget = false;
+    }
+
+    private void RefreshSnapshotStatusReadouts()
+    {
+        RoutineSystem routineSystem = RoutineSystem.Instance;
+        UpdateRoutineStatusReadout(routineSystem != null ? routineSystem.CurrentActivity : RoutineActivity.Idle);
+        UpdateRandomEventStatusReadout(RandomEventSystem.CurrentEvent);
+    }
+
+    private void UpdateRoutineStatusReadout(RoutineActivity activity)
+    {
+        if (routineStatusLabel == null)
+            return;
+
+        routineStatusLabel.text = "ROUTINE  |  " + FormatActivityName(activity).ToUpperInvariant();
+    }
+
+    private void UpdateRandomEventStatusReadout(RandomEventData eventData)
+    {
+        if (randomEventStatusLabel == null)
+            return;
+
+        string eventName = eventData != null && !string.IsNullOrWhiteSpace(eventData.eventName)
+            ? eventData.eventName.ToUpperInvariant()
+            : "NO ACTIVE EVENT";
+        randomEventStatusLabel.text = "EVENT  |  " + eventName;
+    }
+
+    private static string FormatActivityName(RoutineActivity activity)
+    {
+        string activityName = activity.ToString();
+        System.Text.StringBuilder formattedName = new System.Text.StringBuilder(activityName.Length + 8);
+        for (int index = 0; index < activityName.Length; index++)
+        {
+            char character = activityName[index];
+            if (index > 0 && char.IsUpper(character) && !char.IsUpper(activityName[index - 1]))
+                formattedName.Append(' ');
+            formattedName.Append(character);
+        }
+
+        return formattedName.ToString();
+    }
+
+    private static Sprite GetStatusReadoutSprite()
+    {
+        if (statusReadoutSprite != null)
+            return statusReadoutSprite;
+
+        Texture2D texture = new Texture2D(StatusReadoutTextureSize, StatusReadoutTextureSize,
+            TextureFormat.RGBA32, false)
+        {
+            name = "RuntimeStatusReadoutTexture",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[StatusReadoutTextureSize * StatusReadoutTextureSize];
+        float radius = StatusReadoutCornerRadius;
+        for (int y = 0; y < StatusReadoutTextureSize; y++)
+        {
+            for (int x = 0; x < StatusReadoutTextureSize; x++)
+            {
+                float pixelX = x + 0.5f;
+                float pixelY = y + 0.5f;
+                float nearestX = Mathf.Clamp(pixelX, radius, StatusReadoutTextureSize - radius);
+                float nearestY = Mathf.Clamp(pixelY, radius, StatusReadoutTextureSize - radius);
+                float distance = Vector2.Distance(new Vector2(pixelX, pixelY), new Vector2(nearestX, nearestY));
+                byte alpha = (byte)Mathf.RoundToInt(Mathf.Clamp01(radius + 0.5f - distance) * 255f);
+                pixels[y * StatusReadoutTextureSize + x] = new Color32(255, 255, 255, alpha);
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        statusReadoutSprite = Sprite.Create(texture,
+            new Rect(0f, 0f, StatusReadoutTextureSize, StatusReadoutTextureSize),
+            new Vector2(0.5f, 0.5f), StatusReadoutTextureSize, 0, SpriteMeshType.FullRect,
+            new Vector4(StatusReadoutBorderSize, StatusReadoutBorderSize,
+                StatusReadoutBorderSize, StatusReadoutBorderSize));
+        statusReadoutSprite.name = "RuntimeStatusReadoutSprite";
+        return statusReadoutSprite;
     }
 
     private void HandleLayerDropdownExpandedStateChanged(bool isExpanded)
@@ -570,6 +748,11 @@ public sealed class HudLeftControlRail : MonoBehaviour
         snapshotRect.anchoredPosition = initializePositions
             ? snapshotClosedPosition
             : snapshotOpen ? snapshotOpenPosition : snapshotClosedPosition;
+        if (snapshotBodyImageRect != null)
+        {
+            snapshotBodyImageRect.anchoredPosition = new Vector2(-32f, SnapshotBodyVerticalOffset);
+            snapshotBodyImageRect.sizeDelta = new Vector2(SnapshotBodyWidth, SnapshotBodyHeight);
+        }
 
         if (consoleRect != null)
         {

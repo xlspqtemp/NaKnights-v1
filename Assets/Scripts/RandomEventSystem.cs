@@ -11,6 +11,7 @@ public class RandomEventSystem : MonoBehaviour
 
     public static RandomEventSystem Instance { get; private set; }
     public static int RunEventCount { get; private set; }
+    public static RandomEventData CurrentEvent { get; private set; }
     public static event Action<int> OnRunEventCountChanged;
 
     public static event Action<RandomEventData> OnRandomEventTriggered;
@@ -37,6 +38,7 @@ public class RandomEventSystem : MonoBehaviour
 
         Instance = this;
         RunEventCount = 0;
+        CurrentEvent = null;
         OnRunEventCountChanged?.Invoke(RunEventCount);
         EnsureDifficultyPresets();
     }
@@ -172,6 +174,7 @@ public class RandomEventSystem : MonoBehaviour
     {
         if (Time.timeScale == 0f) return;
         RunEventCount++;
+        CurrentEvent = eventData;
         OnRunEventCountChanged?.Invoke(RunEventCount);
         if (eventData.triggersQTE)
             GameplaySpeed.BeginQTE(eventData.eventName);
