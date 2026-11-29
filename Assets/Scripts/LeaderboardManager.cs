@@ -224,7 +224,13 @@ public class LeaderboardManager : MonoBehaviour
         float targetDays = dayCounter != null ? dayCounter.TotalGameDays : 14f;
         RatingConfig ratingConfig = Resources.Load<RatingConfig>(RatingConfigResourceName);
         RatingCalculator.RatingResult rating = RatingCalculator.Evaluate(runStats, difficulty, targetDays, ratingConfig);
-        RunStats.RatingSnapshot snapshot = runStats != null ? runStats.GetRatingSnapshot() : null;
+        if (rating.IsTooShortToRate)
+        {
+            Debug.Log("[LEADERBOARD] Rating submission skipped: run was too short to rate.");
+            return;
+        }
+
+        RunStats.RatingSnapshot snapshot = runStats.GetRatingSnapshot();
         float daysSurvived = snapshot != null ? snapshot.daysSurvived : 0f;
         string normalizedDifficulty = NormalizeDifficultyName(difficulty);
         if (string.IsNullOrEmpty(normalizedDifficulty))

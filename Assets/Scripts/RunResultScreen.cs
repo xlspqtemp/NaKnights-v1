@@ -181,7 +181,11 @@ public sealed class RunResultScreen : MonoBehaviour
         gradeCanvasGroup.alpha = 0f;
 
         CreateText("PERFORMANCE SCORE", 28f, SecondaryTextColor, new Vector2(115f, 300f), new Vector2(700f, 50f), FontStyles.Bold, TextAlignmentOptions.Left);
-        CreateText(Mathf.RoundToInt(rating.PerformanceScore).ToString() + " / 100", 72f, Color.white, new Vector2(115f, 230f), new Vector2(700f, 86f), FontStyles.Bold, TextAlignmentOptions.Left);
+        string performanceScoreText = rating.IsTooShortToRate
+            ? "Run too short to rate"
+            : Mathf.RoundToInt(rating.PerformanceScore).ToString() + " / 100";
+        float performanceScoreFontSize = rating.IsTooShortToRate ? 36f : 72f;
+        CreateText(performanceScoreText, performanceScoreFontSize, Color.white, new Vector2(115f, 230f), new Vector2(700f, 86f), FontStyles.Bold, TextAlignmentOptions.Left);
         CreateText("TOTAL SCORE", 26f, SecondaryTextColor, new Vector2(115f, 154f), new Vector2(310f, 44f), FontStyles.Bold, TextAlignmentOptions.Left);
         CreateText(rating.TotalScore.ToString("N0"), 42f, Color.white, new Vector2(420f, 154f), new Vector2(390f, 50f), FontStyles.Bold, TextAlignmentOptions.Left);
 

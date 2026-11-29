@@ -16,6 +16,7 @@ public static class RatingCalculator
         public string Letter { get; internal set; }
         public int TotalScore { get; internal set; }
         public string WeakestComponent { get; internal set; }
+        public bool IsTooShortToRate { get; internal set; }
     }
 
     private static RatingConfig defaultConfig;
@@ -38,9 +39,28 @@ public static class RatingCalculator
         if (config == null)
             config = GetDefaultConfig();
 
+        float daysSurvived = snapshot != null ? Mathf.Max(0f, snapshot.daysSurvived) : 0f;
+        if (daysSurvived < Mathf.Max(0f, config.minDaysToRate))
+        {
+            return new RatingResult
+            {
+                WellnessScore = 0f,
+                ResponsivenessScore = 0f,
+                NeglectScore = 0f,
+                EfficiencyScore = 0f,
+                DefenseScore = 0f,
+                PerformanceScore = 0f,
+                Letter = "D",
+                TotalScore = 0,
+                WeakestComponent = "Defense",
+                IsTooShortToRate = true
+            };
+        }
+
+        float infectionMultiplier = GetInfectionCountMultiplier(snapshot);
         float wellnessScore = CalculateWellnessScore(snapshot);
-        float responsivenessScore = CalculateResponsivenessScore(snapshot, config);
-        float neglectScore = CalculateNeglectScore(snapshot, config);
+        float responsivenessScore = CalculateResponsivenessScore(snapshot, config) * infectionMultiplier;
+        float neglectScore = CalculateNeglectScore(snapshot, config) * infectionMultiplier;
         float efficiencyScore = CalculateEfficiencyScore(snapshot);
         float defenseScore = CalculateDefenseScore(snapshot);
 
@@ -56,7 +76,6 @@ public static class RatingCalculator
             ? Mathf.Clamp01(weightedScore / totalWeight) * 100f
             : 0f;
 
-        float daysSurvived = snapshot != null ? Mathf.Max(0f, snapshot.daysSurvived) : 0f;
         float effectiveTargetDays = targetDays > 0f ? targetDays : Mathf.Max(1f, config.defaultTargetDays);
         string scoreGrade = GetScoreGrade(performanceScore, config);
         string survivalCap = GetSurvivalGradeCap(daysSurvived, effectiveTargetDays, config);
@@ -83,6 +102,14 @@ public static class RatingCalculator
             TotalScore = totalScore,
             WeakestComponent = weakestComponent
         };
+    }
+
+    private static float GetInfectionCountMultiplier(RunStats.RatingSnapshot snapshot)
+    {
+        int infectionCount = snapshot != null && snapshot.infections != null
+            ? snapshot.infections.Count
+            : 0;
+        return Mathf.Min(1f, infectionCount / 3f);
     }
 
     private static float CalculateWellnessScore(RunStats.RatingSnapshot snapshot)

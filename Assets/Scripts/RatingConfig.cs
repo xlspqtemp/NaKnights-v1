@@ -37,6 +37,7 @@ public sealed class RatingConfig : ScriptableObject
     [Range(0f, 1f)] public float aSurvivalCap = 0.85f;
     [Range(0f, 1f)] public float sSurvivalCap = 1f;
     [Min(1f)] public float defaultTargetDays = 14f;
+    [Min(0f)] public float minDaysToRate = 1f;
 
     [Header("Total Score")]
     [Min(0f)] public float dayBonus = 50f;
@@ -53,6 +54,7 @@ public sealed class RatingConfig : ScriptableObject
         PrintSample("Poor", CreateSample(5f, 38f, 32f, 85f, 3, 5, 1, 12, 4, 1, 0.3f), targetDays);
         PrintSample("Terrible", CreateSample(1f, 10f, 5f, 90f, 5, 5, 0, 0, 0, 0, 0.05f), targetDays);
         PrintSample("Died on day 3", CreateSample(2f, 18f, 0f, 90f, 3, 5, 1, 5, 2, 0, 0.1f), targetDays);
+        PrintSample("Died instantly", CreateSample(0f, 100f, 100f, 0f, 0, 0, 5, 0, 5, 5, 1f), targetDays);
     }
 
     private void PrintSample(string scenario, RunStats.RatingSnapshot snapshot, float targetDays)
