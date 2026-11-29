@@ -17,7 +17,7 @@ public sealed class InfectionNotificationManager : MonoBehaviour
     private const string CategoryLabelObjectName = "CategoryLabel";
     private const int MaximumNotifications = 5;
     private const float DeploymentTargetPulseSpeed = 2.8f;
-    private const float DeploymentTargetPulseScale = 0.06f;
+    private const float DeploymentTargetPulseScale = 0.14f;
     private const float DeploymentHoverGlowScale = 1.3f;
     private const int GeneratedSpritePixelsPerUnit = 1024;
     private static readonly Color DeploymentHoverGlowColor = new Color(0.08f, 1f, 1f, 0.96f);
@@ -448,11 +448,14 @@ public sealed class InfectionNotificationManager : MonoBehaviour
         if (cameraTransform != null)
         {
             Vector3 towardCamera = (cameraTransform.position - anchor).normalized;
-            float pulse = infectionSpawner != null && infectionSpawner.IsAwaitingDeploymentTargetSelection
+            bool targetingDeployment = infectionSpawner != null && infectionSpawner.IsAwaitingDeploymentTargetSelection;
+            float pulse = targetingDeployment
                 ? (Mathf.Sin(Time.unscaledTime * DeploymentTargetPulseSpeed * Mathf.PI * 2f) + 1f) * 0.5f
                 : 0f;
-            float scale = GetReadableScale(cameraTransform, anchor) * scaleMultiplier *
-                (1f + pulse * DeploymentTargetPulseScale);
+            float targetScaleMultiplier = targetingDeployment
+                ? Mathf.Lerp(1f - DeploymentTargetPulseScale, 1f + DeploymentTargetPulseScale, pulse)
+                : 1f;
+            float scale = GetReadableScale(cameraTransform, anchor) * scaleMultiplier * targetScaleMultiplier;
             Vector3 sideOffset = cameraTransform.right * (scale * 0.45f);
             Vector3 bobOffset = cameraTransform.up * (Mathf.Sin(state.bobTime) * bobAmplitude);
             state.gameObject.transform.position = anchor + towardCamera * foregroundOffset + sideOffset + bobOffset;
@@ -541,10 +544,13 @@ public sealed class InfectionNotificationManager : MonoBehaviour
             if (state.hoverGlowRenderer == null)
                 continue;
 
-            bool showGlow = state.isHovered && state.alpha > 0f;
+            bool showGlow = (state.isHovered || deploymentSelectionActive) && state.alpha > 0f;
             state.hoverGlowRenderer.enabled = showGlow;
             Color glowColor = DeploymentHoverGlowColor;
-            glowColor.a *= state.alpha;
+            float deploymentPulse = deploymentSelectionActive
+                ? (Mathf.Sin(Time.unscaledTime * DeploymentTargetPulseSpeed * Mathf.PI * 2f) + 1f) * 0.5f
+                : 1f;
+            glowColor.a *= state.alpha * Mathf.Lerp(0.25f, 0.95f, deploymentPulse);
             state.hoverGlowRenderer.color = glowColor;
         }
     }

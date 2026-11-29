@@ -733,7 +733,7 @@ internal static class LayerSelectionHUD
 
             bool isSelected = LayerNumbers[index] == selectedLayer;
             bool hasThreat = activeThreatKeys[index] != null && activeThreatKeys[index].Count > 0;
-            bool hasActiveQte = QTETracker.HasActiveQTE(index);
+            bool hasActiveQte = index != QTETracker.DigestiveLayerIndex && QTETracker.HasActiveQTE(index);
             if (layerButtonQteLabels != null && layerButtonQteLabels[index] != null &&
                 layerButtonQteLabels[index].gameObject.activeSelf != hasActiveQte)
             {

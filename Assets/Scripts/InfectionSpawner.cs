@@ -1316,9 +1316,6 @@ public sealed class InfectionSpawner : MonoBehaviour
     /// <param name="isAwaitingTargetSelection">Whether a ready batch is waiting for an infection target.</param>
     public void SetBatchDeploymentTargetSelectionPrompt(bool isAwaitingTargetSelection)
     {
-        if (awaitingBatchTargetSelection == isAwaitingTargetSelection)
-            return;
-
         awaitingBatchTargetSelection = isAwaitingTargetSelection;
         if (awaitingBatchTargetSelection)
         {
@@ -1326,7 +1323,8 @@ public sealed class InfectionSpawner : MonoBehaviour
                 promptBannerLabel.text = InfectionDeploymentPromptText;
             if (promptBannerObject == null)
                 CreateSquadPromptBanner();
-            ShowSquadPrompt();
+            if (promptBannerObject != null && (!promptBannerObject.activeSelf || promptFadingOut))
+                ShowSquadPrompt();
             return;
         }
 
@@ -1611,7 +1609,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             }
         }
 
-        promptFadeElapsed = Mathf.Min(SquadPromptFadeDuration, promptFadeElapsed + gameplayDeltaTime);
+        promptFadeElapsed = Mathf.Min(SquadPromptFadeDuration, promptFadeElapsed + Time.unscaledDeltaTime);
         float fadeProgress = SquadPromptFadeDuration > 0f ? promptFadeElapsed / SquadPromptFadeDuration : 1f;
         promptBannerCanvasGroup.alpha = Mathf.Lerp(promptFadeStartAlpha, promptFadingOut ? 0f : 1f, fadeProgress);
         if (promptFadingOut && fadeProgress >= 1f)
