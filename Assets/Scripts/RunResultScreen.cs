@@ -57,6 +57,8 @@ public sealed class RunResultScreen : MonoBehaviour
     private static readonly int[] WeakestComponentTieBreakOrder = { 4, 3, 2, 1, 0 };
 
     private RectTransform screenRoot;
+    private RectTransform introContentRoot;
+    private RectTransform ratingContentRoot;
     private TextMeshProUGUI gradeLabel;
     private CanvasGroup gradeCanvasGroup;
     private TMP_FontAsset displayFont;
@@ -143,7 +145,6 @@ public sealed class RunResultScreen : MonoBehaviour
 
         displayFont = Resources.Load<TMP_FontAsset>("BankGothicMediumSDF");
         CreateVisuals(wellnessManager, runResult, rating, difficulty, targetDays);
-        StartCoroutine(RevealGrade());
     }
 
     private void CreateVisuals(
@@ -165,9 +166,23 @@ public sealed class RunResultScreen : MonoBehaviour
         overlayCanvasGroup.blocksRaycasts = true;
         overlayCanvasGroup.interactable = true;
 
-        CreateText("RUN COMPLETE", 34f, SecondaryTextColor, new Vector2(0f, 465f), new Vector2(1200f, 58f), FontStyles.Bold, TextAlignmentOptions.Center);
+        introContentRoot = CreateRect("Outcome Content", screenRoot);
+        SetFullScreenRect(introContentRoot);
+        ratingContentRoot = CreateRect("Rating Content", screenRoot);
+        SetFullScreenRect(ratingContentRoot);
+        introContentRoot.gameObject.SetActive(true);
+        ratingContentRoot.gameObject.SetActive(false);
 
-        gradeCanvasGroup = CreateUiObject("Grade", screenRoot).AddComponent<CanvasGroup>();
+        string outcome = runResult == WellnessRunResult.PerfectWin || runResult == WellnessRunResult.Win
+            ? "YOU WON"
+            : "YOU LOST";
+        CreateText(outcome, 62f, GetGradeColor(rating.Letter), new Vector2(0f, 110f), new Vector2(1000f, 110f),
+            FontStyles.Bold, TextAlignmentOptions.Center, introContentRoot);
+        CreateButton("NEXT", new Vector2(0f, -50f), ShowRating, introContentRoot);
+
+        CreateText("RUN COMPLETE", 34f, SecondaryTextColor, new Vector2(0f, 465f), new Vector2(1200f, 58f), FontStyles.Bold, TextAlignmentOptions.Center, ratingContentRoot);
+
+        gradeCanvasGroup = CreateUiObject("Grade", ratingContentRoot).AddComponent<CanvasGroup>();
         RectTransform gradeRect = gradeCanvasGroup.GetComponent<RectTransform>();
         SetCenteredRect(gradeRect, new Vector2(-555f, 115f), new Vector2(430f, 390f));
         gradeLabel = gradeCanvasGroup.gameObject.AddComponent<TextMeshProUGUI>();
@@ -211,13 +226,8 @@ public sealed class RunResultScreen : MonoBehaviour
             new Vector2(60f, -320f), new Vector2(1100f, 44f), FontStyles.Bold, TextAlignmentOptions.Left);
         CreateText(weakestTip, 31f, Color.white, new Vector2(60f, -366f), new Vector2(1100f, 46f), FontStyles.Normal, TextAlignmentOptions.Left);
 
-        CreateButton("RETRY", new Vector2(-190f, -480f), () => CloseAndRun(wellnessManager.RestartRun));
-        CreateButton("MAIN MENU", new Vector2(190f, -480f), () => CloseAndRun(wellnessManager.ReturnToMainMenu));
-
-        string outcome = runResult == WellnessRunResult.PerfectWin || runResult == WellnessRunResult.Win
-            ? "VICTORY"
-            : runResult.ToString().ToUpperInvariant();
-        CreateText(outcome, 28f, GetGradeColor(rating.Letter), new Vector2(0f, 405f), new Vector2(900f, 48f), FontStyles.Bold, TextAlignmentOptions.Center);
+        CreateButton("RETRY", new Vector2(-190f, -480f), () => CloseAndRun(wellnessManager.RestartRun), ratingContentRoot);
+        CreateButton("MAIN MENU", new Vector2(190f, -480f), () => CloseAndRun(wellnessManager.ReturnToMainMenu), ratingContentRoot);
     }
 
     private void CreateRatingBar(string label, float score, Vector2 position)
@@ -226,7 +236,7 @@ public sealed class RunResultScreen : MonoBehaviour
         CreateText(Mathf.RoundToInt(Mathf.Clamp01(score) * 100f) + "%", 30f, SecondaryTextColor,
             position + new Vector2(715f, 0f), new Vector2(150f, 44f), FontStyles.Bold, TextAlignmentOptions.Right);
 
-        RectTransform barRect = CreateRect("Bar - " + label, screenRoot);
+        RectTransform barRect = CreateRect("Bar - " + label, ratingContentRoot);
         SetCenteredRect(barRect, position + new Vector2(390f, 0f), new Vector2(480f, 18f));
         Image barBackground = barRect.gameObject.AddComponent<Image>();
         barBackground.color = BarBackgroundColor;
@@ -242,6 +252,13 @@ public sealed class RunResultScreen : MonoBehaviour
         fill.raycastTarget = false;
     }
 
+    private void ShowRating()
+    {
+        introContentRoot.gameObject.SetActive(false);
+        ratingContentRoot.gameObject.SetActive(true);
+        StartCoroutine(RevealGrade());
+    }
+
     private void CloseAndRun(UnityEngine.Events.UnityAction action)
     {
         if (legacyGameOverPanel != null)
@@ -251,9 +268,10 @@ public sealed class RunResultScreen : MonoBehaviour
         action?.Invoke();
     }
 
-    private void CreateButton(string label, Vector2 position, UnityEngine.Events.UnityAction action)
+    private void CreateButton(string label, Vector2 position, UnityEngine.Events.UnityAction action, RectTransform parent = null)
     {
-        GameObject buttonObject = CreateUiObject(label + " Button", screenRoot);
+        RectTransform buttonParent = parent != null ? parent : ratingContentRoot;
+        GameObject buttonObject = CreateUiObject(label + " Button", buttonParent);
         RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
         SetCenteredRect(buttonRect, position, new Vector2(350f, MinimumTapTargetSize));
         Image buttonImage = buttonObject.AddComponent<Image>();
@@ -277,7 +295,7 @@ public sealed class RunResultScreen : MonoBehaviour
         TextAlignmentOptions alignment,
         RectTransform parent = null)
     {
-        RectTransform parentRect = parent != null ? parent : screenRoot;
+        RectTransform parentRect = parent != null ? parent : (ratingContentRoot != null ? ratingContentRoot : screenRoot);
         GameObject textObject = CreateUiObject(objectName, parentRect);
         RectTransform textRect = textObject.GetComponent<RectTransform>();
         SetCenteredRect(textRect, position, size);
@@ -310,6 +328,17 @@ public sealed class RunResultScreen : MonoBehaviour
     private static RectTransform CreateRect(string objectName, RectTransform parent)
     {
         return CreateUiObject(objectName, parent).GetComponent<RectTransform>();
+    }
+
+    private static void SetFullScreenRect(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        rect.localScale = Vector3.one;
     }
 
     private static void SetCenteredRect(RectTransform rect, Vector2 position, Vector2 size)
@@ -352,6 +381,10 @@ public sealed class RunResultScreen : MonoBehaviour
 
     private static GameObject FindLegacyGameOverPanel(Canvas canvas)
     {
+        Transform outcomePanel = canvas.transform.Find("WellnessOutcomePanel");
+        if (outcomePanel != null)
+            return outcomePanel.gameObject;
+
         TextMeshProUGUI[] tmpTexts = canvas.GetComponentsInChildren<TextMeshProUGUI>(true);
         for (int index = 0; index < tmpTexts.Length; index++)
         {
