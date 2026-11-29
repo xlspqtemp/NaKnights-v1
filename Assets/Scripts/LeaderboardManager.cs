@@ -336,6 +336,17 @@ public class LeaderboardManager : MonoBehaviour
         return TryGetWhiteLabelPlayer(out string playerUlid) ? playerUlid : string.Empty;
     }
 
+    /// <summary>Returns a stable local-save identity for the signed-in account or shared guest profile.</summary>
+    public static string GetActiveRunSaveIdentity()
+    {
+        if (IsActiveGuestSession())
+            return "guest";
+
+        return TryGetActivePlayer(out string playerUlid, out _)
+            ? "account_" + playerUlid
+            : "guest";
+    }
+
     /// <summary>Returns whether the active account has completed its tutorial.</summary>
     public static bool HasSeenTutorialForActiveSession()
     {

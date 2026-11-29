@@ -93,11 +93,20 @@ public class DayCounterUI : MonoBehaviour
 
     private void Awake()
     {
-        GameplaySpeed.ResetForNewRun();
+        if (RunPersistence.IsRestorePending)
+        {
+            isRunning = false;
+        }
+        else
+        {
+            GameplaySpeed.ResetForNewRun();
+        }
+
         currentDay = startDay;
         currentHour = startHour;
         currentMinute = startMinute;
         RecalculateTickRate();
+        RunPersistence.EnsureAutosaver(this);
     }
 
     private void Start()
@@ -391,6 +400,20 @@ public class DayCounterUI : MonoBehaviour
         iconColor.a = alpha;
         icon.color = iconColor;
     }
+
+    /// <summary>Restores the clock without firing day- or hour-advance gameplay events.</summary>
+    public void RestoreClock(int day, int hour, int minute, float partialMinuteProgress, bool running)
+    {
+        currentDay = Mathf.Max(1, day);
+        currentHour = Mathf.Clamp(hour, 0, 23);
+        currentMinute = Mathf.Clamp(minute, 0, 59);
+        minuteTimer = Mathf.Clamp(partialMinuteProgress, 0f, Mathf.Max(0f, runtimeSecondsPerGameMinute - 0.001f));
+        isRunning = running;
+        RefreshAll();
+    }
+
+    /// <summary>Gets the fractional progress toward the next in-game minute.</summary>
+    public float MinuteTimerProgress => minuteTimer;
 
     public int CurrentDay => currentDay;
     public int CurrentHour => currentHour;

@@ -114,16 +114,7 @@ public sealed class LymphaticBatchGroup : MonoBehaviour
         leader.status = BatchStatus.Ready;
     }
 
-    /// <summary>Completes the assigned infection order and returns surviving units to the ready state.</summary>
-    public void CompleteInfectionTarget()
-    {
-        LymphaticBatchGroup leader = GroupLeader;
-        leader.targetInfection = null;
-        leader.selectedDuct = null;
-        leader.selectedVein = null;
-        leader.status = BatchStatus.Ready;
-        leader.targetWasAborted = false;
-    }
+
 
     /// <summary>Marks the batch as having completed its transfer to the circulatory system.</summary>
     public void MarkEnteredCirculatorySystem()
@@ -159,4 +150,38 @@ public sealed class LymphaticBatchGroup : MonoBehaviour
         leader.targetWasAborted = false;
         return wasAborted;
     }
+
+    /// <summary>Restores command metadata using scene references resolved by the batch spawner.</summary>
+    public void RestoreCommandState(BatchStatus restoredStatus, InfectionSpawner.InfectionMarker infection,
+        Transform duct, Transform vein, bool enteredCirculatorySystem, bool wasTargetAborted, string innateVariant)
+    {
+        LymphaticBatchGroup leader = GroupLeader;
+        leader.status = restoredStatus;
+        leader.targetInfection = infection;
+        leader.selectedDuct = duct;
+        leader.selectedVein = vein;
+        leader.hasEnteredCirculatorySystem = enteredCirculatorySystem;
+        leader.targetWasAborted = wasTargetAborted;
+        leader.innateCellVariant = innateVariant ?? string.Empty;
+
+        GameObject[] members = leader.batchMembers;
+        if (members == null)
+            return;
+        foreach (GameObject member in members)
+        {
+            if (member == null)
+                continue;
+            LymphaticBatchGroup memberGroup = member.GetComponent<LymphaticBatchGroup>();
+            if (memberGroup == null)
+                continue;
+            memberGroup.status = restoredStatus;
+            memberGroup.targetInfection = infection;
+            memberGroup.selectedDuct = duct;
+            memberGroup.selectedVein = vein;
+            memberGroup.hasEnteredCirculatorySystem = enteredCirculatorySystem;
+            memberGroup.targetWasAborted = wasTargetAborted;
+            memberGroup.innateCellVariant = leader.innateCellVariant;
+        }
+    }
+
 }

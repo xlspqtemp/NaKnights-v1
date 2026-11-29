@@ -18,6 +18,7 @@ public sealed class RunStats : MonoBehaviour
     {
         public string pathogenType;
         public string pathogenName;
+        public string markerId;
         public string spawnGameTime;
         public float spawnGameMinutes;
         public string firstDeploymentGameTime;
@@ -132,6 +133,7 @@ public sealed class RunStats : MonoBehaviour
             {
                 pathogenType = source.pathogenType,
                 pathogenName = source.pathogenName,
+                markerId = source.markerId,
                 spawnGameTime = source.spawnGameTime,
                 spawnGameMinutes = source.spawnGameMinutes,
                 firstDeploymentGameTime = source.firstDeploymentGameTime,
@@ -205,7 +207,7 @@ public sealed class RunStats : MonoBehaviour
 
     private void Start()
     {
-        if (instance != this)
+        if (instance != this || RunPersistence.IsRestorePending)
             return;
 
         InitializeRunClock();
@@ -275,14 +277,29 @@ public sealed class RunStats : MonoBehaviour
     /// <summary>Records a successfully created infection marker and its game-clock spawn time.</summary>
     public static void RecordInfectionSpawn(InfectionSpawner.InfectionMarker marker)
     {
-        if (instance == null || marker == null || marker.infection == null || instance.infectionRecords.ContainsKey(marker))
+        if (instance == null || marker == null || marker.infection == null)
             return;
+
+        if (string.IsNullOrWhiteSpace(marker.stableId))
+            marker.stableId = Guid.NewGuid().ToString("N");
+        if (instance.infectionRecords.ContainsKey(marker))
+            return;
+        for (int index = 0; index < instance.run.infections.Count; index++)
+        {
+            InfectionRecord existingRecord = instance.run.infections[index];
+            if (!string.IsNullOrWhiteSpace(existingRecord.markerId) && existingRecord.markerId == marker.stableId)
+            {
+                instance.infectionRecords.Add(marker, existingRecord);
+                return;
+            }
+        }
 
         float gameMinutes = instance.GetGameTimeMinutes();
         InfectionRecord record = new InfectionRecord
         {
             pathogenType = marker.infection.pathogenType.ToString(),
             pathogenName = marker.infection.displayName,
+            markerId = marker.stableId,
             spawnGameTime = FormatGameTime(gameMinutes),
             spawnGameMinutes = gameMinutes,
             escalated = marker.wasBarrierMutated,
@@ -378,6 +395,80 @@ public sealed class RunStats : MonoBehaviour
         if (instance != null && !instance.runEnded)
             instance.run.lungRepairQteSuccesses++;
     }
+    /// <summary>Serializes the telemetry needed to continue calculating the final rating.</summary>
+    public string CaptureRunState(RunSaveData save)
+    {
+        InitializeRunClock();
+        RefreshBarrierFractions();
+        run.daysSurvived = Mathf.Max(0f, (GetGameTimeMinutes() - runStartGameMinutes) / MinutesPerGameDay);
+        if (save != null)
+            save.runStartGameMinutes = runStartGameMinutes;
+        return JsonUtility.ToJson(run);
+    }
+
+    /// <summary>Restores telemetry and reconnects saved infections to their existing records.</summary>
+    public void RestoreRunState(string runJson, RunSaveData save, InfectionSpawner infectionSpawner)
+    {
+        if (string.IsNullOrWhiteSpace(runJson))
+            return;
+
+        RunRecord restoredRun = JsonUtility.FromJson<RunRecord>(runJson);
+        if (restoredRun == null)
+            return;
+
+        run = restoredRun;
+        run.infections = run.infections ?? new List<InfectionRecord>();
+        run.deployments = run.deployments ?? new List<DeploymentRecord>();
+        run.hourlyWellness = run.hourlyWellness ?? new List<HourlyWellnessSample>();
+        runStartGameMinutes = save != null ? save.runStartGameMinutes : 0f;
+        runStarted = true;
+        runEnded = false;
+        infectionRecords.Clear();
+        deploymentByUnit.Clear();
+        lostUnits.Clear();
+
+        if (infectionSpawner != null)
+        {
+            foreach (InfectionSpawner.InfectionMarker marker in infectionSpawner.ActiveInfections)
+            {
+                if (marker == null || marker.infection == null)
+                    continue;
+
+                for (int index = 0; index < run.infections.Count; index++)
+                {
+                    InfectionRecord record = run.infections[index];
+                    if (record.markerId == marker.stableId)
+                    {
+                        infectionRecords[marker] = record;
+                        break;
+                    }
+                }
+            }
+
+            infectionSpawner.RebindRestoredRunStatsUnits(this);
+        }
+
+        RefreshBarriers();
+        RefreshBarrierFractions();
+    }
+
+    /// <summary>Gets a deployment record index associated with a unit, or -1 when it was not telemetry-tracked.</summary>
+    public int GetDeploymentIndexForUnit(Health unit)
+    {
+        if (unit == null || !deploymentByUnit.TryGetValue(unit, out DeploymentRecord deployment))
+            return -1;
+        return run.deployments.IndexOf(deployment);
+    }
+
+    /// <summary>Reconnects a re-created unit to its original telemetry deployment.</summary>
+    public void BindRestoredUnit(Health unit, int deploymentIndex)
+    {
+        if (unit == null || deploymentIndex < 0 || deploymentIndex >= run.deployments.Count)
+            return;
+        deploymentByUnit[unit] = run.deployments[deploymentIndex];
+    }
+
+
 
     /// <summary>Records the amount actually subtracted from the current supply balance.</summary>
     public static void RecordSupplySpent(float amount)

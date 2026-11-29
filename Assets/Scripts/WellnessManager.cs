@@ -170,6 +170,7 @@ public class WellnessManager : MonoBehaviour
     private bool feverOverrideTriggered;
     private float bacteremiaActiveSeconds;
     private float bacteremiaDrainTimer;
+    private float shieldRemainingSeconds;
     private int runStartDay;
     private readonly Dictionary<string, WellnessEventProgress> wellnessEventProgress = new Dictionary<string, WellnessEventProgress>(StringComparer.Ordinal);
 
@@ -352,19 +353,20 @@ public class WellnessManager : MonoBehaviour
 
     private void Start()
     {
-        if (dayCounter != null)
+        bool restoringRun = RunPersistence.IsRestorePending;
+        if (!restoringRun && dayCounter != null)
             runStartDay = dayCounter.CurrentDay;
-        else
+        else if (!restoringRun)
             Debug.LogWarning("[WELLNESS] DayCounterUI was not found; final-day evaluation is disabled.");
 
         CreateOutcomePanel();
         PublishWellnessChanged();
         UpdateCriticalWellnessOverlay();
 
-        if (currentWellness <= criticalThreshold)
+        if (!restoringRun && currentWellness <= criticalThreshold)
             EnterCriticalState();
 
-        if (currentWellness <= 0f)
+        if (!restoringRun && currentWellness <= 0f)
             EndRun(WellnessRunResult.Loss);
     }
 
@@ -503,6 +505,7 @@ public class WellnessManager : MonoBehaviour
             StopCoroutine(wellnessShieldCoroutine);
 
         isShieldActive = true;
+        shieldRemainingSeconds = durationSeconds;
         if (wellnessShieldImage != null)
         {
             wellnessShieldImage.fillAmount = 1f;
@@ -519,12 +522,14 @@ public class WellnessManager : MonoBehaviour
         while (elapsedSeconds < durationSeconds)
         {
             elapsedSeconds = Mathf.Min(durationSeconds, elapsedSeconds + Time.unscaledDeltaTime);
+            shieldRemainingSeconds = Mathf.Max(0f, durationSeconds - elapsedSeconds);
             if (wellnessShieldImage != null)
-                wellnessShieldImage.fillAmount = 1f - elapsedSeconds / durationSeconds;
+                wellnessShieldImage.fillAmount = durationSeconds > 0f ? shieldRemainingSeconds / durationSeconds : 0f;
 
             yield return null;
         }
 
+        shieldRemainingSeconds = 0f;
         isShieldActive = false;
         if (wellnessShieldImage != null)
         {
@@ -584,6 +589,7 @@ public class WellnessManager : MonoBehaviour
         wellnessShieldImage = shieldIconObject.GetComponent<Image>();
         wellnessShieldImage.sprite = wellnessShieldSprite;
         wellnessShieldImage.preserveAspect = true;
+
         wellnessShieldImage.raycastTarget = false;
         wellnessShieldImage.type = Image.Type.Filled;
         wellnessShieldImage.fillMethod = Image.FillMethod.Radial360;
@@ -592,6 +598,97 @@ public class WellnessManager : MonoBehaviour
         wellnessShieldImage.fillAmount = 1f;
         shieldIconObject.SetActive(false);
     }
+
+    /// <summary>Copies wellness-related gameplay state into an unfinished-run snapshot.</summary>
+    public void CaptureRunState(RunSaveData save)
+    {
+        if (save == null)
+            return;
+
+        save.wellness = currentWellness;
+        save.criticalWasEntered = criticalWasEntered;
+        save.finalDayWasEvaluated = finalDayWasEvaluated;
+        save.bacteremiaIsActive = bacteremiaIsActive;
+        save.bacteremiaActiveSeconds = bacteremiaActiveSeconds;
+        save.bacteremiaDrainTimer = bacteremiaDrainTimer;
+        save.shieldActive = isShieldActive;
+        save.shieldRemainingSeconds = shieldRemainingSeconds;
+        save.runStartDay = runStartDay;
+        save.wellnessEventProgress.Clear();
+        foreach (KeyValuePair<string, WellnessEventProgress> entry in wellnessEventProgress)
+        {
+            WellnessEventProgressSaveData savedProgress = new WellnessEventProgressSaveData
+            {
+                eventKey = entry.Key,
+                qteId = entry.Value.qteId,
+                reachedTarget = entry.Value.reachedTarget
+            };
+            savedProgress.awardedStages.AddRange(entry.Value.awardedStages);
+            save.wellnessEventProgress.Add(savedProgress);
+        }
+    }
+
+    /// <summary>Restores wellness state without triggering new-run checks or gameplay events.</summary>
+    public void RestoreRunState(RunSaveData save)
+    {
+        if (save == null)
+            return;
+
+        currentWellness = Mathf.Clamp(save.wellness, 0f, Mathf.Max(1f, maxWellness));
+        criticalWasEntered = save.criticalWasEntered;
+        finalDayWasEvaluated = save.finalDayWasEvaluated;
+        bacteremiaIsActive = save.bacteremiaIsActive;
+        bacteremiaActiveSeconds = Mathf.Max(0f, save.bacteremiaActiveSeconds);
+        bacteremiaDrainTimer = Mathf.Max(0f, save.bacteremiaDrainTimer);
+        runStartDay = Mathf.Max(1, save.runStartDay);
+        runHasEnded = false;
+        wellnessEventProgress.Clear();
+        foreach (WellnessEventProgressSaveData savedProgress in save.wellnessEventProgress)
+        {
+            if (savedProgress == null || string.IsNullOrWhiteSpace(savedProgress.eventKey))
+                continue;
+
+            WellnessEventProgress progress = new WellnessEventProgress
+            {
+                qteId = savedProgress.qteId,
+                reachedTarget = savedProgress.reachedTarget
+            };
+            progress.awardedStages.UnionWith(savedProgress.awardedStages);
+            wellnessEventProgress[savedProgress.eventKey] = progress;
+        }
+
+        PublishWellnessChanged();
+        UpdateCriticalWellnessOverlay();
+        if (save.shieldActive && save.shieldRemainingSeconds > 0f)
+        {
+            CreateWellnessShieldIcon();
+            isShieldActive = true;
+            shieldRemainingSeconds = save.shieldRemainingSeconds;
+            if (wellnessShieldImage != null)
+            {
+                wellnessShieldImage.fillAmount = 1f;
+                wellnessShieldImage.gameObject.SetActive(true);
+            }
+            wellnessShieldCoroutine = StartCoroutine(RunWellnessShield(shieldRemainingSeconds));
+        }
+        else
+        {
+            isShieldActive = false;
+            shieldRemainingSeconds = 0f;
+        }
+    }
+    /*
+
+        wellnessShieldImage.raycastTarget = false;
+        wellnessShieldImage.type = Image.Type.Filled;
+        wellnessShieldImage.fillMethod = Image.FillMethod.Radial360;
+        wellnessShieldImage.fillOrigin = (int)Image.Origin360.Top;
+        wellnessShieldImage.fillClockwise = true;
+        wellnessShieldImage.fillAmount = 1f;
+        shieldIconObject.SetActive(false);
+    }
+    */
+
 
     /// <summary>Sets whether the currently unwired bacteremia state is active.</summary>
     public void SetBacteremiaActive(bool isActive)
@@ -758,7 +855,7 @@ public class WellnessManager : MonoBehaviour
 
         if (result == WellnessRunResult.PerfectWin || result == WellnessRunResult.Win)
         {
-            DifficultySettings.RecordWinningRun(DifficultySettings.SelectedDifficultyIndex, currentWellness);
+            DifficultySettings.RecordWinningRun(DifficultySettings.ActiveRunDifficultyIndex, currentWellness);
             LogToConsole(resultMessage, ConsoleLogUI.LogType.Success);
             OnGameWon?.Invoke(result);
             onGameWon?.Invoke(result);
@@ -784,6 +881,7 @@ public class WellnessManager : MonoBehaviour
             ShowOutcome(GameOverMessage, true, "Back to Main Menu");
         }
 
+        RunPersistence.ClearActiveSave();
         RunResultScreen.Show(this, result);
     }
 

@@ -350,6 +350,411 @@ public sealed class InfectionSpawner : MonoBehaviour
     private bool promptFadingOut;
     private Camera gameplayCamera;
 
+    private readonly List<RestoredRunStatsBinding> restoredRunStatsBindings = new List<RestoredRunStatsBinding>();
+
+    private sealed class RestoredRunStatsBinding
+    {
+        public Health health;
+        public int deploymentIndex;
+    }
+
+    /// <summary>Captures active infections, leukocyte supply, and deployed WBC units.</summary>
+    public void CaptureRunState(RunSaveData save)
+    {
+        if (save == null)
+            return;
+
+        save.leukocyteSupply = leukocyteSupply;
+        save.infectionSpawnHoursRemaining = hoursUntilNextInfectionSpawn;
+        save.infectionSpawnTimerInitialized = infectionSpawnTimerInitialized;
+        save.infectionsSpawnedToday = infectionsSpawnedToday;
+        save.infectionSpawnDay = infectionSpawnDay;
+        save.infections.Clear();
+        foreach (InfectionMarker marker in activeInfectionMarkers)
+        {
+            if (marker == null || marker.infection == null || marker.isRemoving)
+                continue;
+
+            if (string.IsNullOrWhiteSpace(marker.stableId))
+                marker.stableId = Guid.NewGuid().ToString("N");
+            InfectionSaveData savedMarker = new InfectionSaveData
+            {
+                stableId = marker.stableId,
+                displayName = marker.infection.displayName,
+                pathogenDatabaseName = marker.infection.pathogenDatabaseName,
+                pathogenType = marker.infection.pathogenType,
+                rarity = marker.infection.rarity,
+                severityStage = marker.infection.severityStage,
+                resolveGain = marker.infection.resolveGain,
+                neglectLoss = marker.infection.neglectLoss,
+                easySpawnWeight = marker.infection.easySpawnWeight,
+                normalSpawnWeight = marker.infection.normalSpawnWeight,
+                mediumSpawnWeight = marker.infection.mediumSpawnWeight,
+                hardSpawnWeight = marker.infection.hardSpawnWeight,
+                isGeneric = marker.infection.isGeneric,
+                entryCause = marker.infection.entryCause,
+                correctResponder = marker.infection.correctResponder,
+                daysUntreated = marker.infection.daysUntreated,
+                bodyPartGroup = marker.bodyPartGroup,
+                bodyPartName = marker.bodyPartName,
+                worldPosition = marker.worldPosition,
+                vesselSpawnPointIndex = marker.vesselSpawnPointIndex,
+                unresolvedDays = marker.unresolvedDays,
+                wasBarrierMutated = marker.wasBarrierMutated,
+                isContained = marker.isContained,
+                containedResolveDay = marker.containedResolveDay,
+                containedStartDay = marker.containedStartDay,
+                containedDurationDays = marker.containedDurationDays,
+                containedStartHour = marker.containedStartHour,
+                containedStartMinute = marker.containedStartMinute,
+                isTagged = marker.isTagged,
+                bCellTagInProgress = marker.bCellTagInProgress,
+                resolutionPending = marker.resolutionPending,
+                tutorialAntigenCollectionAttempted = marker.tutorialAntigenCollectionAttempted,
+                tutorialAntigenCollected = marker.tutorialAntigenCollected,
+                isTutorialMarker = marker.isTutorialMarker,
+                wellnessGainAwardedOnResolve = marker.wellnessGainAwardedOnResolve,
+                currentWaveNumber = marker.currentWaveNumber,
+                currentWaveSpawnedCount = marker.currentWaveSpawnedCount,
+                allWavesCleared = marker.allWavesCleared,
+                waveIndicatorUnlocked = marker.waveIndicatorUnlocked,
+                threatVisualsDespawned = marker.threatVisualsDespawned
+            };
+            if (marker.infection.preferredBodyParts != null)
+                savedMarker.preferredBodyParts.AddRange(marker.infection.preferredBodyParts);
+            foreach (GameObject visual in marker.threatVisuals)
+            {
+                if (visual == null)
+                    continue;
+                UnitSaveData savedVisual = CaptureUnit(visual);
+                savedMarker.threatVisuals.Add(savedVisual);
+            }
+            save.infections.Add(savedMarker);
+        }
+
+        save.wbcSquads.Clear();
+        save.headshotCooldownRemaining = headshotCooldownRemaining;
+        if (idleSquad != null)
+        {
+            WbcSquadSaveData idleSave = new WbcSquadSaveData
+            {
+                isIdleSquad = true,
+                deploymentIndex = idleSquadDeploymentIndex,
+                awaitingDestination = awaitingSquadDestination,
+                awaitingInfectionSelection = awaitingInfectionTargetSelection,
+                headshotCooldownRemaining = headshotCooldownRemaining
+            };
+            AddUnitStates(idleSave, idleSquad);
+            save.wbcSquads.Add(idleSave);
+        }
+        foreach (DispatchedWbcSquad squad in dispatchedWbcSquads)
+        {
+            if (squad == null || squad.units == null)
+                continue;
+            WbcSquadSaveData savedSquad = new WbcSquadSaveData
+            {
+                deploymentIndex = squad.deploymentIndex,
+                lifetimeRemaining = squad.lifetimeRemaining,
+                attackOnArrival = squad.attackOnArrival,
+                resolutionTriggered = squad.resolutionTriggered,
+                arrivalMessageLogged = squad.arrivalMessageLogged,
+                pathFailureLogged = squad.pathFailureLogged,
+                combatStarted = squad.combatStarted,
+                holdingForContainment = squad.holdingForContainment,
+                wipeWellnessPenaltyApplied = squad.wipeWellnessPenaltyApplied,
+                targetInfectionId = squad.infectionTarget != null ? squad.infectionTarget.stableId : string.Empty
+            };
+            AddUnitStates(savedSquad, squad.units, squad.arrivedUnits);
+            save.wbcSquads.Add(savedSquad);
+        }
+    }
+
+    /// <summary>Recreates saved infections and deployed WBC squads without advancing the game clock.</summary>
+    public void RestoreRunState(RunSaveData save)
+    {
+        if (save == null)
+            return;
+
+        leukocyteSupply = Mathf.Clamp(save.leukocyteSupply, 0f, Mathf.Max(0f, DifficultySettings.CurrentStats.maxSupply));
+        hoursUntilNextInfectionSpawn = Mathf.Max(1, save.infectionSpawnHoursRemaining);
+        infectionSpawnTimerInitialized = save.infectionSpawnTimerInitialized;
+        infectionsSpawnedToday = Mathf.Max(0, save.infectionsSpawnedToday);
+        infectionSpawnDay = save.infectionSpawnDay;
+        RefreshLeukocyteSupplyBar();
+        restoredRunStatsBindings.Clear();
+        foreach (InfectionSaveData savedMarker in save.infections)
+        {
+            if (savedMarker == null)
+                continue;
+
+            InfectionBodyPartButtonReference mapping = FindBodyPartMapping(savedMarker.bodyPartGroup);
+            if (mapping == null)
+            {
+                Debug.LogWarning("[RunPersistence] Infection was skipped because its body-part mapping is unavailable: " + savedMarker.displayName, this);
+                continue;
+            }
+            InfectionData infection = new InfectionData
+            {
+                displayName = savedMarker.displayName,
+                pathogenDatabaseName = savedMarker.pathogenDatabaseName,
+                pathogenType = savedMarker.pathogenType,
+                rarity = savedMarker.rarity,
+                severityStage = savedMarker.severityStage,
+                resolveGain = savedMarker.resolveGain,
+                neglectLoss = savedMarker.neglectLoss,
+                easySpawnWeight = savedMarker.easySpawnWeight,
+                normalSpawnWeight = savedMarker.normalSpawnWeight,
+                mediumSpawnWeight = savedMarker.mediumSpawnWeight,
+                hardSpawnWeight = savedMarker.hardSpawnWeight,
+                isGeneric = savedMarker.isGeneric,
+                entryCause = savedMarker.entryCause,
+                correctResponder = savedMarker.correctResponder,
+                daysUntreated = savedMarker.daysUntreated,
+                preferredBodyParts = new List<InfectionBodyPartGroup>(savedMarker.preferredBodyParts)
+            };
+            InfectionMarker marker = SpawnMarker(infection, mapping, savedMarker.wasBarrierMutated,
+                savedMarker.worldPosition, savedMarker.isTutorialMarker, savedMarker.stableId, true);
+            if (marker == null)
+                continue;
+
+            marker.stableId = savedMarker.stableId;
+            marker.unresolvedDays = savedMarker.unresolvedDays;
+            marker.bodyPartName = savedMarker.bodyPartName;
+            marker.vesselSpawnPointIndex = savedMarker.vesselSpawnPointIndex;
+            marker.isContained = savedMarker.isContained;
+            marker.containedResolveDay = savedMarker.containedResolveDay;
+            marker.containedStartDay = savedMarker.containedStartDay;
+            marker.containedDurationDays = savedMarker.containedDurationDays;
+            marker.containedStartHour = savedMarker.containedStartHour;
+            marker.containedStartMinute = savedMarker.containedStartMinute;
+            marker.isTagged = savedMarker.isTagged;
+            marker.bCellTagInProgress = false;
+            marker.resolutionPending = false;
+            marker.tutorialAntigenCollectionAttempted = savedMarker.tutorialAntigenCollectionAttempted;
+            marker.tutorialAntigenCollected = savedMarker.tutorialAntigenCollected;
+            marker.wellnessGainAwardedOnResolve = savedMarker.wellnessGainAwardedOnResolve;
+            marker.currentWaveNumber = savedMarker.currentWaveNumber;
+            marker.currentWaveSpawnedCount = savedMarker.currentWaveSpawnedCount;
+            marker.allWavesCleared = savedMarker.allWavesCleared;
+            marker.waveIndicatorUnlocked = savedMarker.waveIndicatorUnlocked;
+            marker.threatVisualsDespawned = savedMarker.threatVisualsDespawned;
+            RestoreThreatVisuals(marker, savedMarker);
+            if (marker.isContained)
+                SpawnContainedDendriticCell(marker);
+            if (IsWaveBasedInfection(marker))
+                CreatePathogenWaveIndicator(marker);
+        }
+
+        RestoreWbcSquads(save.wbcSquads);
+        headshotCooldownRemaining = Mathf.Max(0f, save.headshotCooldownRemaining);
+        RefreshWbcSquadHud();
+    }
+
+    /// <summary>Finds a restored active infection by its persisted stable identifier.</summary>
+    public InfectionMarker FindRestoredMarker(string stableId)
+    {
+        return FindMarkerById(stableId);
+    }
+
+
+    /// <summary>Reconnects re-created WBC units to their saved RunStats deployment records.</summary>
+    public void RebindRestoredRunStatsUnits(RunStats runStats)
+    {
+        if (runStats == null)
+            return;
+        foreach (RestoredRunStatsBinding binding in restoredRunStatsBindings)
+            runStats.BindRestoredUnit(binding.health, binding.deploymentIndex);
+        restoredRunStatsBindings.Clear();
+    }
+
+    private InfectionBodyPartButtonReference FindBodyPartMapping(InfectionBodyPartGroup group)
+    {
+        if (bodyPartButtons == null)
+            return null;
+        foreach (InfectionBodyPartButtonReference mapping in bodyPartButtons)
+        {
+            if (mapping != null && mapping.button != null && mapping.bodyPartGroup == group)
+                return mapping;
+        }
+        return null;
+    }
+
+    private void RestoreThreatVisuals(InfectionMarker marker, InfectionSaveData savedMarker)
+    {
+        while (marker.threatVisuals.Count > savedMarker.threatVisuals.Count)
+        {
+            int lastIndex = marker.threatVisuals.Count - 1;
+            GameObject visual = marker.threatVisuals[lastIndex];
+            marker.threatVisuals.RemoveAt(lastIndex);
+            if (visual != null)
+                Destroy(visual);
+        }
+        if (marker.threatVisuals.Count < savedMarker.threatVisuals.Count)
+            SpawnInfectionThreatVisuals(marker, savedMarker.threatVisuals.Count - marker.threatVisuals.Count);
+
+        int count = Mathf.Min(marker.threatVisuals.Count, savedMarker.threatVisuals.Count);
+        for (int index = 0; index < count; index++)
+        {
+            GameObject visual = marker.threatVisuals[index];
+            UnitSaveData savedUnit = savedMarker.threatVisuals[index];
+            if (visual == null || savedUnit == null)
+                continue;
+            ApplyUnitState(visual, savedUnit);
+        }
+    }
+
+    private void RestoreWbcSquads(List<WbcSquadSaveData> savedSquads)
+    {
+        idleSquad = null;
+        dispatchedWbcSquads.Clear();
+        if (savedSquads == null || circulatorySystemController == null)
+            return;
+
+        foreach (WbcSquadSaveData savedSquad in savedSquads)
+        {
+            if (savedSquad == null || savedSquad.units == null || savedSquad.units.Count == 0)
+                continue;
+            GameObject[] units = circulatorySystemController.SpawnNeutrophilsAt(null, savedSquad.units.Count);
+            if (units == null || units.Length != savedSquad.units.Count)
+                continue;
+            for (int index = 0; index < units.Length; index++)
+            {
+                if (units[index] == null)
+                    continue;
+                Health health = units[index].GetComponent<Health>();
+                if (health == null)
+                    health = units[index].AddComponent<Health>();
+                ApplyUnitState(units[index], savedSquad.units[index]);
+                restoredRunStatsBindings.Add(new RestoredRunStatsBinding
+                {
+                    health = health,
+                    deploymentIndex = savedSquad.units[index].statsDeploymentIndex
+                });
+            }
+
+            if (savedSquad.isIdleSquad)
+            {
+                idleSquad = units;
+                idleSquadDeploymentIndex = savedSquad.deploymentIndex;
+                awaitingSquadDestination = savedSquad.awaitingDestination;
+                awaitingInfectionTargetSelection = savedSquad.awaitingInfectionSelection;
+                continue;
+            }
+
+            InfectionMarker target = FindMarkerById(savedSquad.targetInfectionId);
+            DispatchedWbcSquad squad = new DispatchedWbcSquad
+            {
+                units = units,
+                deploymentIndex = savedSquad.deploymentIndex,
+                lifetimeRemaining = savedSquad.lifetimeRemaining,
+                attackOnArrival = savedSquad.attackOnArrival,
+                infectionTarget = target,
+                resolutionTriggered = savedSquad.resolutionTriggered,
+                arrivalMessageLogged = savedSquad.arrivalMessageLogged,
+                pathFailureLogged = savedSquad.pathFailureLogged,
+                combatStarted = savedSquad.combatStarted,
+                holdingForContainment = savedSquad.holdingForContainment,
+                wipeWellnessPenaltyApplied = savedSquad.wipeWellnessPenaltyApplied
+            };
+            for (int index = 0; index < units.Length; index++)
+            {
+                if (savedSquad.units[index].arrived && units[index] != null)
+                    squad.arrivedUnits.Add(units[index]);
+            }
+            dispatchedWbcSquads.Add(squad);
+        }
+    }
+
+    private InfectionMarker FindMarkerById(string stableId)
+    {
+        if (string.IsNullOrWhiteSpace(stableId))
+            return null;
+        foreach (InfectionMarker marker in activeInfectionMarkers)
+        {
+            if (marker != null && marker.stableId == stableId)
+                return marker;
+        }
+        return null;
+    }
+
+    private void AddUnitStates(WbcSquadSaveData target, GameObject[] units, HashSet<GameObject> arrivedUnits = null)
+    {
+        foreach (GameObject unit in units)
+        {
+            if (unit == null)
+                continue;
+            UnitSaveData savedUnit = CaptureUnit(unit);
+            savedUnit.arrived = arrivedUnits != null && arrivedUnits.Contains(unit);
+            target.units.Add(savedUnit);
+        }
+    }
+
+    internal static UnitSaveData CaptureUnit(GameObject unit)
+    {
+        Health health = unit.GetComponent<Health>();
+        NavMeshAgent agent = unit.GetComponent<NavMeshAgent>();
+        return new UnitSaveData
+        {
+            position = unit.transform.position,
+            eulerAngles = unit.transform.eulerAngles,
+            currentHp = health != null ? health.CurrentHp : 0f,
+            maxHp = health != null ? health.MaxHp : 0f,
+            active = unit.activeSelf,
+            hasDestination = agent != null && agent.enabled && agent.hasPath,
+            destination = agent != null && agent.enabled && agent.hasPath ? agent.destination : unit.transform.position,
+            attackCooldownRemaining = 0f,
+            statsDeploymentIndex = RunStats.Instance != null && health != null
+                ? RunStats.Instance.GetDeploymentIndexForUnit(health)
+                : -1
+        };
+    }
+
+    internal static void ApplyUnitState(GameObject unit, UnitSaveData savedUnit)
+    {
+        if (unit == null || savedUnit == null)
+            return;
+        NavMeshAgent agent = unit.GetComponent<NavMeshAgent>();
+        if (agent != null && agent.enabled)
+        {
+            if (!agent.Warp(savedUnit.position))
+                unit.transform.position = savedUnit.position;
+            unit.transform.eulerAngles = savedUnit.eulerAngles;
+            if (savedUnit.hasDestination && agent.isOnNavMesh)
+            {
+                agent.isStopped = false;
+                agent.SetDestination(savedUnit.destination);
+            }
+            else if (agent.isOnNavMesh)
+            {
+                agent.ResetPath();
+                agent.isStopped = true;
+            }
+        }
+        else
+        {
+            unit.transform.SetPositionAndRotation(savedUnit.position, Quaternion.Euler(savedUnit.eulerAngles));
+        }
+
+        Health health = unit.GetComponent<Health>();
+        if (health != null && savedUnit.maxHp > 0f)
+        {
+            if (savedUnit.currentHp > 0f)
+            {
+                health.SetMaxHp(savedUnit.maxHp);
+                float damage = Mathf.Max(0f, savedUnit.maxHp - savedUnit.currentHp);
+                if (damage > 0f)
+                    health.TakeDamage(damage);
+            }
+            else
+            {
+                unit.SetActive(false);
+                return;
+            }
+        }
+        unit.SetActive(savedUnit.active);
+    }
+
+
     public IReadOnlyList<InfectionMarker> ActiveInfections => activeInfectionMarkers;
 
     /// <summary>Returns whether a deployed unit is awaiting a map destination.</summary>
@@ -888,6 +1293,7 @@ public sealed class InfectionSpawner : MonoBehaviour
 
     public sealed class InfectionMarker
     {
+        public string stableId;
         public InfectionData infection;
         public InfectionBodyPartButtonReference bodyPartMapping;
         public string bodyPartName;
@@ -4738,16 +5144,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                     if (batch == null || batch.TargetInfection != marker)
                         continue;
 
-                    if (marker.resolutionPending && !marker.isContained &&
-                        lymphaticBatchSpawner.ReturnBatchToReadyAfterClear(batch.BatchId))
-                    {
-                        LymphaticBatchConsoleUI batchConsole = FindFirstObjectByType<LymphaticBatchConsoleUI>();
-                        batchConsole?.MarkBatchClearedReady(batch.BatchId);
-                    }
-                    else
-                    {
-                        lymphaticBatchSpawner.DestroyBatch(batch.BatchId);
-                    }
+                    lymphaticBatchSpawner.DestroyBatch(batch.BatchId);
                 }
             }
         }
@@ -4917,7 +5314,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private InfectionData SelectWeightedPathogenProfile(bool selectGenericPool)
     {
         List<InfectionData> validEntries = BuildValidInfectionEntries();
-        int difficultyIndex = Mathf.Clamp(DifficultySettings.SelectedDifficultyIndex, 0, PathogenPoolDifficultyCount - 1);
+        int difficultyIndex = Mathf.Clamp(DifficultySettings.ActiveRunDifficultyIndex, 0, PathogenPoolDifficultyCount - 1);
         DifficultyStats difficultyStats = DifficultySettings.CurrentStats;
         if (difficultyStats == null)
             return null;
@@ -5315,7 +5712,9 @@ public sealed class InfectionSpawner : MonoBehaviour
         InfectionBodyPartButtonReference bodyPartButton,
         bool wasBarrierMutated = false,
         Vector3? worldPositionOverride = null,
-        bool isTutorialMarker = false)
+        bool isTutorialMarker = false,
+        string stableId = null,
+        bool isRestoring = false)
     {
         if (infection == null || bodyPartButton == null)
             return null;
@@ -5338,6 +5737,7 @@ public sealed class InfectionSpawner : MonoBehaviour
 
         InfectionMarker marker = new InfectionMarker
         {
+            stableId = string.IsNullOrWhiteSpace(stableId) ? Guid.NewGuid().ToString("N") : stableId,
             infection = infection,
             bodyPartMapping = bodyPartButton,
             bodyPartName = GetBodyPartDisplayName(bodyPartButton.button),
@@ -5354,20 +5754,24 @@ public sealed class InfectionSpawner : MonoBehaviour
 
         activeInfectionMarkers.Add(marker);
         RunStats.RecordInfectionSpawn(marker);
-        if (adaptiveResponsePopup == null)
+        if (!isRestoring && adaptiveResponsePopup == null)
             CreateAdaptiveResponsePopup();
-        if (adaptiveResponsePopup != null)
+        if (!isRestoring && adaptiveResponsePopup != null)
             adaptiveResponsePopup.ShowPathogenAppeared(infection.displayName, infection.pathogenType);
-        int initialPathogenCount = IsWaveBasedInfection(marker)
-            ? NonViralPathogenWaveSizes[0]
-            : threatVisualSpawnCount;
-        marker.currentWaveSpawnedCount = SpawnInfectionThreatVisuals(marker, initialPathogenCount);
-        if (IsWaveBasedInfection(marker))
+        if (!isRestoring)
         {
-            if (marker.currentWaveSpawnedCount < initialPathogenCount)
-                marker.nextWaveSpawnRetryTime = Time.time + PathogenWaveIndicatorRetrySeconds;
-            CreatePathogenWaveIndicator(marker);
+            int initialPathogenCount = IsWaveBasedInfection(marker)
+                ? NonViralPathogenWaveSizes[0]
+                : threatVisualSpawnCount;
+            marker.currentWaveSpawnedCount = SpawnInfectionThreatVisuals(marker, initialPathogenCount);
+            if (IsWaveBasedInfection(marker))
+            {
+                if (marker.currentWaveSpawnedCount < initialPathogenCount)
+                    marker.nextWaveSpawnRetryTime = Time.time + PathogenWaveIndicatorRetrySeconds;
+                CreatePathogenWaveIndicator(marker);
+            }
         }
+
         if (bodyPartButton.button != null)
         {
             if (!markersByBodyPartButton.TryGetValue(bodyPartButton.button, out List<InfectionMarker> markers))

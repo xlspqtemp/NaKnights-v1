@@ -128,6 +128,176 @@ public sealed class LymphaticBatchSpawner : MonoBehaviour
         return group != null ? group.GroupLeader : null;
     }
 
+    private readonly List<RestoredBatchStatBinding> restoredBatchStatBindings = new List<RestoredBatchStatBinding>();
+
+    private sealed class RestoredBatchStatBinding
+    {
+        public Health health;
+        public int deploymentIndex;
+    }
+
+    /// <summary>Captures deployed lymphatic batches and their member, route, and target state.</summary>
+    public void CaptureRunState(RunSaveData save, InfectionSpawner infectionSpawner)
+    {
+        if (save == null)
+            return;
+
+        EnsureNodesInitialized();
+        save.lymphaticBatches.Clear();
+        List<LymphaticBatchGroup> batches = new List<LymphaticBatchGroup>();
+        GetBatches(batches);
+        foreach (LymphaticBatchGroup batch in batches)
+        {
+            if (batch == null)
+                continue;
+
+            BatchSaveData savedBatch = new BatchSaveData
+            {
+                batchId = batch.BatchId,
+                unitType = batch.UnitType,
+                pathogenVariant = batch.PathogenVariant,
+                innateCellVariant = batch.InnateCellVariant,
+                status = batch.Status,
+                targetInfectionId = batch.TargetInfection != null ? batch.TargetInfection.stableId : string.Empty,
+                ductName = batch.SelectedDuct != null ? batch.SelectedDuct.name : string.Empty,
+                veinName = batch.SelectedVein != null ? batch.SelectedVein.name : string.Empty,
+                hasEnteredCirculatorySystem = batch.HasEnteredCirculatorySystem,
+                targetWasAborted = batch.HasAbortedTarget
+            };
+
+            foreach (GameObject member in batch.Members)
+            {
+                if (member != null)
+                    savedBatch.members.Add(InfectionSpawner.CaptureUnit(member));
+            }
+            save.lymphaticBatches.Add(savedBatch);
+        }
+    }
+
+    /// <summary>Recreates saved lymphatic batches and restores their current routes and targets.</summary>
+    public void RestoreRunState(RunSaveData save, InfectionSpawner infectionSpawner)
+    {
+        if (save == null || infectionSpawner == null)
+            return;
+
+        EnsureNodesInitialized();
+        restoredBatchStatBindings.Clear();
+        if (save.lymphaticBatches == null)
+            return;
+
+        foreach (BatchSaveData savedBatch in save.lymphaticBatches)
+        {
+            if (savedBatch == null || savedBatch.batchId < 1 || savedBatch.members == null || savedBatch.members.Count == 0)
+                continue;
+
+            int nodeIndex = savedBatch.batchId - 1;
+            NodeSlot node = FindNode(nodeIndex);
+            if (node == null || reservations.ContainsKey(nodeIndex))
+            {
+                Debug.LogWarning($"[RunPersistence] Lymphatic batch {savedBatch.batchId} could not be restored because its node is unavailable.", this);
+                continue;
+            }
+
+            reservations.Add(nodeIndex, new BatchReservation(node));
+            if (!CompleteReservedBatch(nodeIndex, savedBatch.unitType, savedBatch.pathogenVariant, false))
+                continue;
+
+            LymphaticBatchGroup batch = GetBatch(savedBatch.batchId);
+            if (batch == null)
+                continue;
+            batch.SetInnateCellVariant(savedBatch.innateCellVariant);
+
+            int memberIndex = 0;
+            foreach (GameObject member in batch.Members)
+            {
+                if (member == null || memberIndex >= savedBatch.members.Count)
+                {
+                    memberIndex++;
+                    continue;
+                }
+
+                UnitSaveData savedUnit = savedBatch.members[memberIndex];
+                InfectionSpawner.ApplyUnitState(member, savedUnit);
+                Health health = member.GetComponent<Health>();
+                restoredBatchStatBindings.Add(new RestoredBatchStatBinding
+                {
+                    health = health,
+                    deploymentIndex = savedUnit != null ? savedUnit.statsDeploymentIndex : -1
+                });
+                memberIndex++;
+            }
+
+            InfectionSpawner.InfectionMarker target = infectionSpawner.FindRestoredMarker(savedBatch.targetInfectionId);
+            Transform duct = FindSceneTransform(savedBatch.ductName);
+            Transform vein = FindSceneTransform(savedBatch.veinName);
+            bool targetIsValid = savedBatch.status == LymphaticBatchGroup.BatchStatus.Ready || target != null;
+            LymphaticBatchGroup.BatchStatus restoredStatus = targetIsValid
+                ? savedBatch.status
+                : LymphaticBatchGroup.BatchStatus.Ready;
+            if (restoredStatus == LymphaticBatchGroup.BatchStatus.Mobilizing && !savedBatch.hasEnteredCirculatorySystem &&
+                (duct == null || vein == null))
+            {
+                ResolveRoutingPair(GetBatchPosition(batch), out duct, out vein);
+            }
+            batch.RestoreCommandState(restoredStatus, targetIsValid ? target : null,
+                restoredStatus == LymphaticBatchGroup.BatchStatus.Ready ? null : duct,
+                restoredStatus == LymphaticBatchGroup.BatchStatus.Ready ? null : vein,
+                savedBatch.hasEnteredCirculatorySystem, savedBatch.targetWasAborted, savedBatch.innateCellVariant);
+        }
+    }
+
+    /// <summary>Reconnects re-created lymphatic units to their saved telemetry deployment records.</summary>
+    public void RebindRestoredRunStatsUnits(RunStats runStats)
+    {
+        if (runStats == null)
+            return;
+        foreach (RestoredBatchStatBinding binding in restoredBatchStatBindings)
+            runStats.BindRestoredUnit(binding.health, binding.deploymentIndex);
+        restoredBatchStatBindings.Clear();
+    }
+
+    private NodeSlot FindNode(int index)
+    {
+        foreach (NodeSlot node in availableNodes)
+        {
+            if (node.Index == index)
+                return node;
+        }
+        return null;
+    }
+
+    private Transform FindSceneTransform(string objectName)
+    {
+        if (string.IsNullOrWhiteSpace(objectName))
+            return null;
+        foreach (Transform item in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+        {
+            if (item != null && string.Equals(item.name, objectName, StringComparison.Ordinal))
+                return item;
+        }
+        return null;
+    }
+
+    private void ResolveRoutingPair(Vector3 batchPosition, out Transform duct, out Transform vein)
+    {
+        float rightDistance = rightLymphaticDuct != null
+            ? (rightLymphaticDuct.position - batchPosition).sqrMagnitude
+            : float.PositiveInfinity;
+        float thoracicDistance = thoracicDuct != null
+            ? (thoracicDuct.position - batchPosition).sqrMagnitude
+            : float.PositiveInfinity;
+        if (rightDistance <= thoracicDistance)
+        {
+            duct = rightLymphaticDuct;
+            vein = leftSubclavianVein;
+        }
+        else
+        {
+            duct = thoracicDuct;
+            vein = rightSubclavianVein;
+        }
+    }
+
     /// <summary>Starts routing a ready batch to its closest lymphatic duct and then to an infection.</summary>
     public bool DispatchBatch(int batchId, InfectionSpawner.InfectionMarker infection)
     {
@@ -244,17 +414,7 @@ public sealed class LymphaticBatchSpawner : MonoBehaviour
         return false;
     }
 
-    /// <summary>Returns a successfully cleared infection's surviving batch to ready for redeployment.</summary>
-    public bool ReturnBatchToReadyAfterClear(int batchId)
-    {
-        LymphaticBatchGroup batch = GetBatch(batchId);
-        if (batch == null || batch.Status == LymphaticBatchGroup.BatchStatus.Ready)
-            return false;
 
-        StopBatchAgents(batch);
-        batch.CompleteInfectionTarget();
-        return true;
-    }
 
     /// <summary>Stops a batch's movement and clears its infection assignment.</summary>
     public bool AbortBatch(int batchId)
@@ -344,7 +504,7 @@ public sealed class LymphaticBatchSpawner : MonoBehaviour
     }
 
     /// <summary>Completes a reserved training slot by spawning five stationary units at its reserved node.</summary>
-    public bool CompleteReservedBatch(int nodeIndex, string unitType, string pathogenVariant)
+    public bool CompleteReservedBatch(int nodeIndex, string unitType, string pathogenVariant, bool playTrainingFeedback = true)
     {
         EnsureNodesInitialized();
         if (!reservations.TryGetValue(nodeIndex, out BatchReservation reservation) || reservation.Members != null)
@@ -390,14 +550,17 @@ public sealed class LymphaticBatchSpawner : MonoBehaviour
 
         reservation.Members = members;
         Debug.Log($"Lymphatic batch {nodeIndex + 1}/{MaximumBatchCount} deployed: {displayName} (5 units) at '{reservation.Node.Transform.name}'.", this);
-        if (string.Equals(unitType, MacrophageUnitName, System.StringComparison.OrdinalIgnoreCase))
-            members[0].GetComponent<MacrophageVoiceLines>()?.PlayTrainingCompleted();
-        else if (string.Equals(unitType, NeutrophilUnitName, System.StringComparison.OrdinalIgnoreCase))
-            members[0].GetComponent<WbcVoiceLines>()?.PlayTrainingReady();
-        else if (string.Equals(unitType, TCellUnitName, System.StringComparison.OrdinalIgnoreCase))
-            members[0].GetComponent<KillerTCellVoiceLines>()?.PlayTrainingCompleted();
-        else if (string.Equals(unitType, BCellUnitName, System.StringComparison.OrdinalIgnoreCase))
-            members[0].GetComponent<BCellVoiceLines>()?.PlayTrainingCompleted();
+        if (playTrainingFeedback)
+        {
+            if (string.Equals(unitType, MacrophageUnitName, System.StringComparison.OrdinalIgnoreCase))
+                members[0].GetComponent<MacrophageVoiceLines>()?.PlayTrainingCompleted();
+            else if (string.Equals(unitType, NeutrophilUnitName, System.StringComparison.OrdinalIgnoreCase))
+                members[0].GetComponent<WbcVoiceLines>()?.PlayTrainingReady();
+            else if (string.Equals(unitType, TCellUnitName, System.StringComparison.OrdinalIgnoreCase))
+                members[0].GetComponent<KillerTCellVoiceLines>()?.PlayTrainingCompleted();
+            else if (string.Equals(unitType, BCellUnitName, System.StringComparison.OrdinalIgnoreCase))
+                members[0].GetComponent<BCellVoiceLines>()?.PlayTrainingCompleted();
+        }
         return true;
     }
 

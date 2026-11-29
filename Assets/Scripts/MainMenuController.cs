@@ -48,6 +48,8 @@ public class MainMenuController : MonoBehaviour
     private const int StartButtonY = -290;
     private const int BackButtonX = -455;
     private const int StartButtonX = 500;
+    private const int ResumePanelWidth = 620;
+    private const int ResumePanelHeight = 300;
 
     private static readonly Color OverlayColor = new Color(0.012f, 0.022f, 0.032f, 0.82f);
     private static readonly Color PanelColor = new Color(0.035f, 0.072f, 0.09f, 0.98f);
@@ -71,6 +73,7 @@ public class MainMenuController : MonoBehaviour
     private Canvas menuCanvas;
     private GameObject overlay;
     private GameObject difficultyPanel;
+    private GameObject resumePanel;
     private Button[] difficultyOptionButtons;
     private Image[] difficultyOptionBackgrounds;
     private Image[] difficultyOptionIcons;
@@ -135,6 +138,8 @@ public class MainMenuController : MonoBehaviour
 
         if (menuCanvas == null)
         {
+            int difficultyIndex = DifficultySettings.SelectedDifficultyIndex;
+            RunPersistence.BeginNewRun(difficultyIndex);
             SceneManager.LoadScene(GameSceneName);
             return;
         }
@@ -146,7 +151,16 @@ public class MainMenuController : MonoBehaviour
 
         overlay.SetActive(true);
         overlay.transform.SetAsLastSibling();
-        difficultyPanel.SetActive(true);
+        if (RunPersistence.HasValidUnfinishedRun())
+        {
+            difficultyPanel.SetActive(false);
+            resumePanel.SetActive(true);
+        }
+        else
+        {
+            resumePanel.SetActive(false);
+            difficultyPanel.SetActive(true);
+        }
     }
 
     /// <summary>
@@ -197,6 +211,19 @@ public class MainMenuController : MonoBehaviour
         CreateButton(difficultyPanel.transform, "DifficultyBackButton", "Back", DifficultyOptionWidth, ButtonHeight,
             new Vector2(BackButtonX, StartButtonY), ReturnToMainMenu);
         difficultyPanel.SetActive(false);
+
+        resumePanel = CreatePanel(overlay.transform, "ContinueRunPrompt", ResumePanelWidth, ResumePanelHeight);
+        CreateText(resumePanel.transform, "ContinueRunTitle", "UNFINISHED RUN FOUND", DifficultyTitleFontSize,
+            FontStyle.Bold, TextColor, TextAnchor.MiddleCenter, new Vector2(0f, 72f), new Vector2(560f, 64f));
+        CreateText(resumePanel.transform, "ContinueRunSubtitle", "Continue your saved run or start over?", SubtitleFontSize,
+            FontStyle.Normal, MutedTextColor, TextAnchor.MiddleCenter, new Vector2(0f, 20f), new Vector2(560f, 42f));
+        CreateButton(resumePanel.transform, "ContinueRunButton", "Continue", ButtonWidth, ButtonHeight,
+            new Vector2(-150f, -82f), ContinueSavedRun);
+        CreateButton(resumePanel.transform, "StartNewRunButton", "Start New", ButtonWidth, ButtonHeight,
+            new Vector2(150f, -82f), StartNewRun);
+        CreateButton(resumePanel.transform, "ResumeBackButton", "Back", 180, 48,
+            new Vector2(0f, -145f), ReturnToMainMenu);
+        resumePanel.SetActive(false);
     }
 
     private GameObject CreatePanel(Transform parent, string objectName, int width, int height)
@@ -739,10 +766,30 @@ public class MainMenuController : MonoBehaviour
         SceneManager.LoadScene(MainMenuSceneName);
     }
 
+    private void ContinueSavedRun()
+    {
+        if (!RunPersistence.RequestContinue())
+        {
+            resumePanel.SetActive(false);
+            difficultyPanel.SetActive(true);
+            return;
+        }
+
+        SceneManager.LoadScene(GameSceneName);
+    }
+
+    private void StartNewRun()
+    {
+        int difficultyIndex = DifficultySettings.SelectedDifficultyIndex;
+        RunPersistence.BeginNewRun(difficultyIndex);
+        SceneManager.LoadScene(GameSceneName);
+    }
+
     private void StartGame()
     {
         DifficultySettings.ConfigureStats(difficultyStats);
         DifficultySettings.SaveSelectedDifficulty(selectedDifficultyIndex);
+        RunPersistence.BeginNewRun(selectedDifficultyIndex);
         SceneManager.LoadScene(GameSceneName);
     }
 }

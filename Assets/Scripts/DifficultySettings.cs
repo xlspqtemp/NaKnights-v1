@@ -118,9 +118,27 @@ public static class DifficultySettings
         new[] { 20f, 20f, 20f, 20f, 20f }
     };
     private static DifficultyStats[] configuredPresets;
+    private static int activeRunDifficultyIndex = -1;
 
     public static int SelectedDifficultyIndex => Mathf.Clamp(
         PlayerPrefs.GetInt(SelectedPresetKey, 1), 0, GetHighestUnlockedDifficultyIndex());
+
+    /// <summary>Gets the difficulty captured for the active run, or the current menu selection.</summary>
+    public static int ActiveRunDifficultyIndex => activeRunDifficultyIndex >= 0
+        ? Mathf.Clamp(activeRunDifficultyIndex, 0, DifficultyPresetCount - 1)
+        : SelectedDifficultyIndex;
+
+    /// <summary>Sets the difficulty associated with a newly started or restored run.</summary>
+    public static void SetActiveRunDifficulty(int index)
+    {
+        activeRunDifficultyIndex = Mathf.Clamp(index, 0, DifficultyPresetCount - 1);
+    }
+
+    /// <summary>Clears the run-specific difficulty override after the run is finished.</summary>
+    public static void ClearActiveRunDifficulty()
+    {
+        activeRunDifficultyIndex = -1;
+    }
 
     /// <summary>Returns the highest difficulty currently unlocked for this account or guest session.</summary>
     public static int GetHighestUnlockedDifficultyIndex()
@@ -202,7 +220,7 @@ public static class DifficultySettings
     {
         get
         {
-            int index = SelectedDifficultyIndex;
+            int index = ActiveRunDifficultyIndex;
             if (configuredPresets != null && configuredPresets.Length == DifficultyPresetCount && configuredPresets[index] != null)
                 return configuredPresets[index];
 
