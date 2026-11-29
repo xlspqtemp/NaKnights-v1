@@ -14,13 +14,19 @@ public sealed class RunResultScreen : MonoBehaviour
     private const string HudCanvasObjectName = "HUDCanvas";
     private const string RatingConfigResourceName = "RatingConfig";
     private const string PrefabAssetPath = "Assets/Resources/RunResultScreen.prefab";
-    private const float MinimumTapTargetSize = 72f;
+    private const float MinimumTapTargetSize = 90f;
     private const float LetterRevealDuration = 0.7f;
+    private const float ComponentRowSpacing = 62f;
+    private const float GreenScoreThreshold = 0.7f;
+    private const float AmberScoreThreshold = 0.4f;
 
     private static readonly Color ScreenBackground = new Color(0.012f, 0.025f, 0.04f, 0.97f);
     private static readonly Color SecondaryTextColor = new Color(0.69f, 0.83f, 0.88f, 1f);
     private static readonly Color BarBackgroundColor = new Color(0.075f, 0.13f, 0.17f, 1f);
     private static readonly Color ButtonColor = new Color(0.04f, 0.35f, 0.4f, 1f);
+    private static readonly Color GreenBarColor = new Color(0.2f, 0.78f, 0.36f, 1f);
+    private static readonly Color AmberBarColor = new Color(1f, 0.66f, 0.16f, 1f);
+    private static readonly Color RedBarColor = new Color(0.9f, 0.24f, 0.26f, 1f);
     private static readonly Color[] ComponentColors =
     {
         new Color(0.1f, 0.82f, 0.71f, 1f),
@@ -48,10 +54,13 @@ public sealed class RunResultScreen : MonoBehaviour
         "Hold your barriers and finish the QTEs."
     };
 
+    private static readonly int[] WeakestComponentTieBreakOrder = { 4, 3, 2, 1, 0 };
+
     private RectTransform screenRoot;
     private TextMeshProUGUI gradeLabel;
     private CanvasGroup gradeCanvasGroup;
     private TMP_FontAsset displayFont;
+    private GameObject legacyGameOverPanel;
     private bool initialized;
 
     /// <summary>Creates the result screen prefab instance and shows the calculated run rating.</summary>
@@ -91,6 +100,10 @@ public sealed class RunResultScreen : MonoBehaviour
             return;
         }
 
+        GameObject legacyPanel = FindLegacyGameOverPanel(canvas);
+        if (legacyPanel != null)
+            legacyPanel.SetActive(false);
+
         RunResultScreen screen = Instantiate(prefab).GetComponent<RunResultScreen>();
         if (screen == null)
         {
@@ -99,7 +112,7 @@ public sealed class RunResultScreen : MonoBehaviour
         }
 
         screen.transform.SetParent(canvas.transform, false);
-        screen.Initialize(wellnessManager, runResult, rating, difficulty, targetDays);
+        screen.Initialize(wellnessManager, runResult, rating, difficulty, targetDays, legacyPanel);
     }
 
     private void Initialize(
@@ -107,11 +120,13 @@ public sealed class RunResultScreen : MonoBehaviour
         WellnessRunResult runResult,
         RatingCalculator.RatingResult rating,
         string difficulty,
-        float targetDays)
+        float targetDays,
+        GameObject hiddenLegacyGameOverPanel)
     {
         if (initialized)
             return;
         initialized = true;
+        legacyGameOverPanel = hiddenLegacyGameOverPanel;
 
         screenRoot = transform as RectTransform;
         if (screenRoot == null)
@@ -144,6 +159,12 @@ public sealed class RunResultScreen : MonoBehaviour
         background.color = ScreenBackground;
         background.raycastTarget = true;
 
+        CanvasGroup overlayCanvasGroup = GetComponent<CanvasGroup>();
+        if (overlayCanvasGroup == null)
+            overlayCanvasGroup = gameObject.AddComponent<CanvasGroup>();
+        overlayCanvasGroup.blocksRaycasts = true;
+        overlayCanvasGroup.interactable = true;
+
         CreateText("RUN COMPLETE", 34f, SecondaryTextColor, new Vector2(0f, 465f), new Vector2(1200f, 58f), FontStyles.Bold, TextAlignmentOptions.Center);
 
         gradeCanvasGroup = CreateUiObject("Grade", screenRoot).AddComponent<CanvasGroup>();
@@ -160,7 +181,7 @@ public sealed class RunResultScreen : MonoBehaviour
         gradeCanvasGroup.alpha = 0f;
 
         CreateText("PERFORMANCE SCORE", 28f, SecondaryTextColor, new Vector2(115f, 300f), new Vector2(700f, 50f), FontStyles.Bold, TextAlignmentOptions.Left);
-        CreateText(rating.PerformanceScore.ToString("0.0") + " / 100", 72f, Color.white, new Vector2(115f, 230f), new Vector2(700f, 86f), FontStyles.Bold, TextAlignmentOptions.Left);
+        CreateText(Mathf.RoundToInt(rating.PerformanceScore).ToString() + " / 100", 72f, Color.white, new Vector2(115f, 230f), new Vector2(700f, 86f), FontStyles.Bold, TextAlignmentOptions.Left);
         CreateText("TOTAL SCORE", 26f, SecondaryTextColor, new Vector2(115f, 154f), new Vector2(310f, 44f), FontStyles.Bold, TextAlignmentOptions.Left);
         CreateText(rating.TotalScore.ToString("N0"), 42f, Color.white, new Vector2(420f, 154f), new Vector2(390f, 50f), FontStyles.Bold, TextAlignmentOptions.Left);
 
@@ -178,17 +199,16 @@ public sealed class RunResultScreen : MonoBehaviour
             rating.DefenseScore
         };
         for (int index = 0; index < ComponentNames.Length; index++)
-            CreateRatingBar(ComponentNames[index], componentScores[index], ComponentColors[index], new Vector2(60f, 15f - index * 66f));
+            CreateRatingBar(ComponentNames[index], componentScores[index], new Vector2(0f, 8f - index * ComponentRowSpacing));
 
-        string weakestTip = GetWeakestComponentTip(rating.WeakestComponent);
-        CreateText("FOCUS NEXT RUN: " + rating.WeakestComponent.ToUpperInvariant(), 26f, GetWeakestColor(rating.WeakestComponent),
+        string weakestComponent = GetWeakestComponentName(componentScores);
+        string weakestTip = GetWeakestComponentTip(weakestComponent);
+        CreateText("FOCUS NEXT RUN: " + weakestComponent.ToUpperInvariant(), 33f, GetWeakestColor(weakestComponent),
             new Vector2(60f, -320f), new Vector2(1100f, 44f), FontStyles.Bold, TextAlignmentOptions.Left);
-        CreateText(weakestTip, 25f, Color.white, new Vector2(60f, -365f), new Vector2(1100f, 42f), FontStyles.Normal, TextAlignmentOptions.Left);
-        CreateText("Focus on improving this component next run.", 23f, SecondaryTextColor,
-            new Vector2(60f, -408f), new Vector2(1100f, 38f), FontStyles.Normal, TextAlignmentOptions.Left);
+        CreateText(weakestTip, 31f, Color.white, new Vector2(60f, -366f), new Vector2(1100f, 46f), FontStyles.Normal, TextAlignmentOptions.Left);
 
-        CreateButton("RETRY", new Vector2(-150f, -480f), () => wellnessManager.RestartRun());
-        CreateButton("MAIN MENU", new Vector2(150f, -480f), () => wellnessManager.ReturnToMainMenu());
+        CreateButton("RETRY", new Vector2(-190f, -480f), () => CloseAndRun(wellnessManager.RestartRun));
+        CreateButton("MAIN MENU", new Vector2(190f, -480f), () => CloseAndRun(wellnessManager.ReturnToMainMenu));
 
         string outcome = runResult == WellnessRunResult.PerfectWin || runResult == WellnessRunResult.Win
             ? "VICTORY"
@@ -196,14 +216,14 @@ public sealed class RunResultScreen : MonoBehaviour
         CreateText(outcome, 28f, GetGradeColor(rating.Letter), new Vector2(0f, 405f), new Vector2(900f, 48f), FontStyles.Bold, TextAlignmentOptions.Center);
     }
 
-    private void CreateRatingBar(string label, float score, Color fillColor, Vector2 position)
+    private void CreateRatingBar(string label, float score, Vector2 position)
     {
-        CreateText(label.ToUpperInvariant(), 25f, Color.white, position + new Vector2(0f, 22f), new Vector2(310f, 42f), FontStyles.Bold, TextAlignmentOptions.Left);
-        CreateText(Mathf.RoundToInt(Mathf.Clamp01(score) * 100f) + "%", 24f, SecondaryTextColor,
-            position + new Vector2(760f, 22f), new Vector2(90f, 42f), FontStyles.Bold, TextAlignmentOptions.Right);
+        CreateText(label.ToUpperInvariant(), 31f, Color.white, position + new Vector2(-45f, 0f), new Vector2(340f, 44f), FontStyles.Bold, TextAlignmentOptions.Left);
+        CreateText(Mathf.RoundToInt(Mathf.Clamp01(score) * 100f) + "%", 30f, SecondaryTextColor,
+            position + new Vector2(715f, 0f), new Vector2(150f, 44f), FontStyles.Bold, TextAlignmentOptions.Right);
 
         RectTransform barRect = CreateRect("Bar - " + label, screenRoot);
-        SetCenteredRect(barRect, position + new Vector2(375f, -16f), new Vector2(720f, 20f));
+        SetCenteredRect(barRect, position + new Vector2(390f, 0f), new Vector2(480f, 18f));
         Image barBackground = barRect.gameObject.AddComponent<Image>();
         barBackground.color = BarBackgroundColor;
         barBackground.raycastTarget = false;
@@ -214,23 +234,32 @@ public sealed class RunResultScreen : MonoBehaviour
         fillRect.offsetMin = Vector2.zero;
         fillRect.offsetMax = Vector2.zero;
         Image fill = fillRect.gameObject.AddComponent<Image>();
-        fill.color = fillColor;
+        fill.color = GetRatingBarColor(score);
         fill.raycastTarget = false;
+    }
+
+    private void CloseAndRun(UnityEngine.Events.UnityAction action)
+    {
+        if (legacyGameOverPanel != null)
+            legacyGameOverPanel.SetActive(false);
+        if (gameObject.activeSelf)
+            gameObject.SetActive(false);
+        action?.Invoke();
     }
 
     private void CreateButton(string label, Vector2 position, UnityEngine.Events.UnityAction action)
     {
         GameObject buttonObject = CreateUiObject(label + " Button", screenRoot);
         RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
-        SetCenteredRect(buttonRect, position, new Vector2(280f, MinimumTapTargetSize));
+        SetCenteredRect(buttonRect, position, new Vector2(350f, MinimumTapTargetSize));
         Image buttonImage = buttonObject.AddComponent<Image>();
         buttonImage.color = ButtonColor;
         Button button = buttonObject.AddComponent<Button>();
         button.targetGraphic = buttonImage;
         button.onClick.AddListener(action);
 
-        TextMeshProUGUI buttonLabel = CreateText(label, 30f, Color.white, Vector2.zero,
-            new Vector2(264f, MinimumTapTargetSize - 4f), FontStyles.Bold, TextAlignmentOptions.Center, buttonRect);
+        TextMeshProUGUI buttonLabel = CreateText(label, 38f, Color.white, Vector2.zero,
+            new Vector2(334f, MinimumTapTargetSize - 8f), FontStyles.Bold, TextAlignmentOptions.Center, buttonRect);
         buttonLabel.raycastTarget = false;
     }
 
@@ -315,6 +344,90 @@ public sealed class RunResultScreen : MonoBehaviour
             case "C": return new Color(1f, 0.62f, 0.22f, 1f);
             default: return new Color(0.98f, 0.28f, 0.3f, 1f);
         }
+    }
+
+    private static GameObject FindLegacyGameOverPanel(Canvas canvas)
+    {
+        TextMeshProUGUI[] tmpTexts = canvas.GetComponentsInChildren<TextMeshProUGUI>(true);
+        for (int index = 0; index < tmpTexts.Length; index++)
+        {
+            if (!IsLegacyGameOverMessage(tmpTexts[index].text))
+                continue;
+
+            Transform candidate = tmpTexts[index].transform;
+            while (candidate != null && candidate != canvas.transform)
+            {
+                if (HasDescendantLabel(candidate, "Restart")
+                    && (HasDescendantLabel(candidate, "Back to Menu") || HasDescendantLabel(candidate, "Back to Main Menu")))
+                    return candidate.gameObject;
+                candidate = candidate.parent;
+            }
+        }
+
+        Text[] legacyTexts = canvas.GetComponentsInChildren<Text>(true);
+        for (int index = 0; index < legacyTexts.Length; index++)
+        {
+            if (!IsLegacyGameOverMessage(legacyTexts[index].text))
+                continue;
+
+            Transform candidate = legacyTexts[index].transform;
+            while (candidate != null && candidate != canvas.transform)
+            {
+                if (HasDescendantLabel(candidate, "Restart")
+                    && (HasDescendantLabel(candidate, "Back to Menu") || HasDescendantLabel(candidate, "Back to Main Menu")))
+                    return candidate.gameObject;
+                candidate = candidate.parent;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsLegacyGameOverMessage(string value)
+    {
+        return !string.IsNullOrEmpty(value)
+            && value.IndexOf("Your human has reached a critical state", System.StringComparison.OrdinalIgnoreCase) >= 0
+            && value.IndexOf("Game over", System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    private static bool HasDescendantLabel(Transform root, string expectedLabel)
+    {
+        TextMeshProUGUI[] tmpTexts = root.GetComponentsInChildren<TextMeshProUGUI>(true);
+        for (int index = 0; index < tmpTexts.Length; index++)
+        {
+            if (tmpTexts[index].text.IndexOf(expectedLabel, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+        }
+
+        Text[] legacyTexts = root.GetComponentsInChildren<Text>(true);
+        for (int index = 0; index < legacyTexts.Length; index++)
+        {
+            if (legacyTexts[index].text.IndexOf(expectedLabel, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+        }
+        return false;
+    }
+
+    private static Color GetRatingBarColor(float score)
+    {
+        float normalizedScore = Mathf.Clamp01(score);
+        if (normalizedScore >= GreenScoreThreshold)
+            return GreenBarColor;
+        if (normalizedScore >= AmberScoreThreshold)
+            return AmberBarColor;
+        return RedBarColor;
+    }
+
+    private static string GetWeakestComponentName(float[] componentScores)
+    {
+        int weakestIndex = WeakestComponentTieBreakOrder[0];
+        for (int orderIndex = 1; orderIndex < WeakestComponentTieBreakOrder.Length; orderIndex++)
+        {
+            int candidateIndex = WeakestComponentTieBreakOrder[orderIndex];
+            if (componentScores[candidateIndex] < componentScores[weakestIndex])
+                weakestIndex = candidateIndex;
+        }
+        return ComponentNames[weakestIndex];
     }
 
     private static Color GetWeakestColor(string weakestComponent)
