@@ -114,6 +114,17 @@ public sealed class LymphaticBatchGroup : MonoBehaviour
         leader.status = BatchStatus.Ready;
     }
 
+    /// <summary>Completes the assigned infection order and returns surviving units to the ready state.</summary>
+    public void CompleteInfectionTarget()
+    {
+        LymphaticBatchGroup leader = GroupLeader;
+        leader.targetInfection = null;
+        leader.selectedDuct = null;
+        leader.selectedVein = null;
+        leader.status = BatchStatus.Ready;
+        leader.targetWasAborted = false;
+    }
+
     /// <summary>Marks the batch as having completed its transfer to the circulatory system.</summary>
     public void MarkEnteredCirculatorySystem()
     {

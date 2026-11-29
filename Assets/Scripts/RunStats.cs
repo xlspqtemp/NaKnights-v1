@@ -86,6 +86,7 @@ public sealed class RunStats : MonoBehaviour
     }
 
     [SerializeField] private bool exportRunStats;
+    [SerializeField] private bool showDebugOverlay;
 
     private static RunStats instance;
     private readonly Dictionary<InfectionSpawner.InfectionMarker, InfectionRecord> infectionRecords =
@@ -577,7 +578,7 @@ public sealed class RunStats : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     private void OnGUI()
     {
-        if (instance != this)
+        if (instance != this || !showDebugOverlay)
             return;
 
         GUILayout.BeginArea(new Rect(12f, 12f, 610f, Mathf.Max(180f, Screen.height - 24f)), GUI.skin.box);

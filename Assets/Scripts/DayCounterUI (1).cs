@@ -174,6 +174,10 @@ public class DayCounterUI : MonoBehaviour
     {
         UpdateDayNightIconTransition();
 
+        bool controlHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+        if (controlHeld && Input.GetKeyDown(KeyCode.Q))
+            AdvanceDay();
+
         bool clockShouldRun = isRunning &&
             (progressionMode == ProgressionMode.RealTime || progressionMode == ProgressionMode.Hybrid);
 

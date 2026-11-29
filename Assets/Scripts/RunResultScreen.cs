@@ -27,6 +27,8 @@ public sealed class RunResultScreen : MonoBehaviour
     private static readonly Color GreenBarColor = new Color(0.2f, 0.78f, 0.36f, 1f);
     private static readonly Color AmberBarColor = new Color(1f, 0.66f, 0.16f, 1f);
     private static readonly Color RedBarColor = new Color(0.9f, 0.24f, 0.26f, 1f);
+    private static readonly Color WinOutcomeColor = new Color(0.08f, 0.86f, 0.91f, 1f);
+    private static readonly Color LossOutcomeColor = new Color(0.98f, 0.22f, 0.27f, 1f);
     private static readonly Color[] ComponentColors =
     {
         new Color(0.1f, 0.82f, 0.71f, 1f),
@@ -173,10 +175,9 @@ public sealed class RunResultScreen : MonoBehaviour
         introContentRoot.gameObject.SetActive(true);
         ratingContentRoot.gameObject.SetActive(false);
 
-        string outcome = runResult == WellnessRunResult.PerfectWin || runResult == WellnessRunResult.Win
-            ? "YOU WON"
-            : "YOU LOST";
-        CreateText(outcome, 62f, GetGradeColor(rating.Letter), new Vector2(0f, 110f), new Vector2(1000f, 110f),
+        bool isVictory = runResult == WellnessRunResult.PerfectWin || runResult == WellnessRunResult.Win;
+        string outcome = isVictory ? "YOU WON" : "YOU LOST";
+        CreateText(outcome, 62f, isVictory ? WinOutcomeColor : LossOutcomeColor, new Vector2(0f, 110f), new Vector2(1000f, 110f),
             FontStyles.Bold, TextAlignmentOptions.Center, introContentRoot);
         CreateButton("NEXT", new Vector2(0f, -50f), ShowRating, introContentRoot);
 

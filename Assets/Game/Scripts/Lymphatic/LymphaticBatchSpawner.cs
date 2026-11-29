@@ -244,6 +244,18 @@ public sealed class LymphaticBatchSpawner : MonoBehaviour
         return false;
     }
 
+    /// <summary>Returns a successfully cleared infection's surviving batch to ready for redeployment.</summary>
+    public bool ReturnBatchToReadyAfterClear(int batchId)
+    {
+        LymphaticBatchGroup batch = GetBatch(batchId);
+        if (batch == null || batch.Status == LymphaticBatchGroup.BatchStatus.Ready)
+            return false;
+
+        StopBatchAgents(batch);
+        batch.CompleteInfectionTarget();
+        return true;
+    }
+
     /// <summary>Stops a batch's movement and clears its infection assignment.</summary>
     public bool AbortBatch(int batchId)
     {

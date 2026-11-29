@@ -4735,8 +4735,19 @@ public sealed class InfectionSpawner : MonoBehaviour
                 for (int batchIndex = activeLymphaticBatches.Count - 1; batchIndex >= 0; batchIndex--)
                 {
                     LymphaticBatchGroup batch = activeLymphaticBatches[batchIndex];
-                    if (batch != null && batch.TargetInfection == marker)
+                    if (batch == null || batch.TargetInfection != marker)
+                        continue;
+
+                    if (marker.resolutionPending && !marker.isContained &&
+                        lymphaticBatchSpawner.ReturnBatchToReadyAfterClear(batch.BatchId))
+                    {
+                        LymphaticBatchConsoleUI batchConsole = FindFirstObjectByType<LymphaticBatchConsoleUI>();
+                        batchConsole?.MarkBatchClearedReady(batch.BatchId);
+                    }
+                    else
+                    {
                         lymphaticBatchSpawner.DestroyBatch(batch.BatchId);
+                    }
                 }
             }
         }

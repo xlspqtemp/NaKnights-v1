@@ -72,6 +72,9 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
     private static readonly Color FollowingSlotColor = new Color(0.08f, 0.3f, 0.15f, 1f);
     private static readonly Color FollowingIndicatorColor = new Color(0.3f, 0.95f, 0.42f, 1f);
     private static readonly Color ReadyColor = new Color(0.25f, 0.9f, 0.4f, 1f);
+    private static readonly Color ClearedReadySlotColor = new Color(0.08f, 0.38f, 0.2f, 1f);
+    private static readonly Color BusyUnitIconColor = new Color(0.48f, 0.52f, 0.55f, 0.78f);
+    private static readonly Color BusyLabelColor = new Color(0.1f, 0.9f, 1f, 1f);
     private static readonly Color MobilizingColor = new Color(0.25f, 0.65f, 1f, 1f);
     private static readonly Color WorkingColor = new Color(1f, 0.32f, 0.28f, 1f);
     private static readonly Color VariantOverlayColor = new Color(0.005f, 0.014f, 0.022f, 0.86f);
@@ -108,6 +111,8 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
         public Image Background;
         public Outline SelectionOutline;
         public Image Icon;
+        public TextMeshProUGUI BusyLabel;
+        public bool ClearedReady;
         public TextMeshProUGUI NameLabel;
         public TextMeshProUGUI StatusLabel;
         public TextMeshProUGUI TravelTimeLabel;
@@ -751,6 +756,11 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
         unitIcon.preserveAspect = true;
         unitIcon.raycastTarget = false;
         unitIcon.enabled = false;
+        TextMeshProUGUI busyLabel = CreateText("BusyLabel_" + (index + 1), iconObject.transform, "BUSY", 20f,
+            BusyLabelColor, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(112f, 34f));
+        busyLabel.fontStyle = FontStyles.Bold;
+        busyLabel.gameObject.SetActive(false);
 
         GameObject progressRootObject = new GameObject("ArrivalProgressBar",
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -810,6 +820,7 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
             Background = background,
             SelectionOutline = selectionOutline,
             Icon = unitIcon,
+            BusyLabel = busyLabel,
             TravelTimeProgressFill = progressFill,
             TravelTimeProgressFillRect = progressFillRect,
             TravelTimeProgressRoot = progressRootRect,
@@ -885,12 +896,19 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
             bool isSelected = isOccupied && batchId == selectedBatchId;
             bool isFollowed = isOccupied && isFollowingBatch && batchId == followedBatchId;
             slot.Button.interactable = isOccupied;
-            slot.Background.color = Color.white;
+            bool isBusy = isOccupied && batch.Status != LymphaticBatchGroup.BatchStatus.Ready;
+            slot.Background.color = isOccupied && slot.ClearedReady && batch.Status == LymphaticBatchGroup.BatchStatus.Ready
+                ? ClearedReadySlotColor
+                : Color.white;
             slot.SelectionOutline.enabled = isSelected || isFollowed;
             slot.SelectionOutline.effectColor = isFollowed ? FollowingIndicatorColor : SelectedOutlineColor;
             slot.Icon.sprite = isOccupied ? GetUnitIcon(batch.UnitType) : null;
             slot.Icon.enabled = slot.Icon.sprite != null;
-            slot.Icon.color = isOccupied ? GetBatchIconColor(batchId, batch) : Color.white;
+            slot.Icon.color = isBusy
+                ? BusyUnitIconColor
+                : isOccupied ? GetBatchIconColor(batchId, batch) : Color.white;
+            if (slot.BusyLabel != null)
+                slot.BusyLabel.gameObject.SetActive(isBusy && slot.Icon.enabled);
             bool isMobilizing = isOccupied && batch.Status == LymphaticBatchGroup.BatchStatus.Mobilizing;
             if (isMobilizing)
             {
@@ -948,6 +966,9 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
 
             if (!isOccupied)
             {
+                slot.ClearedReady = false;
+                if (slot.BusyLabel != null)
+                    slot.BusyLabel.gameObject.SetActive(false);
                 slot.NameLabel.text = string.Empty;
                 slot.StatusLabel.text = string.Empty;
                 slot.TravelTimeLabel.text = string.Empty;
@@ -1012,6 +1033,17 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
             else
                 selectionHintLabel.text = "Select a ready batch, then choose an infection.";
         }
+    }
+
+    /// <summary>Marks a batch slot green after its assigned infection has been successfully cleared.</summary>
+    public void MarkBatchClearedReady(int batchId)
+    {
+        int slotIndex = batchId - 1;
+        if (slotIndex < 0 || slotIndex >= slots.Length)
+            return;
+
+        slots[slotIndex].ClearedReady = true;
+        RefreshSlots();
     }
 
     private void SelectSlot(int slotIndex)
@@ -1152,6 +1184,9 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
                 deployedUnitType = BasophilDisplayName;
         }
         RunStats.RecordDeployment(deployedUnitType, marker, selectedBatch != null ? selectedBatch.Members : null);
+        int deployedBatchId = selectedBatchId;
+        if (deployedBatchId > 0 && deployedBatchId <= slots.Length)
+            slots[deployedBatchId - 1].ClearedReady = false;
 
         string deployedVariant = selectedNeutrophilVariantName;
         awaitingTargetSelection = false;
@@ -1212,6 +1247,8 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
             return;
 
         awaitingTargetSelection = false;
+        if (selectedBatchId > 0 && selectedBatchId <= slots.Length)
+            slots[selectedBatchId - 1].ClearedReady = false;
         if (ConsoleLogUI.Instance != null)
             ConsoleLogUI.Instance.Log("Batch " + selectedBatchId + " target aborted; batch is ready for reassignment.", ConsoleLogUI.LogType.Info);
         RefreshSlots();
