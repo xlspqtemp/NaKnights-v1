@@ -26,15 +26,26 @@ public sealed class DigestiveSystemController : MonoBehaviour
     private const float BarrierRestorePerAction = 20f;
     private const float BarrierMaximum = 100f;
     private const string BarrierGaugeObjectName = "DigestiveBarrierGauge";
+    private const string BarrierInstructionObjectName = "DigestiveBarrierInstruction";
+    private const string BarrierInstructionMessage = "Watch for random events! Keep the barrier full by winding it up. Breached barrier can cause <color=#C084FC>Severe</color> infections!";
     private const string BreachOverlayObjectName = "DigestiveBarrierBreachOverlay";
     private const string BreachWarningObjectName = "DigestiveBarrierBreachWarning";
     private const string BreachWarningMessage = "BARRIER BREACHED";
     private const string BreachRepairMessage = "BARRIER RESTORING...";
     private const string BreachWarningFontResourcePath = "BankGothicMediumSDF";
+    private const string BarrierInstructionFontResourcePath = "BankGothicMediumSDF";
     private const float BreachWarningBlinkDuration = 0.6f;
+    private const float BarrierInstructionFontSize = 20f;
+    private const float BarrierInstructionWidth = 1022.5f;
+    private const float BarrierInstructionHeight = 122.3f;
+    private const float BarrierInstructionHorizontalPadding = 20f;
+    private const float BarrierInstructionVerticalPadding = 8f;
+    private const float BarrierInstructionGap = 8f;
     private const float BarrierGaugeWidth = 600f;
     private const float BarrierGaugeHeight = 600f;
     private const float BarrierGaugeVerticalOffset = -338f;
+    private static readonly Color BarrierInstructionColor = new Color(0.22f, 0.92f, 1f, 1f);
+    private static readonly Color BarrierInstructionBackgroundColor = new Color(0.012f, 0.028f, 0.038f, 0.88f);
     private const float DigestiveQteVerticalOffset = BarrierGaugeVerticalOffset;
     private const string VomitButtonIconResourcePath = "UI/Vomit icon final";
     private const float QteButtonIconSize = 280f;
@@ -137,6 +148,10 @@ public sealed class DigestiveSystemController : MonoBehaviour
     private int lastContaminatedWaterEventDay = int.MinValue;
     private int lastContaminatedWaterEventHour = -1;
     private BarrierHealth barrierHealth;
+    private TextMeshProUGUI barrierInstructionLabel;
+    private RectTransform barrierInstructionParentRect;
+    private RectTransform wellnessBarRect;
+    private readonly Vector3[] wellnessBarWorldCorners = new Vector3[4];
     private bool isBarrierRepairing;
 
     private bool IsSleeping => routineSystem != null && routineSystem.CurrentActivity == RoutineActivity.Sleeping;
@@ -179,9 +194,11 @@ public sealed class DigestiveSystemController : MonoBehaviour
         GameObject ordersContainer = GameObject.Find(OrdersContainerPath);
         if (ordersContainer != null)
         {
-            CenterOrdersContainer(ordersContainer.GetComponent<RectTransform>());
-            InitializeBarrierGauge(ordersContainer.GetComponent<RectTransform>());
-            InitializeWindAssist(ordersContainer.GetComponent<RectTransform>());
+            RectTransform ordersContainerRect = ordersContainer.GetComponent<RectTransform>();
+            CenterOrdersContainer(ordersContainerRect);
+            InitializeBarrierInstruction(ordersContainerRect);
+            InitializeBarrierGauge(ordersContainerRect);
+            InitializeWindAssist(ordersContainerRect);
             Transform eatTransform = ordersContainer.transform.Find("EatButton");
             Transform vomitTransform = ordersContainer.transform.Find("VomitButton");
             if (eatTransform != null)
@@ -234,6 +251,103 @@ public sealed class DigestiveSystemController : MonoBehaviour
         barrierHealth = digestiveRoot.GetComponent<BarrierHealth>();
         if (barrierHealth == null)
             barrierHealth = digestiveRoot.AddComponent<BarrierHealth>();
+    }
+
+    private void InitializeBarrierInstruction(RectTransform panelRect)
+    {
+        if (panelRect == null)
+            return;
+
+        barrierInstructionParentRect = panelRect;
+        Transform existingInstruction = panelRect.Find(BarrierInstructionObjectName);
+        if (existingInstruction == null)
+        {
+            GameObject instructionObject = new GameObject(
+                BarrierInstructionObjectName,
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            instructionObject.transform.SetParent(panelRect, false);
+            existingInstruction = instructionObject.transform;
+        }
+
+        RectTransform bannerRect = existingInstruction as RectTransform;
+        if (bannerRect == null)
+            return;
+
+        Image background = existingInstruction.GetComponent<Image>();
+        if (background == null)
+            background = existingInstruction.gameObject.AddComponent<Image>();
+        background.color = BarrierInstructionBackgroundColor;
+        background.raycastTarget = false;
+        bannerRect.anchorMin = new Vector2(0.5f, 0.5f);
+        bannerRect.anchorMax = new Vector2(0.5f, 0.5f);
+        bannerRect.pivot = new Vector2(0.5f, 0.5f);
+        bannerRect.sizeDelta = new Vector2(BarrierInstructionWidth, BarrierInstructionHeight);
+
+        Transform existingLabel = existingInstruction.Find("Message");
+        TextMeshProUGUI legacyLabel = existingInstruction.GetComponent<TextMeshProUGUI>();
+        if (existingLabel != null)
+            barrierInstructionLabel = existingLabel.GetComponent<TextMeshProUGUI>();
+
+        if (barrierInstructionLabel == null)
+        {
+            GameObject labelObject = new GameObject(
+                "Message",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI));
+            labelObject.transform.SetParent(bannerRect, false);
+            barrierInstructionLabel = labelObject.GetComponent<TextMeshProUGUI>();
+        }
+
+        RectTransform labelRect = barrierInstructionLabel.rectTransform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(BarrierInstructionHorizontalPadding, BarrierInstructionVerticalPadding);
+        labelRect.offsetMax = new Vector2(-BarrierInstructionHorizontalPadding, -BarrierInstructionVerticalPadding);
+
+        barrierInstructionLabel.text = BarrierInstructionMessage;
+        barrierInstructionLabel.font = Resources.Load<TMP_FontAsset>(BarrierInstructionFontResourcePath) ?? TMP_Settings.defaultFontAsset;
+        barrierInstructionLabel.fontSize = BarrierInstructionFontSize;
+        barrierInstructionLabel.enableAutoSizing = false;
+        barrierInstructionLabel.fontStyle = FontStyles.Bold;
+        barrierInstructionLabel.color = BarrierInstructionColor;
+        barrierInstructionLabel.alignment = TextAlignmentOptions.Center;
+        barrierInstructionLabel.verticalAlignment = VerticalAlignmentOptions.Middle;
+        barrierInstructionLabel.textWrappingMode = TextWrappingModes.Normal;
+        barrierInstructionLabel.overflowMode = TextOverflowModes.Overflow;
+        barrierInstructionLabel.richText = true;
+        barrierInstructionLabel.raycastTarget = false;
+        barrierInstructionLabel.enabled = true;
+        barrierInstructionLabel.gameObject.SetActive(true);
+        if (legacyLabel != null && legacyLabel != barrierInstructionLabel)
+            Destroy(legacyLabel);
+        existingInstruction.gameObject.SetActive(true);
+
+        Transform hudCanvas = GameObject.Find("/Event Handlers/HUDCanvas")?.transform;
+        wellnessBarRect = hudCanvas != null
+            ? hudCanvas.Find("GameProgressBar") as RectTransform
+            : null;
+        PositionBarrierInstruction();
+    }
+
+    private void PositionBarrierInstruction()
+    {
+        if (barrierInstructionLabel == null || barrierInstructionParentRect == null || wellnessBarRect == null)
+            return;
+
+        RectTransform bannerRect = barrierInstructionLabel.transform.parent as RectTransform;
+        if (bannerRect == null)
+            return;
+
+        wellnessBarRect.GetWorldCorners(wellnessBarWorldCorners);
+        Vector3 wellnessBarBottomCenter = (wellnessBarWorldCorners[0] + wellnessBarWorldCorners[3]) * 0.5f;
+        Vector3 localBottomCenter = barrierInstructionParentRect.InverseTransformPoint(wellnessBarBottomCenter);
+        float verticalOffset = BarrierInstructionGap + bannerRect.rect.height * 0.5f;
+        Vector2 targetPosition = new Vector2(localBottomCenter.x, localBottomCenter.y - verticalOffset);
+        if ((bannerRect.anchoredPosition - targetPosition).sqrMagnitude > 0.01f)
+            bannerRect.anchoredPosition = targetPosition;
     }
 
     private void InitializeBarrierGauge(RectTransform panelRect)
@@ -1104,6 +1218,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
         vomitCooldownRemaining = Mathf.Max(0f, vomitCooldownRemaining - gameplayDelta);
         RefreshButtonStates();
         RefreshBarrierGauge();
+        PositionBarrierInstruction();
         RefreshBreachVisuals();
         RefreshWindAssistUI();
     }
