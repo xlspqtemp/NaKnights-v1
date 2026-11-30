@@ -474,6 +474,7 @@ public sealed class LymphaticBatchSpawner : MonoBehaviour
         {
             if (member == null)
                 continue;
+            CFXR2GroundHitEffect.PlayAtTarget(member);
             member.SetActive(false);
             Destroy(member);
         }
