@@ -474,6 +474,13 @@ public class CameraScript : MonoBehaviour
         RefreshBarrierHealthReferences();
         UpdateBreachIcon(digestiveBreachIcon, digestiveBarrierHealth);
         UpdateBreachIcon(respiratoryBreachIcon, respiratoryBarrierHealth);
+        float digestiveBarrierPercent = digestiveBarrierHealth != null
+            ? Mathf.Clamp(digestiveBarrierHealth.CurrentBarrier, 0f, 100f)
+            : 100f;
+        float respiratoryBarrierPercent = respiratoryBarrierHealth != null
+            ? Mathf.Clamp(respiratoryBarrierHealth.CurrentBarrier, 0f, 100f)
+            : 100f;
+        LayerSelectionHUD.SetBarrierIntegrityStatus(digestiveBarrierPercent, respiratoryBarrierPercent);
     }
 
     private static void UpdateBreachIcon(Image breachIcon, BarrierHealth barrierHealth)

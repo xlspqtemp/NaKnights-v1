@@ -29,6 +29,12 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
     /// <summary>Raised when a pathogen-appearance popup becomes visible or fully closes.</summary>
     public static event System.Action<bool> PathogenAppearanceVisibilityChanged;
 
+    /// <summary>Gets whether any adaptive-response or pathogen message is currently displayed.</summary>
+    public static bool IsPopupVisible { get; private set; }
+
+    /// <summary>Gets the configured height of this HUD notification.</summary>
+    public static float PopupHeight => PopupSize.y;
+
     /// <summary>Gets whether a pathogen-appearance message is the currently displayed popup.</summary>
     public static bool IsPathogenAppearanceVisible { get; private set; }
 
@@ -155,6 +161,11 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
             BeginNextPopup();
     }
 
+    private static void SetPopupVisible(bool isVisible)
+    {
+        IsPopupVisible = isVisible;
+    }
+
     private static void SetPathogenAppearanceVisible(bool isVisible)
     {
         if (IsPathogenAppearanceVisible == isVisible)
@@ -166,6 +177,7 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
 
     private void OnDisable()
     {
+        SetPopupVisible(false);
         SetPathogenAppearanceVisible(false);
     }
 
@@ -244,6 +256,7 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
         if (pendingMessages.Count == 0)
         {
             phase = PopupPhase.Hidden;
+            SetPopupVisible(false);
             SetPathogenAppearanceVisible(false);
             if (gameObject.activeSelf)
                 gameObject.SetActive(false);
@@ -251,6 +264,7 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
         }
 
         PopupMessage message = pendingMessages.Dequeue();
+        SetPopupVisible(true);
         SetPathogenAppearanceVisible(message.isPathogenAppearance);
         bool showInlineMessage = message.IsInlineMessage;
         titleLabel.gameObject.SetActive(!showInlineMessage);

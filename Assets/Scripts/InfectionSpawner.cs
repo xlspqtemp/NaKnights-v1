@@ -61,6 +61,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private const float DendriticFacingSpeedDegreesPerSecond = 720f;
     private const float MinimumPromptWellnessGap = 30f;
     private const float DefaultPromptWellnessGap = 36f;
+    private const float DefaultSquadPromptHeight = 58f;
     private const float SquadPromptFadeDuration = 0.4f;
     private const float InfectionPopupFadeDuration = 0.3f;
     private const string AnimatorMovingParameter = "IsMoving";
@@ -766,6 +767,23 @@ public sealed class InfectionSpawner : MonoBehaviour
     public static bool isOxygenBuffActive;
 
     private static InfectionSpawner activeInstance;
+
+    /// <summary>Gets whether the squad destination prompt is currently shown.</summary>
+    public static bool IsSquadPromptVisible => activeInstance != null &&
+        activeInstance.promptBannerObject != null && activeInstance.promptBannerObject.activeSelf;
+
+    /// <summary>Gets the height of the squad destination prompt for HUD stacking.</summary>
+    public static float SquadPromptHeight
+    {
+        get
+        {
+            RectTransform promptRect = activeInstance != null && activeInstance.promptBannerObject != null
+                ? activeInstance.promptBannerObject.transform as RectTransform
+                : null;
+            return promptRect != null ? promptRect.rect.height : DefaultSquadPromptHeight;
+        }
+    }
+
     private readonly Dictionary<NavMeshAgent, float> oxygenBuffOriginalAgentSpeeds = new Dictionary<NavMeshAgent, float>();
     private float oxygenBuffAgentRefreshTimer;
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -20,6 +21,13 @@ internal static class LayerSelectionHUD
     private const string BracketedSelectedLayerArrowObjectName = "[SelectedLayerArrow]";
     private const string CirculatoryNoUnitsMessageObjectName = "CirculatoryNoUnitsMessage";
     private const string CirculatoryNoUnitsMessageText = "you have no units! train some in lymphatic.";
+    private const string CirculatoryBarrierIntegrityMessageObjectName = "CirculatoryBarrierIntegrityMessage";
+    private const float MinimumWellnessNoticeGap = 30f;
+    private const float BarrierAlertNoticeGap = 12f;
+    private const float BarrierNoticeSlideSpeed = 720f;
+    private const float CirculatoryBarrierIntegrityMessageWidth = 960f;
+    private const float CirculatoryBarrierIntegritySingleLineHeight = 54f;
+    private const float CirculatoryBarrierIntegrityMultiLineHeight = 82f;
     private const float CirculatoryUnitCountRefreshInterval = 0.5f;
     private const float CirculatoryNoUnitsPopupOffset = -72f;
     private const float CirculatoryNoUnitsMoveSpeed = 420f;
@@ -42,6 +50,9 @@ internal static class LayerSelectionHUD
     private static readonly Color QTELabelColor = new Color(1f, 0.16f, 0.18f, 1f);
     private static Color SelectedLayerRowColor = new Color(0.08f, 0.78f, 0.9f, 0.4f);
     private static Color SelectedLayerTextColor = new Color(0.22f, 0.92f, 1f, 1f);
+    private const string DigestiveBarrierAlertTextColor = "#FFB347";
+    private const string RespiratoryBarrierAlertTextColor = "#36E9FF";
+    private static readonly Vector3[] WellnessRectCorners = new Vector3[4];
 
     private static Button[] layerButtons;
     private static Image[] layerButtonBackgrounds;
@@ -54,6 +65,12 @@ internal static class LayerSelectionHUD
     private static float digestiveBarrierPercent = 100f;
     private static GameObject circulatoryNoUnitsMessage;
     private static RectTransform circulatoryNoUnitsMessageRect;
+    private static GameObject circulatoryBarrierIntegrityMessage;
+    private static RectTransform circulatoryBarrierIntegrityMessageRect;
+    private static RectTransform circulatoryHudCanvasRect;
+    private static TextMeshProUGUI circulatoryBarrierIntegrityMessageLabel;
+    private static int digestiveBarrierAlertSeverity;
+    private static int respiratoryBarrierAlertSeverity;
     private static Vector2 circulatoryNoUnitsMessageBasePosition;
     private static float circulatoryNoUnitsCurrentPopupOffset;
     private static float circulatoryNoUnitsTargetPopupOffset;
@@ -89,6 +106,12 @@ internal static class LayerSelectionHUD
         digestiveBarrierPercent = 100f;
         circulatoryNoUnitsMessage = null;
         circulatoryNoUnitsMessageRect = null;
+        circulatoryBarrierIntegrityMessage = null;
+        circulatoryBarrierIntegrityMessageRect = null;
+        circulatoryHudCanvasRect = null;
+        circulatoryBarrierIntegrityMessageLabel = null;
+        digestiveBarrierAlertSeverity = 0;
+        respiratoryBarrierAlertSeverity = 0;
         circulatoryNoUnitsMessageBasePosition = Vector2.zero;
         circulatoryNoUnitsCurrentPopupOffset = 0f;
         circulatoryNoUnitsTargetPopupOffset = 0f;
@@ -128,6 +151,7 @@ internal static class LayerSelectionHUD
         RectTransform controlsRoot = CreateLayerControls(canvas.transform, canvas.transform as RectTransform,
             out RectTransform toggleRect);
         CreateCirculatoryNoUnitsMessage(canvas.transform as RectTransform);
+        CreateCirculatoryBarrierIntegrityMessage(canvas.transform as RectTransform);
 
         HudLeftControlRail controlRail = canvas.GetComponent<HudLeftControlRail>();
         if (controlRail == null)
@@ -341,6 +365,142 @@ internal static class LayerSelectionHUD
         circulatoryNoUnitsMessage = messageObject;
         messageObject.SetActive(false);
         nextCirculatoryUnitCountCheckTime = 0f;
+    }
+
+    private static void CreateCirculatoryBarrierIntegrityMessage(RectTransform canvasRect)
+    {
+        if (canvasRect == null)
+            return;
+
+        Transform existingMessage = canvasRect.Find(CirculatoryBarrierIntegrityMessageObjectName);
+        if (existingMessage != null)
+            Object.Destroy(existingMessage.gameObject);
+
+        GameObject messageObject = new GameObject(CirculatoryBarrierIntegrityMessageObjectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        messageObject.transform.SetParent(canvasRect, false);
+        RectTransform messageRect = messageObject.GetComponent<RectTransform>();
+        messageRect.anchorMin = new Vector2(0.5f, 1f);
+        messageRect.anchorMax = new Vector2(0.5f, 1f);
+        messageRect.pivot = new Vector2(0.5f, 1f);
+        messageRect.anchoredPosition = Vector2.zero;
+        messageRect.sizeDelta = new Vector2(CirculatoryBarrierIntegrityMessageWidth, CirculatoryBarrierIntegritySingleLineHeight);
+        circulatoryBarrierIntegrityMessageRect = messageRect;
+        circulatoryHudCanvasRect = canvasRect;
+
+        Image background = messageObject.GetComponent<Image>();
+        background.color = new Color(0.012f, 0.028f, 0.038f, 0.9f);
+        background.raycastTarget = false;
+
+        GameObject labelObject = new GameObject("Message", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(messageRect, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(12f, 5f);
+        labelRect.offsetMax = new Vector2(-12f, -5f);
+
+        circulatoryBarrierIntegrityMessageLabel = labelObject.GetComponent<TextMeshProUGUI>();
+        circulatoryBarrierIntegrityMessageLabel.font =
+            Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
+        circulatoryBarrierIntegrityMessageLabel.fontSize = 18f;
+        circulatoryBarrierIntegrityMessageLabel.fontStyle = FontStyles.Bold;
+        circulatoryBarrierIntegrityMessageLabel.alignment = TextAlignmentOptions.Center;
+        circulatoryBarrierIntegrityMessageLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        circulatoryBarrierIntegrityMessageLabel.richText = true;
+        circulatoryBarrierIntegrityMessageLabel.raycastTarget = false;
+        messageObject.SetActive(false);
+        circulatoryBarrierIntegrityMessage = messageObject;
+    }
+
+    private static void RefreshCirculatoryBarrierIntegrityMessage()
+    {
+        if (circulatoryBarrierIntegrityMessage == null || circulatoryBarrierIntegrityMessageLabel == null)
+            return;
+
+        StringBuilder messageBuilder = new StringBuilder();
+        int alertCount = 0;
+        AppendBarrierIntegrityAlert(messageBuilder, "Digestive", digestiveBarrierAlertSeverity, ref alertCount);
+        AppendBarrierIntegrityAlert(messageBuilder, "Respiratory", respiratoryBarrierAlertSeverity, ref alertCount);
+
+        string messageText = messageBuilder.ToString();
+        if (circulatoryBarrierIntegrityMessageLabel.text != messageText)
+            circulatoryBarrierIntegrityMessageLabel.text = messageText;
+        if (circulatoryBarrierIntegrityMessageRect != null)
+        {
+            float messageHeight = alertCount > 1
+                ? CirculatoryBarrierIntegrityMultiLineHeight
+                : CirculatoryBarrierIntegritySingleLineHeight;
+            circulatoryBarrierIntegrityMessageRect.sizeDelta =
+                new Vector2(CirculatoryBarrierIntegrityMessageWidth, messageHeight);
+        }
+
+        bool shouldShow = selectedLayer == 2 && alertCount > 0;
+        if (circulatoryBarrierIntegrityMessage.activeSelf != shouldShow)
+            circulatoryBarrierIntegrityMessage.SetActive(shouldShow);
+    }
+
+    private static void UpdateCirculatoryBarrierIntegrityMessagePosition()
+    {
+        if (circulatoryBarrierIntegrityMessageRect == null || circulatoryHudCanvasRect == null)
+            return;
+
+        float wellnessBottomLocalY = float.PositiveInfinity;
+        RectTransform wellnessBarRect = circulatoryHudCanvasRect.Find("GameProgressBar") as RectTransform;
+        RectTransform wellnessValueRect = circulatoryHudCanvasRect.Find("ProgressValueLabel") as RectTransform;
+        if (wellnessBarRect != null)
+            wellnessBottomLocalY = GetBottomEdgeCanvasLocalY(wellnessBarRect, circulatoryHudCanvasRect);
+        if (wellnessValueRect != null)
+            wellnessBottomLocalY = Mathf.Min(wellnessBottomLocalY,
+                GetBottomEdgeCanvasLocalY(wellnessValueRect, circulatoryHudCanvasRect));
+
+        float targetY = MinimumWellnessNoticeGap;
+        if (!float.IsPositiveInfinity(wellnessBottomLocalY))
+            targetY = wellnessBottomLocalY - circulatoryHudCanvasRect.rect.yMax - MinimumWellnessNoticeGap;
+
+        if (AdaptiveResponsePopup.IsPopupVisible)
+            targetY -= AdaptiveResponsePopup.PopupHeight + BarrierAlertNoticeGap;
+        if (InfectionSpawner.IsSquadPromptVisible)
+            targetY -= InfectionSpawner.SquadPromptHeight + BarrierAlertNoticeGap;
+
+        Vector2 targetPosition = new Vector2(0f, targetY);
+        circulatoryBarrierIntegrityMessageRect.anchoredPosition = Vector2.MoveTowards(
+            circulatoryBarrierIntegrityMessageRect.anchoredPosition,
+            targetPosition,
+            BarrierNoticeSlideSpeed * Time.unscaledDeltaTime);
+    }
+
+    private static float GetBottomEdgeCanvasLocalY(RectTransform targetRect, RectTransform canvasRect)
+    {
+        targetRect.GetWorldCorners(WellnessRectCorners);
+        float bottomLeftY = canvasRect.InverseTransformPoint(WellnessRectCorners[0]).y;
+        float bottomRightY = canvasRect.InverseTransformPoint(WellnessRectCorners[3]).y;
+        return Mathf.Min(bottomLeftY, bottomRightY);
+    }
+
+    private static void AppendBarrierIntegrityAlert(StringBuilder messageBuilder, string layerName,
+        int alertSeverity, ref int alertCount)
+    {
+        if (alertSeverity <= 0)
+            return;
+
+        if (alertCount > 0)
+            messageBuilder.AppendLine();
+
+        string textColor = layerName == "Respiratory"
+            ? RespiratoryBarrierAlertTextColor
+            : DigestiveBarrierAlertTextColor;
+        messageBuilder.Append("<color=");
+        messageBuilder.Append(textColor);
+        messageBuilder.Append(">");
+        messageBuilder.Append(layerName);
+        if (alertSeverity >= 2)
+            messageBuilder.Append(" has been breached! restore barrier immediately!");
+        else
+            messageBuilder.Append(" integrity compromised, need action!");
+        messageBuilder.Append("</color>");
+        alertCount++;
     }
 
     private static void RefreshCirculatoryNoUnitsMessage(float unscaledTime)
@@ -702,6 +862,31 @@ internal static class LayerSelectionHUD
         RefreshLayerButtonVisuals(Time.unscaledTime);
     }
 
+    /// <summary>Updates the Circulatory alert from the current Digestive and Respiratory barrier values.</summary>
+    internal static void SetBarrierIntegrityStatus(float digestivePercent, float respiratoryPercent)
+    {
+        int digestiveSeverity = GetBarrierAlertSeverity(digestivePercent);
+        int respiratorySeverity = GetBarrierAlertSeverity(respiratoryPercent);
+        if (digestiveBarrierAlertSeverity == digestiveSeverity &&
+            respiratoryBarrierAlertSeverity == respiratorySeverity)
+        {
+            return;
+        }
+
+        digestiveBarrierAlertSeverity = digestiveSeverity;
+        respiratoryBarrierAlertSeverity = respiratorySeverity;
+        RefreshCirculatoryBarrierIntegrityMessage();
+    }
+
+    private static int GetBarrierAlertSeverity(float percent)
+    {
+        if (float.IsNaN(percent) || float.IsInfinity(percent))
+            return 0;
+        if (percent <= 0f)
+            return 2;
+        return percent <= 50f ? 1 : 0;
+    }
+
     /// <summary>Updates the Digestive layer badge from the current barrier percentage.</summary>
     internal static void SetDigestiveBarrierWarning(float percent)
     {
@@ -714,6 +899,7 @@ internal static class LayerSelectionHUD
         RefreshLayerButtonVisuals(unscaledTime);
         UpdateDigestiveBarrierWarningBadge(unscaledTime);
         UpdateCirculatoryNoUnitsMessagePosition();
+        UpdateCirculatoryBarrierIntegrityMessagePosition();
     }
 
     private static void RefreshLayerButtonVisuals(float unscaledTime)
@@ -780,6 +966,7 @@ internal static class LayerSelectionHUD
             return;
 
         selectedLayer = layerNumber;
+        RefreshCirculatoryBarrierIntegrityMessage();
         if (randomEventIconHistoryUI != null)
             randomEventIconHistoryUI.SetSelectedLayer(layerNumber);
         RefreshLayerButtonVisuals(Time.unscaledTime);
