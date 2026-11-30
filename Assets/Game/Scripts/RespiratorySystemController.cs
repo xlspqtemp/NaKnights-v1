@@ -27,10 +27,15 @@ public sealed class RespiratorySystemController : MonoBehaviour
     private const string BreachWarningMessage = "BARRIER BREACHED";
     private const string BreachRepairMessage = "BARRIER RESTORING...";
     private const string BreachWarningFontResourcePath = "BankGothicMediumSDF";
+    private const string BarrierGaugeFontResourcePath = "BankGothicMediumSDF";
     private const float BreachWarningBlinkDuration = 0.6f;
     private const float BarrierGaugeWidth = 600f;
     private const float BarrierGaugeHeight = 600f;
     private const float BarrierGaugeVerticalOffset = -338f;
+    private const float BarrierPercentLabelWidth = 170f;
+    private const float BarrierPercentLabelHeight = 55f;
+    private const float BarrierPercentLabelFontSize = 36f;
+    private static readonly Vector2 BarrierPercentLabelPosition = new Vector2(190.3f, -170f);
     private const float RespiratoryQteVerticalOffset = BarrierGaugeVerticalOffset;
     private const string CoughButtonIconResourcePath = "UI/Cough icon final";
     private const float QteButtonIconSize = 280f;
@@ -175,9 +180,12 @@ public sealed class RespiratorySystemController : MonoBehaviour
         if (barrierTitleLabel == null)
             barrierTitleLabel = FindOrCreateGaugeLabel(barrierGaugeImage.transform, "BarrierTitle", "BARRIER", 18f, 22f);
         if (barrierPercentLabel == null)
-            barrierPercentLabel = FindOrCreateGaugeLabel(barrierGaugeImage.transform, "BarrierPercent", "100%", -18f, 26f);
+            barrierPercentLabel = FindOrCreateGaugeLabel(barrierGaugeImage.transform, "BarrierPercent", "100%", BarrierPercentLabelPosition.y, BarrierPercentLabelFontSize);
         barrierTitleLabel.gameObject.SetActive(false);
-        barrierPercentLabel.gameObject.SetActive(false);
+        RectTransform percentLabelRect = barrierPercentLabel.rectTransform;
+        percentLabelRect.sizeDelta = new Vector2(BarrierPercentLabelWidth, BarrierPercentLabelHeight);
+        percentLabelRect.anchoredPosition = BarrierPercentLabelPosition;
+        barrierPercentLabel.gameObject.SetActive(true);
 
         RefreshBarrierGauge();
     }
@@ -200,6 +208,7 @@ public sealed class RespiratorySystemController : MonoBehaviour
         labelRect.sizeDelta = new Vector2(200f, 38f);
         labelRect.anchoredPosition = new Vector2(0f, verticalPosition);
         label.text = initialText;
+        label.font = Resources.Load<TMP_FontAsset>(BarrierGaugeFontResourcePath) ?? TMP_Settings.defaultFontAsset;
         label.fontSize = fontSize;
         label.fontStyle = FontStyles.Bold;
         label.color = Color.white;
@@ -246,7 +255,10 @@ public sealed class RespiratorySystemController : MonoBehaviour
             : barrierValue >= 25f ? Color.yellow : Color.red;
 
         if (barrierPercentLabel != null)
+        {
             barrierPercentLabel.text = $"{Mathf.RoundToInt(barrierValue)}%";
+            barrierPercentLabel.color = barrierGaugeImage.color;
+        }
     }
 
     private void InitializeBreachVisuals()
