@@ -376,30 +376,52 @@ public sealed class InfectionNotificationManager : MonoBehaviour
         if (spriteRenderer == null || marker == null || marker.infection == null)
             return;
 
-        switch (marker.infection.pathogenType)
+        Sprite notificationIcon = marker.notificationIcon;
+        if (notificationIcon == null)
         {
-            case InfectionPathogenType.Viral:
-                spriteRenderer.sprite = virusNotificationIcon;
-                spriteRenderer.color = Color.white;
-                break;
-            case InfectionPathogenType.Fungal:
-                spriteRenderer.sprite = fungalIcon;
-                spriteRenderer.color = Color.white;
-                break;
-            default:
-                spriteRenderer.sprite = bacteriaNotificationIcon;
-                spriteRenderer.color = Color.white;
-                break;
+            switch (marker.infection.pathogenType)
+            {
+                case InfectionPathogenType.Viral:
+                    notificationIcon = virusNotificationIcon;
+                    break;
+                case InfectionPathogenType.Fungal:
+                    notificationIcon = fungalIcon;
+                    break;
+                default:
+                    notificationIcon = bacteriaNotificationIcon;
+                    break;
+            }
         }
 
-        if (marker.wasBarrierMutated)
-            spriteRenderer.color = MutatedColor;
+        spriteRenderer.sprite = notificationIcon;
+        spriteRenderer.color = marker.wasBarrierMutated ? MutatedColor : Color.white;
+    }
+
+    private static void SyncHoverGlowSprite(NotificationState state)
+    {
+        if (state == null || state.spriteRenderer == null || state.hoverGlowRenderer == null)
+            return;
+
+        SpriteRenderer iconRenderer = state.spriteRenderer;
+        SpriteRenderer glowRenderer = state.hoverGlowRenderer;
+        if (glowRenderer.sprite != iconRenderer.sprite)
+            glowRenderer.sprite = iconRenderer.sprite;
+        if (glowRenderer.flipX != iconRenderer.flipX)
+            glowRenderer.flipX = iconRenderer.flipX;
+        if (glowRenderer.flipY != iconRenderer.flipY)
+            glowRenderer.flipY = iconRenderer.flipY;
+        if (glowRenderer.sortingLayerID != iconRenderer.sortingLayerID)
+            glowRenderer.sortingLayerID = iconRenderer.sortingLayerID;
+        if (glowRenderer.sortingOrder != iconRenderer.sortingOrder - 1)
+            glowRenderer.sortingOrder = iconRenderer.sortingOrder - 1;
     }
 
     private void UpdateNotification(NotificationState state, bool circulatoryActive, float gameplayDeltaTime)
     {
         if (state.gameObject == null || state.spriteRenderer == null || state.boxCollider == null)
             return;
+
+        SyncHoverGlowSprite(state);
 
         if (state.fadingOut)
             state.alpha = fadeDuration > 0f ? Mathf.MoveTowards(state.alpha, 0f, gameplayDeltaTime / fadeDuration) : 0f;

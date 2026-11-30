@@ -70,6 +70,8 @@ public sealed class InfectionSpawner : MonoBehaviour
     private const string AnimatorVictoryParameter = "Victory";
     private const float AnimatorMovementThreshold = 0.1f;
     private const float BCellTagAnimationTimeoutSeconds = 10f;
+    private const float BCellTagEffectLifetimeSeconds = 5f;
+    private const string BCellTagEffectResourcePath = "CombatEffects/Effect_06";
     private const float KillerTCellAttackDurationSeconds = 1.1f;
     private const float KillerTCellWarCryDurationSeconds = 2.8333335f;
     private const int MinimumViralContainmentDays = 2;
@@ -4145,6 +4147,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             yield break;
         }
 
+        PlayBCellTagEffect(marker);
         elapsed = 0f;
         while (tagger != null && animator != null && marker != null && !marker.isRemoving)
         {
@@ -4181,6 +4184,55 @@ public sealed class InfectionSpawner : MonoBehaviour
         {
             marker.bCellTagInProgress = false;
         }
+    }
+
+    private void PlayBCellTagEffect(InfectionMarker marker)
+    {
+        if (marker == null)
+            return;
+
+        GameObject effectPrefab = Resources.Load<GameObject>(BCellTagEffectResourcePath);
+        if (effectPrefab == null)
+        {
+            Debug.LogWarning($"[Resolution] B-Cell tag effect was not found at Resources/{BCellTagEffectResourcePath}.", this);
+            return;
+        }
+
+        Vector3 effectPosition = marker.worldPosition;
+        bool hasPathogenBounds = false;
+        Bounds pathogenBounds = default;
+        if (marker.threatVisuals != null)
+        {
+            foreach (GameObject pathogen in marker.threatVisuals)
+            {
+                if (pathogen == null || !pathogen.activeInHierarchy)
+                    continue;
+
+                Renderer[] renderers = pathogen.GetComponentsInChildren<Renderer>();
+                foreach (Renderer pathogenRenderer in renderers)
+                {
+                    if (pathogenRenderer == null)
+                        continue;
+
+                    if (!hasPathogenBounds)
+                    {
+                        pathogenBounds = pathogenRenderer.bounds;
+                        hasPathogenBounds = true;
+                    }
+                    else
+                    {
+                        pathogenBounds.Encapsulate(pathogenRenderer.bounds);
+                    }
+                }
+            }
+        }
+
+        if (hasPathogenBounds)
+            effectPosition = pathogenBounds.center;
+
+        GameObject tagEffect = Instantiate(effectPrefab, effectPosition, Quaternion.identity);
+        tagEffect.name = "B Cell Pathogen Tag Effect";
+        Destroy(tagEffect, BCellTagEffectLifetimeSeconds);
     }
 
     private void ApplyTaggedPathogenVisuals(InfectionMarker marker)

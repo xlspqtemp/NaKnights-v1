@@ -1,56 +1,76 @@
-using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// Displays the latest digestive or respiratory event icon beneath the wellness bar.
-/// </summary>
+/// <summary>Displays the three most recent icon-backed random events with gameplay countdowns.</summary>
 public sealed class RandomEventIconHistoryUI : MonoBehaviour
 {
     private const string IconRowObjectName = "RandomEventIconRow";
-    private const string BuiltInFontName = "LegacyRuntime.ttf";
-    private const float IconSize = 60f;
-    private const float EventNamePanelWidth = 286f;
-    private const float EventNamePanelHeight = 34f;
-    private const float IconGapBelowBar = 8f;
-    private const float IconSlideDistance = 42f;
-    private const float IconEnterDuration = 0.22f;
-    private const float IconExitDuration = 0.38f;
-    private const float PulseSpeed = 4.5f;
-    private const float PulseScale = 0.12f;
+    private const string CountdownFontResourcePath = "BankGothicMediumSDF";
+    private const int MaximumDisplayedEvents = 3;
+    private const float IconSize = 94f;
+    private const float SlotHeight = 112f;
+    private const float StackWidth = 118f;
+    private const float RightEdgeOffset = 24f;
+    private const float TopEdgeOffset = 70f;
+    private const float DefaultEventDurationSeconds = 5f;
+    private const float RespiratoryEventDurationSeconds = 5f;
+    private const float CountdownBarWidth = 48f;
+    private const float CountdownBarHeight = 3f;
+    private const float EventNamePanelWidth = 220f;
+    private const float EventNamePanelHeight = 32f;
 
     private static readonly Dictionary<string, Sprite> IconSpriteCache = new Dictionary<string, Sprite>();
+    private static readonly Color ActiveIconColor = Color.white;
+    private static readonly Color ExpiredIconColor = new Color(0.3f, 0.34f, 0.37f, 0.55f);
+    private static readonly Color ActiveCountdownColor = new Color(0.08f, 1f, 1f, 1f);
+    private static readonly Color InactiveCountdownColor = new Color(0.42f, 0.47f, 0.5f, 0.72f);
+    private static readonly Color CountdownTrackColor = new Color(0.02f, 0.07f, 0.08f, 0.85f);
 
-    private readonly Dictionary<int, RandomEventIconData> latestIconByLayer = new Dictionary<int, RandomEventIconData>();
+    private readonly List<RandomEventEntry> recentEvents = new List<RandomEventEntry>(MaximumDisplayedEvents);
     private RectTransform iconRowRect;
-    private Image currentIconImage;
-    private CanvasGroup currentIconCanvasGroup;
     private int selectedLayer = 1;
+
+    private sealed class RandomEventEntry
+    {
+        public string iconResource;
+        public string eventName;
+        public float durationSeconds;
+        public float remainingSeconds;
+        public Image iconImage;
+        public CanvasGroup canvasGroup;
+        public Image countdownFill;
+        public TextMeshProUGUI countdownLabel;
+        public GameObject eventNamePanel;
+        public float displayedSlot = -1f;
+    }
 
     private void OnEnable()
     {
+        RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
         RandomEventSystem.OnRandomEventTriggered += HandleRandomEventTriggered;
     }
 
     private void OnDisable()
     {
         RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
-        StopAllCoroutines();
     }
 
     private void Update()
     {
-        if (currentIconImage == null)
-            return;
+        float gameplayDelta = GameplaySpeed.DeltaTime;
+        for (int index = 0; index < recentEvents.Count; index++)
+        {
+            RandomEventEntry entry = recentEvents[index];
+            if (entry.remainingSeconds > 0f)
+                entry.remainingSeconds = Mathf.Max(0f, entry.remainingSeconds - gameplayDelta);
 
-        float pulse = (Mathf.Sin(Time.unscaledTime * PulseSpeed) + 1f) * 0.5f;
-        currentIconImage.rectTransform.localScale = Vector3.one * (1f + pulse * PulseScale);
+            RefreshEntryVisuals(entry, index);
+        }
     }
 
-    /// <summary>
-    /// Creates the icon row beneath the wellness bar on the gameplay HUD.
-    /// </summary>
+    /// <summary>Creates the right-edge event stack on the gameplay HUD.</summary>
     public void Initialize(RectTransform canvasRect, RectTransform wellnessBarRect)
     {
         if (canvasRect == null)
@@ -63,59 +83,82 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
         GameObject rowObject = new GameObject(IconRowObjectName, typeof(RectTransform));
         rowObject.transform.SetParent(canvasRect, false);
         iconRowRect = rowObject.GetComponent<RectTransform>();
-        iconRowRect.anchorMin = new Vector2(0.5f, 1f);
-        iconRowRect.anchorMax = new Vector2(0.5f, 1f);
-        iconRowRect.pivot = new Vector2(0.5f, 0.5f);
-        iconRowRect.sizeDelta = new Vector2(IconSize + EventNamePanelWidth + 32f, IconSize + 12f);
+        iconRowRect.anchorMin = new Vector2(1f, 1f);
+        iconRowRect.anchorMax = new Vector2(1f, 1f);
+        iconRowRect.pivot = new Vector2(1f, 1f);
+        iconRowRect.sizeDelta = new Vector2(StackWidth, SlotHeight * MaximumDisplayedEvents);
+        iconRowRect.anchoredPosition = new Vector2(-RightEdgeOffset, -TopEdgeOffset);
+        iconRowRect.gameObject.SetActive(IsEventLayer(selectedLayer));
 
-        float barBottom = wellnessBarRect != null
-            ? wellnessBarRect.anchoredPosition.y - wellnessBarRect.rect.height
-            : -42f;
-        iconRowRect.anchoredPosition = new Vector2(0f, barBottom - IconGapBelowBar - IconSize * 0.5f);
+        if (recentEvents.Count == 0 && RandomEventSystem.CurrentEvent != null)
+            AddEvent(RandomEventSystem.CurrentEvent);
+
+        for (int index = 0; index < recentEvents.Count; index++)
+        {
+            CreateEntryVisuals(recentEvents[index]);
+            RefreshEntryVisuals(recentEvents[index], index);
+        }
     }
 
-    /// <summary>
-    /// Updates the layer whose latest event icon is allowed to be visible.
-    /// </summary>
+    /// <summary>Shows the recent-event stack only while Respiratory or Digestive is selected.</summary>
     public void SetSelectedLayer(int layerNumber)
     {
         selectedLayer = layerNumber;
-        ClearDisplayedIcons();
+        if (iconRowRect != null)
+            iconRowRect.gameObject.SetActive(IsEventLayer(selectedLayer));
+    }
 
-        if (!latestIconByLayer.TryGetValue(selectedLayer, out RandomEventIconData latestIcon))
-            return;
-
-        ShowIconImmediately(latestIcon.iconResource, latestIcon.eventName);
+    private static bool IsEventLayer(int layerNumber)
+    {
+        return layerNumber == 3 || layerNumber == 4;
     }
 
     private void HandleRandomEventTriggered(RandomEventData eventData)
     {
-        if (eventData == null)
-            return;
+        AddEvent(eventData);
+    }
 
-        int eventLayer = eventData.eventType == RandomEventType.Respiratory
-            ? 4
-            : eventData.eventType == RandomEventType.Digestive ? 3 : 0;
-        if (eventLayer == 0)
+    private void AddEvent(RandomEventData eventData)
+    {
+        if (eventData == null ||
+            (eventData.eventType != RandomEventType.Digestive && eventData.eventType != RandomEventType.Respiratory))
+        {
             return;
+        }
 
         string iconResource = GetIconResource(eventData);
         if (string.IsNullOrEmpty(iconResource))
             return;
 
-        RandomEventIconData iconData = new RandomEventIconData(iconResource, eventData.eventName);
-        latestIconByLayer[eventLayer] = iconData;
-        if (selectedLayer != eventLayer || iconRowRect == null)
-            return;
-
-        if (currentIconImage != null)
+        float durationSeconds = ResolveDurationSeconds(eventData);
+        RandomEventEntry entry = new RandomEventEntry
         {
-            currentIconCanvasGroup.interactable = false;
-            currentIconCanvasGroup.blocksRaycasts = false;
-            StartCoroutine(SlideOutAndRemove(currentIconImage.rectTransform, currentIconCanvasGroup));
+            iconResource = iconResource,
+            eventName = eventData.eventName,
+            durationSeconds = durationSeconds,
+            remainingSeconds = durationSeconds
+        };
+
+        if (recentEvents.Count == MaximumDisplayedEvents)
+        {
+            DestroyEntryVisuals(recentEvents[recentEvents.Count - 1]);
+            recentEvents.RemoveAt(recentEvents.Count - 1);
         }
 
-        CreateCurrentIcon(iconData, true);
+        recentEvents.Insert(0, entry);
+        if (iconRowRect == null)
+            return;
+
+        CreateEntryVisuals(entry);
+        for (int index = 0; index < recentEvents.Count; index++)
+            RefreshEntryVisuals(recentEvents[index], index);
+    }
+
+    private static float ResolveDurationSeconds(RandomEventData eventData)
+    {
+        if (eventData.eventType == RandomEventType.Respiratory)
+            return RespiratoryEventDurationSeconds;
+        return DefaultEventDurationSeconds;
     }
 
     private string GetIconResource(RandomEventData eventData)
@@ -134,64 +177,57 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
         }
     }
 
-    private void ShowIconImmediately(string iconResource, string eventName)
+    private void CreateEntryVisuals(RandomEventEntry entry)
     {
-        CreateCurrentIcon(new RandomEventIconData(iconResource, eventName), false);
-    }
+        if (entry == null || iconRowRect == null || entry.iconImage != null)
+            return;
 
-    private void CreateCurrentIcon(RandomEventIconData iconData, bool animateEntry)
-    {
-        Sprite iconSprite = LoadIconSprite(iconData.iconResource);
+        Sprite iconSprite = LoadIconSprite(entry.iconResource);
         if (iconSprite == null)
             return;
 
-        GameObject iconObject = new GameObject("RandomEventIcon", typeof(RectTransform), typeof(CanvasRenderer),
-            typeof(Image), typeof(Button), typeof(CanvasGroup));
+        GameObject iconObject = new GameObject("RandomEventIcon", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Image), typeof(Button), typeof(CanvasGroup));
         iconObject.transform.SetParent(iconRowRect, false);
 
         RectTransform iconRect = iconObject.GetComponent<RectTransform>();
-        iconRect.anchorMin = new Vector2(0.5f, 0.5f);
-        iconRect.anchorMax = new Vector2(0.5f, 0.5f);
-        iconRect.pivot = new Vector2(0.5f, 0.5f);
+        iconRect.anchorMin = new Vector2(0.5f, 1f);
+        iconRect.anchorMax = new Vector2(0.5f, 1f);
+        iconRect.pivot = new Vector2(0.5f, 1f);
         iconRect.sizeDelta = new Vector2(IconSize, IconSize);
-        iconRect.anchoredPosition = new Vector2(animateEntry ? IconSlideDistance : 0f, 0f);
-        iconRect.localScale = Vector3.one;
 
-        currentIconImage = iconObject.GetComponent<Image>();
-        currentIconImage.sprite = iconSprite;
-        currentIconImage.preserveAspect = true;
-        currentIconImage.raycastTarget = true;
+        entry.iconImage = iconObject.GetComponent<Image>();
+        entry.iconImage.sprite = iconSprite;
+        entry.iconImage.preserveAspect = true;
+        entry.iconImage.raycastTarget = true;
+        entry.canvasGroup = iconObject.GetComponent<CanvasGroup>();
+        entry.canvasGroup.interactable = true;
+        entry.canvasGroup.blocksRaycasts = true;
 
         Button iconButton = iconObject.GetComponent<Button>();
-        iconButton.targetGraphic = currentIconImage;
+        iconButton.targetGraphic = entry.iconImage;
         iconButton.transition = Selectable.Transition.None;
-        Text eventNameText = CreateEventNameLabel(iconObject.transform, iconData.eventName);
+        entry.eventNamePanel = CreateEventNamePanel(iconObject.transform, entry.eventName);
         iconButton.onClick.AddListener(() =>
         {
-            if (eventNameText != null)
-                eventNameText.transform.parent.gameObject.SetActive(!eventNameText.transform.parent.gameObject.activeSelf);
+            if (entry.eventNamePanel != null)
+                entry.eventNamePanel.SetActive(!entry.eventNamePanel.activeSelf);
         });
 
-        currentIconCanvasGroup = iconObject.GetComponent<CanvasGroup>();
-        currentIconCanvasGroup.alpha = animateEntry ? 0f : 1f;
-        currentIconCanvasGroup.interactable = true;
-        currentIconCanvasGroup.blocksRaycasts = true;
-
-        if (animateEntry)
-            StartCoroutine(SlideIn(currentIconImage.rectTransform, currentIconCanvasGroup));
+        CreateCountdownVisuals(iconObject.transform, entry);
     }
 
-    private Text CreateEventNameLabel(Transform iconTransform, string eventName)
+    private static GameObject CreateEventNamePanel(Transform iconTransform, string eventName)
     {
         GameObject panelObject = new GameObject("EventNamePanel", typeof(RectTransform),
             typeof(CanvasRenderer), typeof(Image));
         panelObject.transform.SetParent(iconTransform, false);
 
         RectTransform panelRect = panelObject.GetComponent<RectTransform>();
-        panelRect.anchorMin = new Vector2(1f, 0.5f);
-        panelRect.anchorMax = new Vector2(1f, 0.5f);
-        panelRect.pivot = new Vector2(0f, 0.5f);
-        panelRect.anchoredPosition = new Vector2(IconSize * 0.5f + 8f, 0f);
+        panelRect.anchorMin = new Vector2(0f, 0.5f);
+        panelRect.anchorMax = new Vector2(0f, 0.5f);
+        panelRect.pivot = new Vector2(1f, 0.5f);
+        panelRect.anchoredPosition = new Vector2(-IconSize * 0.5f - 8f, 0f);
         panelRect.sizeDelta = new Vector2(EventNamePanelWidth, EventNamePanelHeight);
 
         Image panelImage = panelObject.GetComponent<Image>();
@@ -199,26 +235,118 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
         panelImage.raycastTarget = false;
 
         GameObject labelObject = new GameObject("EventName", typeof(RectTransform),
-            typeof(CanvasRenderer), typeof(Text));
-        labelObject.transform.SetParent(panelObject.transform, false);
+            typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(panelRect, false);
         RectTransform labelRect = labelObject.GetComponent<RectTransform>();
         labelRect.anchorMin = Vector2.zero;
         labelRect.anchorMax = Vector2.one;
         labelRect.offsetMin = new Vector2(9f, 2f);
         labelRect.offsetMax = new Vector2(-9f, -2f);
 
-        Text label = labelObject.GetComponent<Text>();
-        label.font = Resources.GetBuiltinResource<Font>(BuiltInFontName);
-        label.fontSize = 14;
-        label.fontStyle = FontStyle.Bold;
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.font = Resources.Load<TMP_FontAsset>(CountdownFontResourcePath) ?? TMP_Settings.defaultFontAsset;
+        label.fontSize = 13f;
+        label.fontStyle = FontStyles.Bold;
         label.color = new Color(0.78f, 0.96f, 0.98f, 1f);
-        label.alignment = TextAnchor.MiddleLeft;
-        label.horizontalOverflow = HorizontalWrapMode.Overflow;
-        label.verticalOverflow = VerticalWrapMode.Truncate;
-        label.text = eventName;
+        label.alignment = TextAlignmentOptions.Right;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.overflowMode = TextOverflowModes.Ellipsis;
+        label.text = eventName.ToUpperInvariant();
         label.raycastTarget = false;
         panelObject.SetActive(false);
-        return label;
+        return panelObject;
+    }
+
+    private static void CreateCountdownVisuals(Transform iconTransform, RandomEventEntry entry)
+    {
+        GameObject trackObject = new GameObject("CountdownTrack", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Image));
+        trackObject.transform.SetParent(iconTransform, false);
+        RectTransform trackRect = trackObject.GetComponent<RectTransform>();
+        trackRect.anchorMin = new Vector2(0.5f, 0f);
+        trackRect.anchorMax = new Vector2(0.5f, 0f);
+        trackRect.pivot = new Vector2(0.5f, 0f);
+        trackRect.anchoredPosition = new Vector2(0f, 5f);
+        trackRect.sizeDelta = new Vector2(CountdownBarWidth, CountdownBarHeight);
+        Image trackImage = trackObject.GetComponent<Image>();
+        trackImage.color = CountdownTrackColor;
+        trackImage.raycastTarget = false;
+
+        GameObject fillObject = new GameObject("CountdownFill", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(Image));
+        fillObject.transform.SetParent(trackRect, false);
+        RectTransform fillRect = fillObject.GetComponent<RectTransform>();
+        fillRect.anchorMin = Vector2.zero;
+        fillRect.anchorMax = Vector2.one;
+        fillRect.offsetMin = Vector2.zero;
+        fillRect.offsetMax = Vector2.zero;
+        entry.countdownFill = fillObject.GetComponent<Image>();
+        entry.countdownFill.color = ActiveCountdownColor;
+        entry.countdownFill.type = Image.Type.Filled;
+        entry.countdownFill.fillMethod = Image.FillMethod.Horizontal;
+        entry.countdownFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        entry.countdownFill.raycastTarget = false;
+
+        GameObject labelObject = new GameObject("CountdownLabel", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(iconTransform, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = new Vector2(0.5f, 0f);
+        labelRect.anchorMax = new Vector2(0.5f, 0f);
+        labelRect.pivot = new Vector2(0.5f, 0f);
+        labelRect.anchoredPosition = new Vector2(0f, -12f);
+        labelRect.sizeDelta = new Vector2(56f, 16f);
+        entry.countdownLabel = labelObject.GetComponent<TextMeshProUGUI>();
+        entry.countdownLabel.font = Resources.Load<TMP_FontAsset>(CountdownFontResourcePath) ?? TMP_Settings.defaultFontAsset;
+        entry.countdownLabel.fontSize = 10f;
+        entry.countdownLabel.fontStyle = FontStyles.Bold;
+        entry.countdownLabel.alignment = TextAlignmentOptions.Center;
+        entry.countdownLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        entry.countdownLabel.raycastTarget = false;
+    }
+
+    private static void RefreshEntryVisuals(RandomEventEntry entry, int slotIndex)
+    {
+        if (entry == null || entry.iconImage == null)
+            return;
+
+        RectTransform iconRect = entry.iconImage.rectTransform;
+        float targetY = -slotIndex * SlotHeight;
+        if (entry.displayedSlot != slotIndex)
+        {
+            entry.displayedSlot = slotIndex;
+            iconRect.anchoredPosition = new Vector2(0f, targetY);
+        }
+
+        bool isActive = entry.remainingSeconds > 0f;
+        entry.iconImage.color = isActive ? ActiveIconColor : ExpiredIconColor;
+        if (entry.canvasGroup != null)
+            entry.canvasGroup.alpha = 1f;
+        if (entry.countdownFill != null)
+        {
+            entry.countdownFill.fillAmount = entry.durationSeconds > 0f
+                ? Mathf.Clamp01(entry.remainingSeconds / entry.durationSeconds)
+                : 0f;
+            entry.countdownFill.color = isActive ? ActiveCountdownColor : InactiveCountdownColor;
+        }
+
+        if (entry.countdownLabel != null)
+        {
+            entry.countdownLabel.text = isActive ? Mathf.CeilToInt(entry.remainingSeconds) + "s" : "DONE";
+            entry.countdownLabel.color = isActive ? ActiveCountdownColor : InactiveCountdownColor;
+        }
+    }
+
+    private static void DestroyEntryVisuals(RandomEventEntry entry)
+    {
+        if (entry == null || entry.iconImage == null)
+            return;
+        Destroy(entry.iconImage.gameObject);
+        entry.iconImage = null;
+        entry.canvasGroup = null;
+        entry.countdownFill = null;
+        entry.countdownLabel = null;
+        entry.eventNamePanel = null;
     }
 
     private Sprite LoadIconSprite(string resourcePath)
@@ -238,70 +366,5 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
         iconSprite.name = resourcePath + " Runtime Sprite";
         IconSpriteCache.Add(resourcePath, iconSprite);
         return iconSprite;
-    }
-
-    private IEnumerator SlideIn(RectTransform iconRect, CanvasGroup iconCanvasGroup)
-    {
-        float elapsed = 0f;
-        while (elapsed < IconEnterDuration && iconRect != null && iconCanvasGroup != null)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / IconEnterDuration);
-            float easedProgress = progress * progress * (3f - 2f * progress);
-            iconRect.anchoredPosition = new Vector2(Mathf.Lerp(IconSlideDistance, 0f, easedProgress), 0f);
-            iconCanvasGroup.alpha = easedProgress;
-            yield return null;
-        }
-
-        if (iconRect != null)
-            iconRect.anchoredPosition = Vector2.zero;
-        if (iconCanvasGroup != null)
-            iconCanvasGroup.alpha = 1f;
-    }
-
-    private IEnumerator SlideOutAndRemove(RectTransform iconRect, CanvasGroup iconCanvasGroup)
-    {
-        if (iconRect == null || iconCanvasGroup == null)
-            yield break;
-
-        float startX = iconRect.anchoredPosition.x;
-        float elapsed = 0f;
-        while (elapsed < IconExitDuration && iconRect != null && iconCanvasGroup != null)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / IconExitDuration);
-            float easedProgress = progress * progress * (3f - 2f * progress);
-            iconRect.anchoredPosition = new Vector2(Mathf.Lerp(startX, -IconSlideDistance, easedProgress), 0f);
-            iconCanvasGroup.alpha = 1f - easedProgress;
-            yield return null;
-        }
-
-        if (iconRect != null)
-            Destroy(iconRect.gameObject);
-    }
-
-    private void ClearDisplayedIcons()
-    {
-        StopAllCoroutines();
-        currentIconImage = null;
-        currentIconCanvasGroup = null;
-
-        if (iconRowRect == null)
-            return;
-
-        for (int index = iconRowRect.childCount - 1; index >= 0; index--)
-            Destroy(iconRowRect.GetChild(index).gameObject);
-    }
-
-    private struct RandomEventIconData
-    {
-        public readonly string iconResource;
-        public readonly string eventName;
-
-        public RandomEventIconData(string iconResource, string eventName)
-        {
-            this.iconResource = iconResource;
-            this.eventName = eventName;
-        }
     }
 }

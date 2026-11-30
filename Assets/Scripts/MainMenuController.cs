@@ -48,8 +48,8 @@ public class MainMenuController : MonoBehaviour
     private const int StartButtonY = -290;
     private const int BackButtonX = -455;
     private const int StartButtonX = 500;
-    private const int ResumePanelWidth = 620;
-    private const int ResumePanelHeight = 300;
+    private const int ResumePanelWidth = 700;
+    private const int ResumePanelHeight = 360;
 
     private static readonly Color OverlayColor = new Color(0.012f, 0.022f, 0.032f, 0.82f);
     private static readonly Color PanelColor = new Color(0.035f, 0.072f, 0.09f, 0.98f);
@@ -222,7 +222,7 @@ public class MainMenuController : MonoBehaviour
         CreateButton(resumePanel.transform, "StartNewRunButton", "Start New", ButtonWidth, ButtonHeight,
             new Vector2(150f, -82f), StartNewRun);
         CreateButton(resumePanel.transform, "ResumeBackButton", "Back", 180, 48,
-            new Vector2(0f, -145f), ReturnToMainMenu);
+            new Vector2(0f, -152f), ReturnToMainMenu);
         resumePanel.SetActive(false);
     }
 

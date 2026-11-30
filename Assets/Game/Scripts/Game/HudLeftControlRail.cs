@@ -28,7 +28,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const string StatusReadoutFontResourcePath = "BankGothicMediumSDF";
     private const string RoutineReadoutObjectName = "CurrentRoutineReadout";
     private const string RandomEventReadoutObjectName = "CurrentRandomEventReadout";
-    private const float StatusReadoutWidth = 370f;
+    private const float StatusReadoutWidth = SnapshotWidth;
     private const float StatusReadoutHeight = 54f;
     private const float SnapshotBodyWidth = 240f;
     private const float SnapshotBodyHeight = 380f;
@@ -277,7 +277,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
         if (routineStatusLabel == null)
             return;
 
-        routineStatusLabel.text = "ROUTINE  |  " + FormatActivityName(activity).ToUpperInvariant();
+        routineStatusLabel.text = FormatActivityName(activity).ToUpperInvariant();
     }
 
     private void UpdateRandomEventStatusReadout(RandomEventData eventData)
@@ -288,7 +288,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
         string eventName = eventData != null && !string.IsNullOrWhiteSpace(eventData.eventName)
             ? eventData.eventName.ToUpperInvariant()
             : "NO ACTIVE EVENT";
-        randomEventStatusLabel.text = "EVENT  |  " + eventName;
+        randomEventStatusLabel.text = eventName;
     }
 
     private static string FormatActivityName(RoutineActivity activity)
