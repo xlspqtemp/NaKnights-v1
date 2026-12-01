@@ -127,6 +127,21 @@ public class PauseController : MonoBehaviour
         label.text = "MANUAL";
         label.raycastTarget = false;
         buttonRect.SetSiblingIndex(settingsButton.GetSiblingIndex());
+        ApplyPauseMenuFont(pauseCard);
+    }
+
+    private static void ApplyPauseMenuFont(Transform pauseCard)
+    {
+        TMP_FontAsset pauseMenuFont = Resources.Load<TMP_FontAsset>(PauseMenuFontResourcePath);
+        if (pauseMenuFont == null || pauseCard == null)
+            return;
+
+        TextMeshProUGUI[] pauseMenuLabels = pauseCard.GetComponentsInChildren<TextMeshProUGUI>(true);
+        for (int index = 0; index < pauseMenuLabels.Length; index++)
+        {
+            if (pauseMenuLabels[index] != null)
+                pauseMenuLabels[index].font = pauseMenuFont;
+        }
     }
 
     /// <summary>Opens the configured manual from the pause menu while keeping gameplay paused.</summary>

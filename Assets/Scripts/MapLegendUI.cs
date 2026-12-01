@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,7 +7,7 @@ using UnityEngine.UI;
 public sealed class MapLegendUI : MonoBehaviour
 {
     private const string MapLegendIconResourcePath = "UI/Map Legend no bg";
-    private const string BuiltInFontName = "LegacyRuntime.ttf";
+    private const string BankGothicFontResourcePath = "BankGothicMediumSDF";
     private const float ToolbarIconGap = 8f;
     private const float PopupWidth = 1080f;
     private const float PopupHeight = 680f;
@@ -22,7 +23,7 @@ public sealed class MapLegendUI : MonoBehaviour
     private static readonly Color TabColor = new Color(0.025f, 0.075f, 0.09f, 0.98f);
     private static readonly Color SelectedTabColor = new Color(0.035f, 0.34f, 0.38f, 1f);
 
-    private static readonly string[] TabNames = { "Units", "Pathogens", "Perks", "Random events", "Barriers" };
+    private static readonly string[] TabNames = { "Units", "Pathogens", "Perks", "Random events", "Interactibles" };
 
     private static readonly LegendEntry[][] EntriesByTab =
     {
@@ -61,10 +62,15 @@ public sealed class MapLegendUI : MonoBehaviour
         },
         new[]
         {
-            new LegendEntry("Cough QTE", "UI/Cough icon final"),
-            new LegendEntry("Vomit QTE", "UI/Vomit icon final"),
-            new LegendEntry("Barrier taking hit", "UI/Barrier taking hit"),
-            new LegendEntry("Breached barrier", "UI/Breach icon")
+            new LegendEntry("Layer Selection", "UI/Layer selection icon"),
+            new LegendEntry("Human Snapshot", "UI/Human snapshot icon button"),
+            new LegendEntry("Console Command", "UI/Console icon"),
+            new LegendEntry("Cough Button", "UI/Cough icon final"),
+            new LegendEntry("Vomit Wind-up", "UI/Vomit icon final"),
+            new LegendEntry("Follow Unit", "UI/Follow command icon White"),
+            new LegendEntry("Destroy Unit Batch", "UI/Destroy batches icon"),
+            new LegendEntry("Abort Target", "UI/Abort target icon Yellow"),
+            new LegendEntry("Fast Forward Button", "UI/FF icon button")
         }
     };
 
@@ -178,7 +184,7 @@ public sealed class MapLegendUI : MonoBehaviour
         CreateText("LegendTitle", panelRect, "MAP LEGEND", 28, AccentColor,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(28f, -28f), new Vector2(370f, 44f), TextAnchor.MiddleLeft);
-        CreateText("LegendSubtitle", panelRect, "ICONS AND FIELD REFERENCES", 12, new Color(0.62f, 0.82f, 0.85f, 1f),
+        CreateText("LegendSubtitle", panelRect, "GAMEPLAY BUTTONS AND CONTROLS", 12, new Color(0.62f, 0.82f, 0.85f, 1f),
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
             new Vector2(30f, -59f), new Vector2(370f, 24f), TextAnchor.MiddleLeft);
 
@@ -363,23 +369,27 @@ public sealed class MapLegendUI : MonoBehaviour
         return button;
     }
 
-    private static Text CreateText(string objectName, Transform parent, string value, int fontSize,
+    private static TextMeshProUGUI CreateText(string objectName, Transform parent, string value, int fontSize,
         Color color, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 anchoredPosition,
         Vector2 sizeDelta, TextAnchor alignment)
     {
-        GameObject textObject = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        GameObject textObject = new GameObject(objectName, typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         textObject.transform.SetParent(parent, false);
         RectTransform rect = textObject.GetComponent<RectTransform>();
         SetRect(rect, anchorMin, anchorMax, pivot, anchoredPosition, sizeDelta);
-        Text text = textObject.GetComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>(BuiltInFontName);
+        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
+        TMP_FontAsset bankGothicFont = Resources.Load<TMP_FontAsset>(BankGothicFontResourcePath);
+        text.font = bankGothicFont != null ? bankGothicFont : TMP_Settings.defaultFontAsset;
         text.text = value;
         text.fontSize = fontSize;
-        text.fontStyle = FontStyle.Bold;
+        text.fontStyle = FontStyles.Bold;
         text.color = color;
-        text.alignment = alignment;
-        text.horizontalOverflow = HorizontalWrapMode.Wrap;
-        text.verticalOverflow = VerticalWrapMode.Truncate;
+        text.alignment = alignment == TextAnchor.MiddleLeft
+            ? TextAlignmentOptions.MidlineLeft
+            : TextAlignmentOptions.Midline;
+        text.enableWordWrapping = true;
+        text.overflowMode = TextOverflowModes.Truncate;
         text.raycastTarget = false;
         return text;
     }
