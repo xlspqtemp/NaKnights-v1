@@ -20,9 +20,12 @@ internal static class LayerSelectionHUD
     private const string SelectedLayerArrowObjectName = "SelectedLayerArrow";
     private const string BracketedSelectedLayerArrowObjectName = "[SelectedLayerArrow]";
     private const string CirculatoryNoUnitsMessageObjectName = "CirculatoryNoUnitsMessage";
-    private const string CirculatoryNoUnitsMessageText = "you have no units! train some in lymphatic.";
+    private const string CirculatoryNoUnitsMessageText = "<color=#FFFFFF>YOU HAVE NO UNITS! TRAIN SOME IN </color><color=#22F52A>LYMPHATIC.</color>";
     private const string CirculatoryBarrierIntegrityMessageObjectName = "CirculatoryBarrierIntegrityMessage";
     private const string RespiratoryGuidanceMessageObjectName = "RespiratoryGuidanceMessage";
+    private const string LymphaticTrainingSpeedMessageObjectName = "LymphaticTrainingSpeedMessage";
+    private const string LymphaticTrainingSpeedMessageText = "Use the fast forward button to speed up training!";
+    private const int LymphaticLayerNumber = 1;
     private const string RespiratoryCoughIconResourcePath = "UI/Cough icon final";
     private const int RespiratoryLayerNumber = 4;
     private const float RespiratoryGuidanceMessageWidth = 1022.5f;
@@ -106,7 +109,9 @@ internal static class LayerSelectionHUD
     private static Image[] layerButtonThreatBackgrounds;
     private static Sprite[] layerShapeSprites;
     private static Sprite barrierHitOutlineSprite;
+    private static Sprite barrierBreachFillSprite;
     private static bool[] barrierHitLayers;
+    private static bool[] breachedLayers;
     private static Sprite layerIndicatorSprite;
     private static Image digestiveBarrierWarningBadge;
     private static RectTransform digestiveBarrierWarningBadgeRect;
@@ -119,6 +124,7 @@ internal static class LayerSelectionHUD
     private static RectTransform circulatoryHudCanvasRect;
     private static TextMeshProUGUI circulatoryBarrierIntegrityMessageLabel;
     private static GameObject respiratoryGuidanceMessage;
+    private static GameObject lymphaticTrainingSpeedMessage;
     private static RectTransform respiratoryGuidanceMessageRect;
     private static RectTransform respiratoryGuidanceCanvasRect;
     private static RectTransform respiratoryGuidanceWellnessBarRect;
@@ -132,6 +138,7 @@ internal static class LayerSelectionHUD
     private static bool hasLivingCirculatoryUnits;
     private static Image[] layerButtonInfoBackgrounds;
     private static Image[] layerButtonHitOutlines;
+    private static Image[] layerButtonBreachPulses;
     private static RectTransform layerRowsRoot;
     private static Image layerSelectionBackdrop;
     private static LayerSelectionDropdownController layerDropdownController;
@@ -170,7 +177,9 @@ internal static class LayerSelectionHUD
         layerButtonThreatBackgrounds = null;
         layerShapeSprites = null;
         barrierHitOutlineSprite = null;
+        barrierBreachFillSprite = null;
         barrierHitLayers = null;
+        breachedLayers = null;
         layerIndicatorSprite = null;
         digestiveBarrierWarningBadge = null;
         digestiveBarrierWarningBadgeRect = null;
@@ -182,6 +191,7 @@ internal static class LayerSelectionHUD
         circulatoryHudCanvasRect = null;
         circulatoryBarrierIntegrityMessageLabel = null;
         respiratoryGuidanceMessage = null;
+        lymphaticTrainingSpeedMessage = null;
         respiratoryGuidanceMessageRect = null;
         respiratoryGuidanceCanvasRect = null;
         respiratoryGuidanceWellnessBarRect = null;
@@ -196,6 +206,7 @@ internal static class LayerSelectionHUD
         AdaptiveResponsePopup.PathogenAppearanceVisibilityChanged -= HandlePathogenAppearanceVisibilityChanged;
         layerButtonInfoBackgrounds = null;
         layerButtonHitOutlines = null;
+        layerButtonBreachPulses = null;
         layerRowsRoot = null;
         layerSelectionBackdrop = null;
         layerDropdownController = null;
@@ -235,6 +246,7 @@ internal static class LayerSelectionHUD
         CreateCirculatoryNoUnitsMessage(canvas.transform as RectTransform);
         CreateCirculatoryBarrierIntegrityMessage(canvas.transform as RectTransform);
         CreateRespiratoryGuidanceMessage(canvas.transform as RectTransform);
+        CreateLymphaticTrainingSpeedMessage(canvas.transform as RectTransform);
 
         HudLeftControlRail controlRail = canvas.GetComponent<HudLeftControlRail>();
         if (controlRail == null)
@@ -351,9 +363,11 @@ internal static class LayerSelectionHUD
         layerButtonThreatBackgrounds = new Image[labels.Length];
         layerButtonInfoBackgrounds = new Image[labels.Length];
         layerButtonHitOutlines = new Image[labels.Length];
+        layerButtonBreachPulses = new Image[labels.Length];
         activeThreatKeys = new HashSet<string>[labels.Length];
         layerShapeSprites = new Sprite[labels.Length * 2];
         barrierHitLayers = new bool[labels.Length];
+        breachedLayers = new bool[labels.Length];
 
         for (int index = 0; index < labels.Length; index++)
         {
@@ -369,6 +383,21 @@ internal static class LayerSelectionHUD
             layerBackground.preserveAspect = true;
             layerBackground.color = Color.white;
             layerButton.transition = Selectable.Transition.None;
+
+            GameObject breachPulseObject = new GameObject("BarrierBreachHexPulse",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            breachPulseObject.transform.SetParent(layerButton.transform, false);
+            RectTransform breachPulseRect = breachPulseObject.GetComponent<RectTransform>();
+            breachPulseRect.anchorMin = Vector2.zero;
+            breachPulseRect.anchorMax = Vector2.one;
+            breachPulseRect.offsetMin = Vector2.zero;
+            breachPulseRect.offsetMax = Vector2.zero;
+            Image breachPulse = breachPulseObject.GetComponent<Image>();
+            breachPulse.sprite = GetBarrierBreachFillSprite();
+            breachPulse.preserveAspect = true;
+            breachPulse.raycastTarget = false;
+            breachPulse.color = new Color(1f, 0.025f, 0.01f, 0f);
+            layerButtonBreachPulses[index] = breachPulse;
 
             GameObject hitOutlineObject = new GameObject("BarrierHitHexOutline",
                 typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -410,7 +439,7 @@ internal static class LayerSelectionHUD
             CreateLayerStatusBadge(rowRect, "LayerBarrierIndicator", "!", 190f, LayerHexStatusBarrierOffset,
                 new Color(1f, 0.56f, 0.08f, 1f), out layerButtonBarrierLabels[index],
                 out layerButtonBarrierBackgrounds[index]);
-            CreateLayerStatusBadge(rowRect, "LayerThreatIndicator", "EVT", 210f, LayerHexStatusThreatOffset,
+            CreateLayerStatusBadge(rowRect, "LayerThreatIndicator", "NO UNIT", 210f, LayerHexStatusThreatOffset,
                 new Color(1f, 0.18f, 0.16f, 1f), out layerButtonThreatLabels[index],
                 out layerButtonThreatBackgrounds[index]);
 
@@ -431,6 +460,7 @@ internal static class LayerSelectionHUD
                 2 => new Vector2(0f, 164f),
                 _ => new Vector2(-190f, 0f)
             };
+            hoverName.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
             hoverName.color = LayerAccentColors[index];
             hoverName.enableAutoSizing = true;
             hoverName.fontSizeMin = 18f;
@@ -532,6 +562,54 @@ internal static class LayerSelectionHUD
         PositionRespiratoryGuidanceMessage();
         messageObject.transform.SetAsLastSibling();
     }
+    private static void CreateLymphaticTrainingSpeedMessage(RectTransform canvasRect)
+    {
+        if (canvasRect == null)
+            return;
+
+        Transform existingMessage = canvasRect.Find(LymphaticTrainingSpeedMessageObjectName);
+        if (existingMessage != null)
+            Object.Destroy(existingMessage.gameObject);
+
+        GameObject messageObject = new GameObject(LymphaticTrainingSpeedMessageObjectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        messageObject.transform.SetParent(canvasRect, false);
+        RectTransform messageRect = messageObject.GetComponent<RectTransform>();
+        messageRect.anchorMin = new Vector2(0.5f, 1f);
+        messageRect.anchorMax = new Vector2(0.5f, 1f);
+        messageRect.pivot = new Vector2(0.5f, 1f);
+        messageRect.anchoredPosition = new Vector2(0f, -96f);
+        messageRect.sizeDelta = new Vector2(720f, 54f);
+
+        Image background = messageObject.GetComponent<Image>();
+        background.color = RespiratoryGuidanceBackgroundColor;
+        background.raycastTarget = false;
+
+        GameObject labelObject = new GameObject("Message", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(messageRect, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(14f, 4f);
+        labelRect.offsetMax = new Vector2(-14f, -4f);
+
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
+        label.fontSize = RespiratoryGuidanceFontSize;
+        label.fontStyle = FontStyles.Bold;
+        label.color = Color.white;
+        label.alignment = TextAlignmentOptions.Center;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.richText = true;
+        label.text = LymphaticTrainingSpeedMessageText;
+        label.raycastTarget = false;
+
+        lymphaticTrainingSpeedMessage = messageObject;
+        messageObject.SetActive(false);
+    }
+
+
 
     private static void PositionRespiratoryGuidanceMessage()
     {
@@ -716,9 +794,10 @@ internal static class LayerSelectionHUD
         label.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
         label.fontSize = 20f;
         label.fontStyle = FontStyles.Bold;
-        label.color = SelectedLayerTextColor;
+        label.color = Color.white;
         label.alignment = TextAlignmentOptions.Center;
         label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.richText = true;
         label.text = CirculatoryNoUnitsMessageText;
         label.raycastTarget = false;
 
@@ -1073,6 +1152,53 @@ internal static class LayerSelectionHUD
         return layerShapeSprites != null && cacheIndex >= 0 && cacheIndex < layerShapeSprites.Length
             ? layerShapeSprites[cacheIndex] ?? CreateLayerShapeSprite(layerIndex, isSelected)
             : null;
+    }
+
+    private static Sprite GetBarrierBreachFillSprite()
+    {
+        if (barrierBreachFillSprite != null)
+            return barrierBreachFillSprite;
+
+        Texture2D texture = new Texture2D(LayerShapeTextureWidth, LayerShapeTextureHeight,
+            TextureFormat.RGBA32, false)
+        {
+            name = "Barrier Breach Hexagon Pulse Fill",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[LayerShapeTextureWidth * LayerShapeTextureHeight];
+        float slope = 0.5f * LayerShapeTextureWidth / LayerShapeTextureHeight;
+        float slantNormal = Mathf.Sqrt(1f + slope * slope);
+
+        for (int y = 0; y < LayerShapeTextureHeight; y++)
+        {
+            for (int x = 0; x < LayerShapeTextureWidth; x++)
+            {
+                float pixelX = x + 0.5f;
+                float pixelY = y + 0.5f;
+                float edgeDistance = Mathf.Min(
+                    pixelY,
+                    0.75f * LayerShapeTextureWidth + slope * pixelY - pixelX,
+                    1.25f * LayerShapeTextureWidth - slope * pixelY - pixelX,
+                    LayerShapeTextureHeight - pixelY,
+                    pixelX - slope * pixelY + 0.25f * LayerShapeTextureWidth,
+                    pixelX + slope * pixelY - 0.25f * LayerShapeTextureWidth) / slantNormal;
+                if (edgeDistance < -1f)
+                    continue;
+
+                byte alpha = (byte)Mathf.RoundToInt(Mathf.Clamp01(edgeDistance + 1f) * 255f);
+                pixels[y * LayerShapeTextureWidth + x] = new Color32(255, 255, 255, alpha);
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        barrierBreachFillSprite = Sprite.Create(texture,
+            new Rect(0f, 0f, LayerShapeTextureWidth, LayerShapeTextureHeight),
+            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        barrierBreachFillSprite.name = "Barrier Breach Hexagon Pulse Fill Sprite";
+        return barrierBreachFillSprite;
     }
 
     private static Sprite GetBarrierHitOutlineSprite()
@@ -1509,7 +1635,8 @@ internal static class LayerSelectionHUD
     private static void RefreshLayerButtonVisuals(float unscaledTime)
     {
         RefreshCirculatoryNoUnitsMessage(unscaledTime);
-        if (layerButtonBackgrounds == null || layerButtonHitOutlines == null || activeThreatKeys == null)
+        if (layerButtonBackgrounds == null || layerButtonHitOutlines == null ||
+            layerButtonBreachPulses == null || activeThreatKeys == null)
             return;
 
         float arrowAlpha = Mathf.Lerp(0.5f, 1f, (Mathf.Sin(unscaledTime * 3.5f) + 1f) * 0.5f);
@@ -1524,22 +1651,29 @@ internal static class LayerSelectionHUD
             Sprite selectedStateSprite = GetLayerShapeSprite(index, isSelected);
             if (selectedStateSprite != null && background.sprite != selectedStateSprite)
                 background.sprite = selectedStateSprite;
-            bool hasThreat = activeThreatKeys[index] != null && activeThreatKeys[index].Count > 0;
             bool hasNoCirculatoryUnits = LayerNumbers[index] == 2 && !hasLivingCirculatoryUnits;
             bool hasActiveQte = QTETracker.HasActiveQTE(index);
             int barrierSeverity = GetBarrierSeverityForLayer(index);
             SetLayerBadge(layerButtonQteLabels[index], layerButtonQteBackgrounds[index], hasActiveQte,
                 "QTE", QTELabelColor);
-            string barrierText = barrierSeverity >= 2 ? "BREACH" : "LOW";
-            Color barrierColor = barrierSeverity >= 2
-                ? new Color(1f, 0.18f, 0.16f, 1f)
-                : new Color(1f, 0.58f, 0.12f, 1f);
+            bool isBreached = breachedLayers != null && breachedLayers[index];
             SetLayerBadge(layerButtonBarrierLabels[index], layerButtonBarrierBackgrounds[index],
-                barrierSeverity > 0, barrierText, barrierColor);
+                isBreached || barrierSeverity == 1,
+                isBreached ? "BREACH" : "LOW",
+                isBreached ? new Color(1f, 0.04f, 0.035f, 1f) : new Color(1f, 0.58f, 0.12f, 1f));
+            RectTransform barrierBadgeRect = layerButtonBarrierLabels[index] != null
+                ? layerButtonBarrierLabels[index].transform.parent as RectTransform
+                : null;
+            if (barrierBadgeRect != null)
+            {
+                barrierBadgeRect.sizeDelta = isBreached
+                    ? new Vector2(250f, 46f)
+                    : new Vector2(190f, LayerIndicatorHeight);
+                barrierBadgeRect.anchoredPosition = new Vector2(0f,
+                    isBreached ? 0f : -LayerHexStatusBarrierOffset);
+            }
             SetLayerBadge(layerButtonThreatLabels[index], layerButtonThreatBackgrounds[index],
-                hasThreat || hasNoCirculatoryUnits,
-                hasNoCirculatoryUnits ? "NO UNIT" : activeThreatKeys[index].Count > 1 ? "EVT+" : "EVT",
-                hasNoCirculatoryUnits ? new Color(1f, 0.58f, 0.12f, 1f) : new Color(1f, 0.26f, 0.2f, 1f));
+                hasNoCirculatoryUnits, "NO UNIT", new Color(1f, 0.58f, 0.12f, 1f));
 
             if (layerButtonLabels != null && layerButtonLabels[index] != null)
                 layerButtonLabels[index].color = isSelected ? LayerAccentColors[index] : LabelColor;
@@ -1550,13 +1684,19 @@ internal static class LayerSelectionHUD
                 layerButtonInfoBackgrounds[index].color = isSelected ? LayerAccentColors[index] : InfoButtonColor;
 
             background.color = Color.white;
+            bool isBarrierTakingHit = barrierHitLayers != null && barrierHitLayers[index];
+            float pulse = (Mathf.Sin(unscaledTime * 8f) + 1f) * 0.5f;
             if (barrierHitOutline != null)
             {
-                float pulse = (Mathf.Sin(unscaledTime * 8f) + 1f) * 0.5f;
-                float glowAlpha = barrierHitLayers != null && barrierHitLayers[index]
-                    ? Mathf.Lerp(0.7f, 1f, pulse)
-                    : 0f;
-                barrierHitOutline.color = new Color(1f, 0.025f, 0.01f, glowAlpha);
+                float outlineAlpha = isBreached ? 1f : isBarrierTakingHit ? Mathf.Lerp(0.72f, 1f, pulse) : 0f;
+                barrierHitOutline.color = new Color(1f, 0.025f, 0.01f, outlineAlpha);
+            }
+
+            Image breachPulse = layerButtonBreachPulses[index];
+            if (breachPulse != null)
+            {
+                float fillAlpha = isBreached ? Mathf.Lerp(0.2f, 0.56f, pulse) : 0f;
+                breachPulse.color = new Color(1f, 0.015f, 0.005f, fillAlpha);
             }
         }
 
@@ -1566,6 +1706,21 @@ internal static class LayerSelectionHUD
             Color arrowColor = SelectedLayerPointerColor;
             arrowColor.a = arrowAlpha;
             selectedLayerArrow.color = arrowColor;
+        }
+    }
+
+    internal static void SetLayerBreached(int layerNumber, bool isBreached)
+    {
+        if (breachedLayers == null)
+            return;
+
+        for (int index = 0; index < LayerNumbers.Length; index++)
+        {
+            if (LayerNumbers[index] != layerNumber)
+                continue;
+
+            breachedLayers[index] = isBreached;
+            return;
         }
     }
 
@@ -1600,6 +1755,8 @@ internal static class LayerSelectionHUD
         layerDropdownController?.SetExpanded(false);
         if (respiratoryGuidanceMessage != null)
             respiratoryGuidanceMessage.SetActive(layerNumber == RespiratoryLayerNumber);
+        if (lymphaticTrainingSpeedMessage != null)
+            lymphaticTrainingSpeedMessage.SetActive(layerNumber == LymphaticLayerNumber);
         RefreshCirculatoryBarrierIntegrityMessage();
         if (randomEventIconHistoryUI != null)
             randomEventIconHistoryUI.SetSelectedLayer(layerNumber);

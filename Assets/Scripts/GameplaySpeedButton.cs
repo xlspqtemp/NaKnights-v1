@@ -6,8 +6,9 @@ using UnityEngine.UI;
 public sealed class GameplaySpeedButton : MonoBehaviour
 {
     private const string FastForwardIconResourcePath = "UI/FF icon button";
+    private const string BankGothicFontResourcePath = "BankGothicMediumSDF";
     private static readonly Color AccentColor = new Color(0.1f, 0.75f, 0.88f, 1f);
-    private static readonly Color PanelColor = new Color(0.035f, 0.055f, 0.075f, 0.96f);
+    private static readonly Color IconGlowColor = new Color(0.08f, 0.9f, 1f, 1f);
     private const float ButtonWidth = 56f;
     private const float ButtonHeight = 44f;
     private const float ButtonGap = 8f;
@@ -18,6 +19,9 @@ public sealed class GameplaySpeedButton : MonoBehaviour
     private RectTransform speedButtonRect;
     private readonly Vector3[] dayCounterCorners = new Vector3[4];
     private TextMeshProUGUI speedLabel;
+    private Image speedIconImage;
+    private Image speedIconGlowImage;
+    private RectTransform speedIconRect;
 
     private void OnEnable()
     {
@@ -38,6 +42,7 @@ public sealed class GameplaySpeedButton : MonoBehaviour
     private void LateUpdate()
     {
         PositionButton();
+        UpdateIconGlow();
     }
 
     private void OnDestroy()
@@ -65,7 +70,7 @@ public sealed class GameplaySpeedButton : MonoBehaviour
             return;
         }
 
-        GameObject buttonObject = new GameObject("FastForwardButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button), typeof(Outline));
+        GameObject buttonObject = new GameObject("FastForwardButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
         speedButtonRect = buttonObject.GetComponent<RectTransform>();
         speedButtonRect.SetParent(canvasRect, false);
         speedButtonRect.anchorMin = new Vector2(0f, 1f);
@@ -75,32 +80,17 @@ public sealed class GameplaySpeedButton : MonoBehaviour
         PositionButton();
 
         Image background = buttonObject.GetComponent<Image>();
-        background.color = PanelColor;
+        background.color = new Color(0f, 0f, 0f, 0f);
         background.raycastTarget = true;
-
-        Outline outline = buttonObject.GetComponent<Outline>();
-        outline.effectColor = AccentColor;
-        outline.effectDistance = new Vector2(1.5f, -1.5f);
-        outline.useGraphicAlpha = true;
 
         speedButton = buttonObject.GetComponent<Button>();
         speedButton.targetGraphic = background;
-        speedButton.transition = Selectable.Transition.ColorTint;
-        speedButton.colors = new ColorBlock
-        {
-            normalColor = PanelColor,
-            highlightedColor = new Color(0.08f, 0.18f, 0.22f, 1f),
-            pressedColor = new Color(0.1f, 0.75f, 0.88f, 0.45f),
-            selectedColor = new Color(0.08f, 0.18f, 0.22f, 1f),
-            disabledColor = new Color(PanelColor.r, PanelColor.g, PanelColor.b, 0.55f),
-            colorMultiplier = 1f,
-            fadeDuration = 0.12f
-        };
+        speedButton.transition = Selectable.Transition.None;
         speedButton.onClick.AddListener(GameplaySpeed.Cycle);
 
         CreateFastForwardIcon(speedButtonRect);
-        CreateText("SpeedModeLabel", speedButtonRect, "1x", 12f, FontStyles.Bold,
-            new Vector2(0f, 0.1f), new Vector2(1f, 0.4f), AccentColor, out speedLabel);
+        CreateText("SpeedModeLabel", speedButtonRect, "1x", 14f, FontStyles.Bold,
+            new Vector2(0f, 0.04f), new Vector2(1f, 0.34f), AccentColor, out speedLabel);
     }
 
     private void PositionButton()
@@ -122,24 +112,54 @@ public sealed class GameplaySpeedButton : MonoBehaviour
         {
             Debug.LogWarning("Fast-forward icon was not found at Resources/" + FastForwardIconResourcePath + ".png", this);
             CreateText("FastForwardSymbol", parent, ">>", 21f, FontStyles.Bold,
-                new Vector2(0f, 0.36f), new Vector2(1f, 1f), AccentColor, out _);
+                new Vector2(0f, 0.36f), new Vector2(1f, 1f), IconGlowColor, out _);
             return;
         }
 
-        GameObject iconObject = new GameObject("FastForwardIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        iconObject.transform.SetParent(parent, false);
-        RectTransform iconRect = iconObject.GetComponent<RectTransform>();
-        iconRect.anchorMin = new Vector2(0.5f, 1f);
-        iconRect.anchorMax = new Vector2(0.5f, 1f);
-        iconRect.pivot = new Vector2(0.5f, 1f);
-        iconRect.anchoredPosition = new Vector2(0f, -3f);
-        iconRect.sizeDelta = new Vector2(34f, 24f);
+        GameObject glowObject = new GameObject("FastForwardIconGlow",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        glowObject.transform.SetParent(parent, false);
+        RectTransform glowRect = glowObject.GetComponent<RectTransform>();
+        glowRect.anchorMin = new Vector2(0.5f, 1f);
+        glowRect.anchorMax = new Vector2(0.5f, 1f);
+        glowRect.pivot = new Vector2(0.5f, 1f);
+        glowRect.anchoredPosition = new Vector2(0f, -1f);
+        glowRect.sizeDelta = new Vector2(48f, 34f);
+        speedIconGlowImage = glowObject.GetComponent<Image>();
+        speedIconGlowImage.sprite = iconSprite;
+        speedIconGlowImage.color = new Color(IconGlowColor.r, IconGlowColor.g, IconGlowColor.b, 0.24f);
+        speedIconGlowImage.preserveAspect = true;
+        speedIconGlowImage.raycastTarget = false;
 
-        Image iconImage = iconObject.GetComponent<Image>();
-        iconImage.sprite = iconSprite;
-        iconImage.color = Color.white;
-        iconImage.preserveAspect = true;
-        iconImage.raycastTarget = false;
+        GameObject iconObject = new GameObject("FastForwardIcon",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        iconObject.transform.SetParent(parent, false);
+        speedIconRect = iconObject.GetComponent<RectTransform>();
+        speedIconRect.anchorMin = new Vector2(0.5f, 1f);
+        speedIconRect.anchorMax = new Vector2(0.5f, 1f);
+        speedIconRect.pivot = new Vector2(0.5f, 1f);
+        speedIconRect.anchoredPosition = new Vector2(0f, -2f);
+        speedIconRect.sizeDelta = new Vector2(38f, 27f);
+
+        speedIconImage = iconObject.GetComponent<Image>();
+        speedIconImage.sprite = iconSprite;
+        speedIconImage.color = Color.white;
+        speedIconImage.preserveAspect = true;
+        speedIconImage.raycastTarget = false;
+    }
+
+    private void UpdateIconGlow()
+    {
+        if (speedIconGlowImage == null || speedIconImage == null || speedIconRect == null)
+            return;
+
+        bool isActive = GameplaySpeed.SelectedMultiplier > 1f && !GameplaySpeed.IsQTEActive;
+        float pulse = isActive ? (Mathf.Sin(Time.unscaledTime * 6f) + 1f) * 0.5f : 0f;
+        float glowAlpha = isActive ? Mathf.Lerp(0.48f, 0.95f, pulse) : 0.24f;
+        float iconScale = isActive ? Mathf.Lerp(1f, 1.08f, pulse) : 1f;
+        speedIconGlowImage.color = new Color(IconGlowColor.r, IconGlowColor.g, IconGlowColor.b, glowAlpha);
+        speedIconImage.color = Color.Lerp(Color.white, IconGlowColor, isActive ? 0.2f + pulse * 0.2f : 0f);
+        speedIconRect.localScale = Vector3.one * iconScale;
     }
 
 
@@ -164,7 +184,7 @@ public sealed class GameplaySpeedButton : MonoBehaviour
         labelRect.offsetMax = Vector2.zero;
 
         label = labelObject.GetComponent<TextMeshProUGUI>();
-        label.font = TMP_Settings.defaultFontAsset;
+        label.font = Resources.Load<TMP_FontAsset>(BankGothicFontResourcePath) ?? TMP_Settings.defaultFontAsset;
         label.fontSize = fontSize;
         label.fontStyle = fontStyle;
         label.alignment = TextAlignmentOptions.Center;
@@ -181,5 +201,6 @@ public sealed class GameplaySpeedButton : MonoBehaviour
 
         speedLabel.text = $"{GameplaySpeed.Multiplier:0.#}x";
         speedLabel.color = AccentColor;
+        UpdateIconGlow();
     }
 }

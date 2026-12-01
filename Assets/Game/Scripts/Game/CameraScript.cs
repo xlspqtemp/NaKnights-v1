@@ -399,30 +399,23 @@ public class CameraScript : MonoBehaviour
         }
 
         RefreshBarrierHealthReferences();
-        UpdateBreachIcon(digestiveBreachIcon, digestiveBarrierHealth);
-        UpdateBreachIcon(respiratoryBreachIcon, respiratoryBarrierHealth);
+        UpdateBreachIcon(digestiveBreachIcon);
+        UpdateBreachIcon(respiratoryBreachIcon);
         float digestiveBarrierPercent = digestiveBarrierHealth != null
             ? Mathf.Clamp(digestiveBarrierHealth.CurrentBarrier, 0f, 100f)
             : 100f;
         float respiratoryBarrierPercent = respiratoryBarrierHealth != null
             ? Mathf.Clamp(respiratoryBarrierHealth.CurrentBarrier, 0f, 100f)
             : 100f;
+        LayerSelectionHUD.SetLayerBreached(3, digestiveBarrierHealth != null && digestiveBarrierHealth.IsBreached);
+        LayerSelectionHUD.SetLayerBreached(4, respiratoryBarrierHealth != null && respiratoryBarrierHealth.IsBreached);
         LayerSelectionHUD.SetBarrierIntegrityStatus(digestiveBarrierPercent, respiratoryBarrierPercent);
     }
 
-    private static void UpdateBreachIcon(Image breachIcon, BarrierHealth barrierHealth)
+    private static void UpdateBreachIcon(Image breachIcon)
     {
-        if (breachIcon == null)
-            return;
-
-        bool isBreached = barrierHealth != null && barrierHealth.IsBreached;
-        breachIcon.gameObject.SetActive(isBreached);
-        if (!isBreached)
-            return;
-
-        Color iconColor = breachIcon.color;
-        iconColor.a = Mathf.PingPong(Time.time, 1f);
-        breachIcon.color = iconColor;
+        if (breachIcon != null && breachIcon.gameObject.activeSelf)
+            breachIcon.gameObject.SetActive(false);
     }
 
     private void RefreshBreachAlarm()
