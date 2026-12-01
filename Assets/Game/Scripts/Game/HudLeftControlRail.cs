@@ -42,10 +42,8 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const float SnapshotTopOffset = 84f;
     private const float SnapshotLeftOffset = 52f;
     private const float PanelTransitionDuration = 0.28f;
-    private const float RowsWidth = 400f;
-    private const float LayerRowsHorizontalOffset = 62f;
-    private const float LayerRowHeight = 58f;
-    private const float LayerRowGap = 12f;
+    private const float LayerHexHorizontalCenterOffset = 250f;
+    private const float LayerHexVerticalCenterOffset = 140f;
     private static readonly Dictionary<string, Sprite> LoadedIconSprites = new Dictionary<string, Sprite>();
     private static readonly Color QteBadgeColor = new Color(0.91f, 0.08f, 0.12f, 1f);
     private static readonly Color RoutineReadoutColor = Color.black;
@@ -459,19 +457,12 @@ public sealed class HudLeftControlRail : MonoBehaviour
         if (label != null)
             label.gameObject.SetActive(false);
 
-        CanvasGroup rowsGroup = layerRowsRect.GetComponent<CanvasGroup>();
-        if (rowsGroup != null)
-        {
-            rowsGroup.alpha = 1f;
-            rowsGroup.interactable = true;
-            rowsGroup.blocksRaycasts = true;
-        }
-
         layerRowsRect.anchorMin = new Vector2(0f, 1f);
         layerRowsRect.anchorMax = new Vector2(0f, 1f);
-        layerRowsRect.pivot = new Vector2(0f, 1f);
-        layerRowsRect.anchoredPosition = new Vector2(LayerRowsHorizontalOffset, 0f);
-        ArrangeLayerRows(Mathf.Min(RowsWidth, Mathf.Max(180f, canvasRect.rect.width - 180f)));
+        layerRowsRect.pivot = new Vector2(0.5f, 0.5f);
+        Rect bounds = canvasRect.rect;
+        layerRowsRect.anchoredPosition = new Vector2(bounds.width * 0.5f, -bounds.height * 0.5f);
+        ArrangeLayerRows(bounds.width, bounds.height);
         layerToggleRect.GetComponent<LayerSelectionDropdownController>()?.SetExpandedPosition(layerRowsRect.anchoredPosition);
     }
 
@@ -736,8 +727,12 @@ public sealed class HudLeftControlRail : MonoBehaviour
         controlsRect.anchoredPosition = new Vector2(leftMargin, -railTop);
         controlsRect.sizeDelta = new Vector2(IconButtonSize, IconButtonSize);
         layerToggleRect.sizeDelta = new Vector2(IconButtonSize, IconButtonSize);
-        layerRowsRect.anchoredPosition = new Vector2(LayerRowsHorizontalOffset, 0f);
-        ArrangeLayerRows(Mathf.Min(RowsWidth, Mathf.Max(180f, bounds.width - leftMargin - IconButtonSize - 32f)));
+        layerRowsRect.anchorMin = new Vector2(0f, 1f);
+        layerRowsRect.anchorMax = new Vector2(0f, 1f);
+        layerRowsRect.pivot = new Vector2(0.5f, 0.5f);
+        layerRowsRect.anchoredPosition = new Vector2(bounds.width * 0.5f - leftMargin,
+            -bounds.height * 0.5f + railTop);
+        ArrangeLayerRows(bounds.width, bounds.height);
         layerToggleRect.GetComponent<LayerSelectionDropdownController>()?.SetExpandedPosition(layerRowsRect.anchoredPosition);
 
         PositionRailButton(snapshotIconButton, leftMargin, railTop + RailItemSpacing);
@@ -772,23 +767,44 @@ public sealed class HudLeftControlRail : MonoBehaviour
         UpdateCloseButtonPosition();
     }
 
-    private void ArrangeLayerRows(float width)
+    private void ArrangeLayerRows(float canvasWidth, float canvasHeight)
     {
         if (layerRowsRect == null)
             return;
 
-        layerRowsRect.sizeDelta = new Vector2(width, 4f * LayerRowHeight + 3f * LayerRowGap);
+        layerRowsRect.sizeDelta = new Vector2(LayerSelectionHUD.LayerHexClusterWidth,
+            LayerSelectionHUD.LayerHexClusterHeight);
+        float widthFit = (canvasWidth - 48f) / LayerSelectionHUD.LayerHexClusterWidth;
+        float heightFit = (canvasHeight - 48f) / LayerSelectionHUD.LayerHexClusterHeight;
+        float scale = Mathf.Max(0.45f, Mathf.Min(1f, widthFit, heightFit));
+        layerRowsRect.localScale = Vector3.one * scale;
+
         for (int index = 0; index < layerRowsRect.childCount; index++)
         {
             RectTransform rowRect = layerRowsRect.GetChild(index) as RectTransform;
             if (rowRect == null)
                 continue;
 
-            rowRect.anchorMin = new Vector2(0f, 1f);
-            rowRect.anchorMax = new Vector2(0f, 1f);
-            rowRect.pivot = new Vector2(0f, 1f);
-            rowRect.anchoredPosition = new Vector2(0f, -index * (LayerRowHeight + LayerRowGap));
-            rowRect.sizeDelta = new Vector2(width, LayerRowHeight);
+            rowRect.anchorMin = new Vector2(0.5f, 0.5f);
+            rowRect.anchorMax = new Vector2(0.5f, 0.5f);
+            rowRect.pivot = new Vector2(0.5f, 0.5f);
+            rowRect.sizeDelta = new Vector2(LayerSelectionHUD.LayerHexButtonWidth,
+                LayerSelectionHUD.LayerHexButtonHeight);
+            switch (index)
+            {
+                case 0:
+                    rowRect.anchoredPosition = new Vector2(LayerHexHorizontalCenterOffset, 0f);
+                    break;
+                case 1:
+                    rowRect.anchoredPosition = new Vector2(0f, -LayerHexVerticalCenterOffset);
+                    break;
+                case 2:
+                    rowRect.anchoredPosition = new Vector2(0f, LayerHexVerticalCenterOffset);
+                    break;
+                case 3:
+                    rowRect.anchoredPosition = new Vector2(-LayerHexHorizontalCenterOffset, 0f);
+                    break;
+            }
         }
     }
 

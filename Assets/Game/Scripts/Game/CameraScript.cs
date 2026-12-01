@@ -9,17 +9,12 @@ public class CameraScript : MonoBehaviour
     private const string LayerTransitionOverlayObjectName = "Layer Transition Overlay";
     private const string DigestiveBreachIconObjectName = "DigestiveBreachIcon";
     private const string RespiratoryBreachIconObjectName = "RespiratoryBreachIcon";
-    private const string DigestiveBarrierHitIconObjectName = "DigestiveBarrierHitIcon";
-    private const string RespiratoryBarrierHitIconObjectName = "RespiratoryBarrierHitIcon";
     private const string HudLayerRowsPath = "/Event Handlers/HUDCanvas/SystemLayerButtons/LayerSelectionRows";
-    private const string BarrierHitIconResourcePath = "UI/Barrier taking hit";
-    private const float BarrierHitFlashDurationSeconds = 5f;
-    private const float BarrierHitFlashIntervalSeconds = 0.3f;
-    private const float BarrierHitIconSize = 24f;
-    private const float BarrierHitIconRightOffset = -126f;
+    private const float BarrierHitGlowDurationSeconds = 5f;
+    private const float BreachIconHorizontalOffset = 0f;
+    private const float BreachIconVerticalOffset = -112f;
     private const string BreachIconResourcePath = "UI/Breach icon";
     private static Sprite breachIconSprite;
-    private static Sprite barrierHitIconSprite;
 
     private const int LayerCount = 4;
     private const int DigestiveLayerNumber = 3;
@@ -118,10 +113,8 @@ public class CameraScript : MonoBehaviour
     private int nextDeployedSquadFocusIndex;
     private BarrierHealth digestiveBarrierHealth;
     private BarrierHealth respiratoryBarrierHealth;
-    private Image digestiveBarrierHitIcon;
-    private Image respiratoryBarrierHitIcon;
-    private float digestiveBarrierHitFlashUntil;
-    private float respiratoryBarrierHitFlashUntil;
+    private float digestiveBarrierGlowUntil;
+    private float respiratoryBarrierGlowUntil;
     private BarrierHealth activeBreachAlarmBarrier;
     private Transform followTarget;
     private Vector3 followOffset;
@@ -182,7 +175,7 @@ public class CameraScript : MonoBehaviour
     {
         SyncPendingInfectionsPanelVisibility();
         RefreshBreachIcons();
-        RefreshBarrierHitIcons();
+        RefreshBarrierHitGlow();
         RefreshBreachAlarm();
         HandleDeployedSquadFocusInput();
 
@@ -288,8 +281,6 @@ public class CameraScript : MonoBehaviour
         GameObject respiratoryRow = GameObject.Find(HudLayerRowsPath + "/LayerButtonRow_Respiratory");
         digestiveBreachIcon = GetOrCreateBreachIcon(digestiveRow, DigestiveBreachIconObjectName, digestiveBreachIcon);
         respiratoryBreachIcon = GetOrCreateBreachIcon(respiratoryRow, RespiratoryBreachIconObjectName, respiratoryBreachIcon);
-        digestiveBarrierHitIcon = GetOrCreateBarrierHitIcon(digestiveRow, DigestiveBarrierHitIconObjectName, digestiveBarrierHitIcon);
-        respiratoryBarrierHitIcon = GetOrCreateBarrierHitIcon(respiratoryRow, RespiratoryBarrierHitIconObjectName, respiratoryBarrierHitIcon);
         RefreshBarrierHealthReferences();
     }
 
@@ -309,10 +300,10 @@ public class CameraScript : MonoBehaviour
             GameObject iconObject = new GameObject(iconObjectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             iconObject.transform.SetParent(layerRow.transform, false);
             RectTransform iconRect = iconObject.GetComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(1f, 0.5f);
-            iconRect.anchorMax = new Vector2(1f, 0.5f);
-            iconRect.pivot = new Vector2(1f, 0.5f);
-            iconRect.anchoredPosition = new Vector2(-101f, 0f);
+            iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+            iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRect.pivot = new Vector2(0.5f, 0.5f);
+            iconRect.anchoredPosition = new Vector2(BreachIconHorizontalOffset, BreachIconVerticalOffset);
             iconRect.sizeDelta = new Vector2(20f, 20f);
             breachIcon = iconObject.GetComponent<Image>();
         }
@@ -325,58 +316,8 @@ public class CameraScript : MonoBehaviour
         return breachIcon;
     }
 
-    private static Image GetOrCreateBarrierHitIcon(GameObject layerRow, string iconObjectName, Image barrierHitIcon)
-    {
-        if (layerRow == null)
-            return barrierHitIcon;
+    // Barrier-hit feedback is rendered as a red outline by LayerSelectionHUD.
 
-        if (barrierHitIcon == null)
-        {
-            Transform existingIcon = layerRow.transform.Find(iconObjectName);
-            barrierHitIcon = existingIcon != null ? existingIcon.GetComponent<Image>() : null;
-        }
-
-        if (barrierHitIcon == null)
-        {
-            GameObject iconObject = new GameObject(iconObjectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            iconObject.transform.SetParent(layerRow.transform, false);
-            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(1f, 0.5f);
-            iconRect.anchorMax = new Vector2(1f, 0.5f);
-            iconRect.pivot = new Vector2(1f, 0.5f);
-            iconRect.anchoredPosition = new Vector2(BarrierHitIconRightOffset, 0f);
-            iconRect.sizeDelta = new Vector2(BarrierHitIconSize, BarrierHitIconSize);
-            barrierHitIcon = iconObject.GetComponent<Image>();
-        }
-
-        if (barrierHitIcon.sprite == null)
-            barrierHitIcon.sprite = LoadBarrierHitIconSprite();
-        barrierHitIcon.preserveAspect = true;
-        barrierHitIcon.raycastTarget = false;
-        barrierHitIcon.gameObject.SetActive(false);
-        return barrierHitIcon;
-    }
-
-    private static Sprite LoadBarrierHitIconSprite()
-    {
-        if (barrierHitIconSprite != null)
-            return barrierHitIconSprite;
-
-        Texture2D texture = Resources.Load<Texture2D>(BarrierHitIconResourcePath);
-        if (texture == null)
-        {
-            Debug.LogWarning($"Barrier hit icon texture could not be loaded from Resources/{BarrierHitIconResourcePath}.png.");
-            return null;
-        }
-
-        barrierHitIconSprite = Sprite.Create(
-            texture,
-            new Rect(0f, 0f, texture.width, texture.height),
-            new Vector2(0.5f, 0.5f),
-            100f);
-        barrierHitIconSprite.name = "Barrier Taking Hit Sprite";
-        return barrierHitIconSprite;
-    }
 
     private void RefreshBarrierHealthReferences()
     {
@@ -412,36 +353,23 @@ public class CameraScript : MonoBehaviour
     private void HandleDigestiveBarrierDamaged(float appliedDamage)
     {
         if (appliedDamage > 0f)
-            digestiveBarrierHitFlashUntil = Time.unscaledTime + BarrierHitFlashDurationSeconds;
+            digestiveBarrierGlowUntil = Time.unscaledTime + BarrierHitGlowDurationSeconds;
     }
 
     private void HandleRespiratoryBarrierDamaged(float appliedDamage)
     {
         if (appliedDamage > 0f)
-            respiratoryBarrierHitFlashUntil = Time.unscaledTime + BarrierHitFlashDurationSeconds;
+            respiratoryBarrierGlowUntil = Time.unscaledTime + BarrierHitGlowDurationSeconds;
     }
 
-    private void RefreshBarrierHitIcons()
+    private void RefreshBarrierHitGlow()
     {
-        if (digestiveBarrierHitIcon == null || respiratoryBarrierHitIcon == null)
-            InitializeBreachIcons();
-
-        UpdateBarrierHitIcon(digestiveBarrierHitIcon, digestiveBarrierHitFlashUntil);
-        UpdateBarrierHitIcon(respiratoryBarrierHitIcon, respiratoryBarrierHitFlashUntil);
+        LayerSelectionHUD.SetBarrierTakingHit(3,
+            Time.unscaledTime < digestiveBarrierGlowUntil);
+        LayerSelectionHUD.SetBarrierTakingHit(4,
+            Time.unscaledTime < respiratoryBarrierGlowUntil);
     }
 
-    private static void UpdateBarrierHitIcon(Image icon, float flashUntil)
-    {
-        if (icon == null)
-            return;
-
-        float remaining = flashUntil - Time.unscaledTime;
-        bool isFlashing = remaining > 0f;
-        bool isVisible = isFlashing &&
-            Mathf.FloorToInt((BarrierHitFlashDurationSeconds - remaining) / BarrierHitFlashIntervalSeconds) % 2 == 0;
-        if (icon.gameObject.activeSelf != isVisible)
-            icon.gameObject.SetActive(isVisible);
-    }
 
     private static Sprite LoadBreachIconSprite()
     {
@@ -465,8 +393,7 @@ public class CameraScript : MonoBehaviour
 
     private void RefreshBreachIcons()
     {
-        if (digestiveBreachIcon == null || respiratoryBreachIcon == null ||
-            digestiveBarrierHitIcon == null || respiratoryBarrierHitIcon == null)
+        if (digestiveBreachIcon == null || respiratoryBreachIcon == null)
         {
             InitializeBreachIcons();
         }

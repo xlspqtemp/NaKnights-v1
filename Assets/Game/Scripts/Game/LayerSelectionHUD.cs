@@ -22,6 +22,30 @@ internal static class LayerSelectionHUD
     private const string CirculatoryNoUnitsMessageObjectName = "CirculatoryNoUnitsMessage";
     private const string CirculatoryNoUnitsMessageText = "you have no units! train some in lymphatic.";
     private const string CirculatoryBarrierIntegrityMessageObjectName = "CirculatoryBarrierIntegrityMessage";
+    private const string RespiratoryGuidanceMessageObjectName = "RespiratoryGuidanceMessage";
+    private const string RespiratoryCoughIconResourcePath = "UI/Cough icon final";
+    private const int RespiratoryLayerNumber = 4;
+    private const float RespiratoryGuidanceMessageWidth = 1022.5f;
+    private const float RespiratoryGuidanceMessageHeight = 122.3f;
+    private const float RespiratoryGuidanceFontSize = 20f;
+    private const float RespiratoryGuidanceFirstLineWidth = 980f;
+    private const float RespiratoryGuidanceGap = 8f;
+    private const float LayerInstructionClearance = 18f;
+    private const string LayerIconResourcePathPrefix = "UI/";
+    private const float LayerIconSize = 92f;
+    private const float LayerIconVerticalOffset = 28f;
+    private const float LayerHexStatusQteOffset = 50f;
+    private const float LayerHexStatusBarrierOffset = 85f;
+    private const float LayerHexStatusThreatOffset = 120f;
+    private const float LayerIndicatorTextSize = 30f;
+    private const float LayerIndicatorTextHeight = 36f;
+    private const float LayerHoverNameTextSize = 28f;
+    internal const float LayerHexButtonWidth = 320f;
+    internal const float LayerHexButtonHeight = 280f;
+    internal const float LayerHexClusterWidth = 820f;
+    internal const float LayerHexClusterHeight = 560f;
+    private const float LayerIconInactiveAlpha = 0.24f;
+    private const float LayerBackdropAlpha = 0.68f;
     private const float MinimumWellnessNoticeGap = 30f;
     private const float BarrierAlertNoticeGap = 12f;
     private const float BarrierNoticeSlideSpeed = 720f;
@@ -38,12 +62,12 @@ internal static class LayerSelectionHUD
     private const float DigestiveBarrierWarningPulseSpeed = 5f;
     private const float DigestiveBarrierWarningBadgeSize = 18f;
     private const float DigestiveBarrierWarningBadgeRightOffset = -104f;
-    private const float LayerIndicatorHeight = 22f;
+    private const float LayerIndicatorHeight = LayerIndicatorTextHeight;
     private const float LayerIndicatorQteRightOffset = 146f;
     private const float LayerIndicatorBarrierRightOffset = 92f;
     private const float LayerIndicatorThreatRightOffset = 48f;
     private const int LayerShapeTextureWidth = 256;
-    private const int LayerShapeTextureHeight = 64;
+    private const int LayerShapeTextureHeight = 224;
 
     private static readonly int[] LayerNumbers = { 4, 3, 2, 1 };
     private static readonly Color NormalButtonColor = new Color(0.035f, 0.065f, 0.085f, 0.96f);
@@ -60,6 +84,8 @@ internal static class LayerSelectionHUD
         new Color(0.08f, 0.96f, 0.1f, 1f)
     };
     private static readonly Color LayerIndicatorBackgroundColor = new Color(0.008f, 0.028f, 0.04f, 0.98f);
+    private static readonly Color RespiratoryGuidanceTextColor = new Color(0.72f, 0.96f, 1f, 1f);
+    private static readonly Color RespiratoryGuidanceBackgroundColor = new Color(0.008f, 0.028f, 0.04f, 0.94f);
     private static readonly Color SelectedLayerPointerColor = new Color(0.08f, 0.9f, 1f, 1f);
     private static Color SelectedLayerRowColor = new Color(0.08f, 0.78f, 0.9f, 0.4f);
     private static Color SelectedLayerTextColor = new Color(0.22f, 0.92f, 1f, 1f);
@@ -69,6 +95,7 @@ internal static class LayerSelectionHUD
 
     private static Button[] layerButtons;
     private static Image[] layerButtonBackgrounds;
+    private static Image[] layerButtonIcons;
     private static TextMeshProUGUI[] layerButtonLabels;
     private static TextMeshProUGUI selectedLayerArrow;
     private static TextMeshProUGUI[] layerButtonQteLabels;
@@ -78,6 +105,8 @@ internal static class LayerSelectionHUD
     private static TextMeshProUGUI[] layerButtonThreatLabels;
     private static Image[] layerButtonThreatBackgrounds;
     private static Sprite[] layerShapeSprites;
+    private static Sprite barrierHitOutlineSprite;
+    private static bool[] barrierHitLayers;
     private static Sprite layerIndicatorSprite;
     private static Image digestiveBarrierWarningBadge;
     private static RectTransform digestiveBarrierWarningBadgeRect;
@@ -89,6 +118,11 @@ internal static class LayerSelectionHUD
     private static RectTransform circulatoryBarrierIntegrityMessageRect;
     private static RectTransform circulatoryHudCanvasRect;
     private static TextMeshProUGUI circulatoryBarrierIntegrityMessageLabel;
+    private static GameObject respiratoryGuidanceMessage;
+    private static RectTransform respiratoryGuidanceMessageRect;
+    private static RectTransform respiratoryGuidanceCanvasRect;
+    private static RectTransform respiratoryGuidanceWellnessBarRect;
+    private static Sprite respiratoryGuidanceCoughIcon;
     private static int digestiveBarrierAlertSeverity;
     private static int respiratoryBarrierAlertSeverity;
     private static Vector2 circulatoryNoUnitsMessageBasePosition;
@@ -97,8 +131,14 @@ internal static class LayerSelectionHUD
     private static float nextCirculatoryUnitCountCheckTime;
     private static bool hasLivingCirculatoryUnits;
     private static Image[] layerButtonInfoBackgrounds;
-    private static Outline[] layerButtonOutlines;
+    private static Image[] layerButtonHitOutlines;
     private static RectTransform layerRowsRoot;
+    private static Image layerSelectionBackdrop;
+    private static LayerSelectionDropdownController layerDropdownController;
+    private static float layerRowsBaseWidth;
+    private static float layerRowsLastAdjustedWidth;
+    private static bool hasLayerRowsAdjustedWidth;
+    private static readonly Vector3[] LayerRowsWorldCorners = new Vector3[4];
     private static HashSet<string>[] activeThreatKeys;
     private static RandomEventIconHistoryUI randomEventIconHistoryUI;
     private static readonly Dictionary<string, int> ActiveThreatLayers = new Dictionary<string, int>();
@@ -119,6 +159,7 @@ internal static class LayerSelectionHUD
         activeThreatKeys = null;
         layerButtons = null;
         layerButtonBackgrounds = null;
+        layerButtonIcons = null;
         layerButtonLabels = null;
         selectedLayerArrow = null;
         layerButtonQteLabels = null;
@@ -128,6 +169,8 @@ internal static class LayerSelectionHUD
         layerButtonThreatLabels = null;
         layerButtonThreatBackgrounds = null;
         layerShapeSprites = null;
+        barrierHitOutlineSprite = null;
+        barrierHitLayers = null;
         layerIndicatorSprite = null;
         digestiveBarrierWarningBadge = null;
         digestiveBarrierWarningBadgeRect = null;
@@ -138,6 +181,11 @@ internal static class LayerSelectionHUD
         circulatoryBarrierIntegrityMessageRect = null;
         circulatoryHudCanvasRect = null;
         circulatoryBarrierIntegrityMessageLabel = null;
+        respiratoryGuidanceMessage = null;
+        respiratoryGuidanceMessageRect = null;
+        respiratoryGuidanceCanvasRect = null;
+        respiratoryGuidanceWellnessBarRect = null;
+        respiratoryGuidanceCoughIcon = null;
         digestiveBarrierAlertSeverity = 0;
         respiratoryBarrierAlertSeverity = 0;
         circulatoryNoUnitsMessageBasePosition = Vector2.zero;
@@ -147,8 +195,13 @@ internal static class LayerSelectionHUD
         hasLivingCirculatoryUnits = false;
         AdaptiveResponsePopup.PathogenAppearanceVisibilityChanged -= HandlePathogenAppearanceVisibilityChanged;
         layerButtonInfoBackgrounds = null;
-        layerButtonOutlines = null;
+        layerButtonHitOutlines = null;
         layerRowsRoot = null;
+        layerSelectionBackdrop = null;
+        layerDropdownController = null;
+        layerRowsBaseWidth = 0f;
+        layerRowsLastAdjustedWidth = 0f;
+        hasLayerRowsAdjustedWidth = false;
         randomEventIconHistoryUI = null;
         if (scene.name != GameSceneName)
             return;
@@ -181,6 +234,7 @@ internal static class LayerSelectionHUD
             out RectTransform toggleRect);
         CreateCirculatoryNoUnitsMessage(canvas.transform as RectTransform);
         CreateCirculatoryBarrierIntegrityMessage(canvas.transform as RectTransform);
+        CreateRespiratoryGuidanceMessage(canvas.transform as RectTransform);
 
         HudLeftControlRail controlRail = canvas.GetComponent<HudLeftControlRail>();
         if (controlRail == null)
@@ -229,6 +283,21 @@ internal static class LayerSelectionHUD
 
     private static RectTransform CreateLayerControls(Transform parent, RectTransform canvasRect, out RectTransform toggleRect)
     {
+        GameObject backdropObject = new GameObject("LayerSelectionBackdrop",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
+        backdropObject.transform.SetParent(parent, false);
+        RectTransform backdropRect = backdropObject.GetComponent<RectTransform>();
+        backdropRect.anchorMin = Vector2.zero;
+        backdropRect.anchorMax = Vector2.one;
+        backdropRect.offsetMin = Vector2.zero;
+        backdropRect.offsetMax = Vector2.zero;
+        Image backdropImage = backdropObject.GetComponent<Image>();
+        backdropImage.color = new Color(0f, 0f, 0f, LayerBackdropAlpha);
+        backdropImage.raycastTarget = true;
+        layerSelectionBackdrop = backdropImage;
+        backdropObject.GetComponent<CanvasGroup>().alpha = 0f;
+        backdropObject.SetActive(false);
+
         GameObject rootObject = new GameObject(ControlsObjectName, typeof(RectTransform));
         rootObject.transform.SetParent(parent, false);
         RectTransform rootRect = rootObject.GetComponent<RectTransform>();
@@ -257,26 +326,22 @@ internal static class LayerSelectionHUD
         toggleLabel.gameObject.SetActive(false);
 
         layerRowsRoot = CreateRectObject("LayerSelectionRows", rootRect);
-        layerRowsRoot.anchoredPosition = new Vector2(0f, -80f);
-        layerRowsRoot.sizeDelta = new Vector2(400f, 4f * 58f + 3f * 12f);
+        layerRowsRoot.anchorMin = new Vector2(0f, 1f);
+        layerRowsRoot.anchorMax = new Vector2(0f, 1f);
+        layerRowsRoot.pivot = new Vector2(0.5f, 0.5f);
+        layerRowsRoot.anchoredPosition = Vector2.zero;
+        layerRowsRoot.sizeDelta = new Vector2(LayerHexClusterWidth, LayerHexClusterHeight);
         CanvasGroup rowsCanvasGroup = layerRowsRoot.gameObject.AddComponent<CanvasGroup>();
         rowsCanvasGroup.alpha = 1f;
-        rowsCanvasGroup.interactable = true;
-        rowsCanvasGroup.blocksRaycasts = true;
-        LayerSelectionDropdownController dropdown = toggleObject.AddComponent<LayerSelectionDropdownController>();
-        dropdown.Initialize(layerRowsRoot, rowsCanvasGroup, toggleLabel, toggleButton);
+        rowsCanvasGroup.interactable = false;
+        rowsCanvasGroup.blocksRaycasts = false;
+        layerDropdownController = toggleObject.AddComponent<LayerSelectionDropdownController>();
 
         string[] labels = { "Respiratory", "Digestive", "Circulatory", "Lymphatic" };
-        string[] descriptions =
-        {
-            "The respiratory system brings oxygen into the body and expels carbon dioxide through the process of breathing.",
-            "The digestive system breaks down food into nutrients that the body can absorb for energy, growth, and repair while eliminating waste.",
-            "The circulatory system uses the heart and blood vessels to pump oxygen, nutrients, and hormones to cells throughout the body.",
-            "The lymphatic system maintains fluid balance and defends the body against infections by filtering pathogens and transporting lymph fluid."
-        };
         int[] layerNumbers = LayerNumbers;
         layerButtons = new Button[labels.Length];
         layerButtonBackgrounds = new Image[labels.Length];
+        layerButtonIcons = new Image[labels.Length];
         layerButtonLabels = new TextMeshProUGUI[labels.Length];
         layerButtonQteLabels = new TextMeshProUGUI[labels.Length];
         layerButtonQteBackgrounds = new Image[labels.Length];
@@ -285,91 +350,329 @@ internal static class LayerSelectionHUD
         layerButtonThreatLabels = new TextMeshProUGUI[labels.Length];
         layerButtonThreatBackgrounds = new Image[labels.Length];
         layerButtonInfoBackgrounds = new Image[labels.Length];
-        layerButtonOutlines = new Outline[labels.Length];
+        layerButtonHitOutlines = new Image[labels.Length];
         activeThreatKeys = new HashSet<string>[labels.Length];
         layerShapeSprites = new Sprite[labels.Length * 2];
+        barrierHitLayers = new bool[labels.Length];
 
         for (int index = 0; index < labels.Length; index++)
         {
             activeThreatKeys[index] = new HashSet<string>();
             RectTransform rowRect = CreateRectObject("LayerButtonRow_" + labels[index], layerRowsRoot);
+            rowRect.anchorMin = new Vector2(0.5f, 0.5f);
+            rowRect.anchorMax = new Vector2(0.5f, 0.5f);
+            rowRect.pivot = new Vector2(0.5f, 0.5f);
+            rowRect.sizeDelta = new Vector2(LayerHexButtonWidth, LayerHexButtonHeight);
             Button layerButton = CreateButton("Select" + labels[index] + "Button", rowRect, out Image layerBackground);
             layerBackground.sprite = CreateLayerShapeSprite(index, LayerNumbers[index] == selectedLayer);
             layerBackground.type = Image.Type.Simple;
-            layerBackground.preserveAspect = false;
+            layerBackground.preserveAspect = true;
             layerBackground.color = Color.white;
             layerButton.transition = Selectable.Transition.None;
-            Outline layerOutline = layerButton.gameObject.AddComponent<Outline>();
-            layerOutline.effectColor = LayerAccentColors[index];
-            layerOutline.effectDistance = new Vector2(5f, -5f);
-            layerOutline.useGraphicAlpha = true;
-            layerOutline.enabled = false;
 
-            layerButtonLabels[index] = CreateLabel("LayerButtonLabel", layerButton.transform as RectTransform,
-                labels[index].ToUpperInvariant(), 13f, TextAlignmentOptions.MidlineLeft);
-            RectTransform layerLabelRect = layerButtonLabels[index].rectTransform;
-            layerLabelRect.anchorMin = new Vector2(0f, 1f);
-            layerLabelRect.anchorMax = new Vector2(0f, 1f);
-            layerLabelRect.pivot = new Vector2(0f, 1f);
-            layerLabelRect.anchoredPosition = new Vector2(34f, -8f);
-            layerLabelRect.sizeDelta = new Vector2(170f, 22f);
-            layerButtonLabels[index].alignment = TextAlignmentOptions.TopLeft;
-            layerButtonLabels[index].enableAutoSizing = true;
-            layerButtonLabels[index].fontSizeMin = 11f;
-            layerButtonLabels[index].fontSizeMax = 16f;
+            GameObject hitOutlineObject = new GameObject("BarrierHitHexOutline",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            hitOutlineObject.transform.SetParent(layerButton.transform, false);
+            RectTransform hitOutlineRect = hitOutlineObject.GetComponent<RectTransform>();
+            hitOutlineRect.anchorMin = Vector2.zero;
+            hitOutlineRect.anchorMax = Vector2.one;
+            hitOutlineRect.offsetMin = Vector2.zero;
+            hitOutlineRect.offsetMax = Vector2.zero;
+            Image hitOutline = hitOutlineObject.GetComponent<Image>();
+            hitOutline.sprite = GetBarrierHitOutlineSprite();
+            hitOutline.preserveAspect = true;
+            hitOutline.raycastTarget = false;
+            hitOutline.color = new Color(1f, 0.025f, 0.01f, 0f);
+            layerButtonHitOutlines[index] = hitOutline;
 
-            CreateLayerStatusBadge(rowRect, "LayerQTEIndicator", "QTE", 36f, LayerIndicatorQteRightOffset,
+            GameObject iconObject = new GameObject("LayerIcon",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            iconObject.transform.SetParent(layerButton.transform, false);
+            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+            iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+            iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRect.pivot = new Vector2(0.5f, 0.5f);
+            iconRect.anchoredPosition = new Vector2(0f, LayerIconVerticalOffset);
+            iconRect.sizeDelta = new Vector2(LayerIconSize, LayerIconSize);
+            Image iconImage = iconObject.GetComponent<Image>();
+            string iconResourcePath = LayerIconResourcePathPrefix + labels[index] + " icon layer";
+            iconImage.sprite = LoadLayerIconSprite(iconResourcePath);
+            iconImage.color = new Color(1f, 1f, 1f,
+                LayerNumbers[index] == selectedLayer ? 1f : LayerIconInactiveAlpha);
+            iconImage.preserveAspect = true;
+            iconImage.raycastTarget = false;
+            if (iconImage.sprite == null)
+                Debug.LogWarning("Layer icon resource was not found: " + iconResourcePath);
+            layerButtonIcons[index] = iconImage;
+
+            CreateLayerStatusBadge(rowRect, "LayerQTEIndicator", "QTE", 120f, LayerHexStatusQteOffset,
                 QTELabelColor, out layerButtonQteLabels[index], out layerButtonQteBackgrounds[index]);
-            CreateLayerStatusBadge(rowRect, "LayerBarrierIndicator", "!", 48f, LayerIndicatorBarrierRightOffset,
+            CreateLayerStatusBadge(rowRect, "LayerBarrierIndicator", "!", 190f, LayerHexStatusBarrierOffset,
                 new Color(1f, 0.56f, 0.08f, 1f), out layerButtonBarrierLabels[index],
                 out layerButtonBarrierBackgrounds[index]);
-            CreateLayerStatusBadge(rowRect, "LayerThreatIndicator", "EVT", 38f, LayerIndicatorThreatRightOffset,
+            CreateLayerStatusBadge(rowRect, "LayerThreatIndicator", "EVT", 210f, LayerHexStatusThreatOffset,
                 new Color(1f, 0.18f, 0.16f, 1f), out layerButtonThreatLabels[index],
                 out layerButtonThreatBackgrounds[index]);
+
+            TextAlignmentOptions hoverAlignment = index == 0
+                ? TextAlignmentOptions.MidlineLeft
+                : index == 3 ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.Center;
+            TextMeshProUGUI hoverName = CreateLabel("LayerHoverName", rowRect,
+                labels[index].ToUpperInvariant(), LayerHoverNameTextSize, hoverAlignment);
+            RectTransform hoverNameRect = hoverName.rectTransform;
+            hoverNameRect.anchorMin = new Vector2(0.5f, 0.5f);
+            hoverNameRect.anchorMax = new Vector2(0.5f, 0.5f);
+            hoverNameRect.pivot = new Vector2(0.5f, 0.5f);
+            hoverNameRect.sizeDelta = new Vector2(260f, 42f);
+            hoverNameRect.anchoredPosition = index switch
+            {
+                0 => new Vector2(190f, 0f),
+                1 => new Vector2(0f, -164f),
+                2 => new Vector2(0f, 164f),
+                _ => new Vector2(-190f, 0f)
+            };
+            hoverName.color = LayerAccentColors[index];
+            hoverName.enableAutoSizing = true;
+            hoverName.fontSizeMin = 18f;
+            hoverName.fontSizeMax = LayerHoverNameTextSize;
+            hoverName.gameObject.SetActive(false);
+            layerButton.gameObject.AddComponent<LayerNameHover>().Initialize(hoverName);
+
             int layerNumber = layerNumbers[index];
             layerButton.onClick.AddListener(() => SelectLayer(layerNumber));
 
-            GameObject infoObject = new GameObject("LayerInfoButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-            infoObject.transform.SetParent(rowRect, false);
-            RectTransform infoRect = infoObject.GetComponent<RectTransform>();
-            infoRect.anchorMin = new Vector2(1f, 0.5f);
-            infoRect.anchorMax = new Vector2(1f, 0.5f);
-            infoRect.pivot = new Vector2(1f, 0.5f);
-            infoRect.sizeDelta = new Vector2(22f, 24f);
-            infoRect.anchoredPosition = new Vector2(-10f, 0f);
-
-            Image infoBackground = infoObject.GetComponent<Image>();
-            infoBackground.sprite = GetLayerIndicatorSprite();
-            infoBackground.type = Image.Type.Sliced;
-            infoBackground.color = LayerIndicatorBackgroundColor;
-            infoBackground.raycastTarget = true;
-            Button infoButton = infoObject.GetComponent<Button>();
-            infoButton.targetGraphic = infoBackground;
-            infoButton.transition = Selectable.Transition.None;
-            TextMeshProUGUI infoLabel = CreateLabel("InfoIndicator", infoRect, "i", 13f, TextAlignmentOptions.Center);
-            infoLabel.rectTransform.offsetMin = Vector2.zero;
-            infoLabel.rectTransform.offsetMax = Vector2.zero;
-            layerButtonInfoBackgrounds[index] = infoBackground;
-
-            GameObject tooltipObject = CreateTooltip(canvasRect, descriptions[index]);
-            LayerInfoTooltip tooltip = infoObject.AddComponent<LayerInfoTooltip>();
-            tooltip.Initialize(canvasRect, infoRect, tooltipObject.GetComponent<RectTransform>());
-
             layerButtons[index] = layerButton;
             layerButtonBackgrounds[index] = layerBackground;
-            layerButtonOutlines[index] = layerOutline;
         }
 
-        RectTransform initialArrowRow = layerButtons[0].transform.parent as RectTransform;
-        selectedLayerArrow = CreateLabel(SelectedLayerArrowObjectName, initialArrowRow, "◀", 30f, TextAlignmentOptions.Center);
-        selectedLayerArrow.color = SelectedLayerPointerColor;
-        selectedLayerArrow.raycastTarget = false;
-        ConfigureSelectedLayerArrowRect(selectedLayerArrow.rectTransform);
-        selectedLayerArrow.gameObject.SetActive(true);
+        layerDropdownController.Initialize(layerRowsRoot, rowsCanvasGroup, toggleLabel, toggleButton,
+            layerSelectionBackdrop);
         toggleObject.transform.SetAsLastSibling();
 
         rootObject.AddComponent<LayerEventGlowAnimator>();
         return rootRect;
+    }
+
+    private static void CreateRespiratoryGuidanceMessage(RectTransform canvasRect)
+    {
+        if (canvasRect == null)
+            return;
+
+        Transform existingMessage = canvasRect.Find(RespiratoryGuidanceMessageObjectName);
+        if (existingMessage != null)
+            Object.Destroy(existingMessage.gameObject);
+
+        GameObject messageObject = new GameObject(RespiratoryGuidanceMessageObjectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        messageObject.transform.SetParent(canvasRect, false);
+        RectTransform messageRect = messageObject.GetComponent<RectTransform>();
+        messageRect.anchorMin = new Vector2(0.5f, 0.5f);
+        messageRect.anchorMax = new Vector2(0.5f, 0.5f);
+        messageRect.pivot = new Vector2(0.5f, 0.5f);
+        messageRect.anchoredPosition = Vector2.zero;
+        messageRect.sizeDelta = new Vector2(RespiratoryGuidanceMessageWidth, RespiratoryGuidanceMessageHeight);
+        respiratoryGuidanceMessageRect = messageRect;
+        respiratoryGuidanceCanvasRect = canvasRect;
+        respiratoryGuidanceWellnessBarRect = canvasRect.Find("GameProgressBar") as RectTransform;
+
+        Image background = messageObject.GetComponent<Image>();
+        background.color = RespiratoryGuidanceBackgroundColor;
+        background.raycastTarget = false;
+
+        RectTransform firstLineRect = CreateRectObject("RespiratoryGuidanceFirstLine", messageRect);
+        firstLineRect.anchorMin = new Vector2(0.5f, 1f);
+        firstLineRect.anchorMax = new Vector2(0.5f, 1f);
+        firstLineRect.pivot = new Vector2(0.5f, 0.5f);
+        firstLineRect.anchoredPosition = new Vector2(0f, -42f);
+        firstLineRect.sizeDelta = new Vector2(RespiratoryGuidanceFirstLineWidth, 32f);
+
+        TextMeshProUGUI openingText = CreateRespiratoryGuidanceLabel(firstLineRect, "OpeningText",
+            "Keep the gauge full! use the", new Vector2(-295f, 0f), new Vector2(390f, 32f), RespiratoryGuidanceFontSize);
+        openingText.alignment = TextAlignmentOptions.MidlineRight;
+
+        GameObject coughIconObject = new GameObject("CoughIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        coughIconObject.transform.SetParent(firstLineRect, false);
+        RectTransform coughIconRect = coughIconObject.GetComponent<RectTransform>();
+        coughIconRect.anchorMin = new Vector2(0.5f, 0.5f);
+        coughIconRect.anchorMax = new Vector2(0.5f, 0.5f);
+        coughIconRect.pivot = new Vector2(0.5f, 0.5f);
+        coughIconRect.anchoredPosition = Vector2.zero;
+        coughIconRect.sizeDelta = new Vector2(26f, 26f);
+        Image coughIcon = coughIconObject.GetComponent<Image>();
+        coughIcon.preserveAspect = true;
+        coughIcon.raycastTarget = false;
+        if (respiratoryGuidanceCoughIcon == null)
+        {
+            Texture2D coughIconTexture = Resources.Load<Texture2D>(RespiratoryCoughIconResourcePath);
+            if (coughIconTexture != null)
+            {
+                respiratoryGuidanceCoughIcon = Sprite.Create(coughIconTexture,
+                    new Rect(0f, 0f, coughIconTexture.width, coughIconTexture.height),
+                    new Vector2(0.5f, 0.5f), 100f);
+                respiratoryGuidanceCoughIcon.name = "Respiratory Guidance Cough Icon";
+            }
+        }
+        coughIcon.sprite = respiratoryGuidanceCoughIcon;
+        coughIcon.enabled = respiratoryGuidanceCoughIcon != null;
+        if (respiratoryGuidanceCoughIcon == null)
+            Debug.LogWarning("Respiratory guidance could not load the cough button icon.");
+
+        TextMeshProUGUI closingText = CreateRespiratoryGuidanceLabel(firstLineRect, "ClosingText",
+            "cough button to restore barrier!", new Vector2(255f, 0f), new Vector2(470f, 32f), RespiratoryGuidanceFontSize);
+        closingText.alignment = TextAlignmentOptions.MidlineLeft;
+
+        TextMeshProUGUI consequenceText = CreateRespiratoryGuidanceLabel(messageRect, "ConsequenceText",
+            "Breached barrier can cause <color=#C65AFF>severe infections!</color>",
+            new Vector2(0f, -19f), new Vector2(980f, 32f), RespiratoryGuidanceFontSize);
+        consequenceText.alignment = TextAlignmentOptions.Center;
+        consequenceText.richText = true;
+
+        respiratoryGuidanceMessage = messageObject;
+        messageObject.SetActive(false);
+        PositionRespiratoryGuidanceMessage();
+        messageObject.transform.SetAsLastSibling();
+    }
+
+    private static void PositionRespiratoryGuidanceMessage()
+    {
+        if (respiratoryGuidanceMessageRect == null || respiratoryGuidanceCanvasRect == null ||
+            respiratoryGuidanceWellnessBarRect == null)
+        {
+            return;
+        }
+
+        respiratoryGuidanceWellnessBarRect.GetWorldCorners(WellnessRectCorners);
+        Vector3 wellnessBarBottomCenter = (WellnessRectCorners[0] + WellnessRectCorners[3]) * 0.5f;
+        Vector3 localBottomCenter = respiratoryGuidanceCanvasRect.InverseTransformPoint(wellnessBarBottomCenter);
+        Vector2 canvasCenter = respiratoryGuidanceCanvasRect.rect.center;
+        float verticalOffset = RespiratoryGuidanceGap + respiratoryGuidanceMessageRect.rect.height * 0.5f;
+        respiratoryGuidanceMessageRect.anchoredPosition = new Vector2(
+            localBottomCenter.x - canvasCenter.x,
+            localBottomCenter.y - canvasCenter.y - verticalOffset);
+    }
+
+    internal static void KeepLayerRowsClearOfInstructionMessages()
+    {
+        if (layerRowsRoot == null || layerRowsRoot.parent == null || respiratoryGuidanceCanvasRect == null ||
+            layerRowsRoot.sizeDelta.x >= LayerHexClusterWidth - 1f)
+        {
+            return;
+        }
+
+        RectTransform coordinateSpace = layerRowsRoot.parent as RectTransform;
+        if (coordinateSpace == null)
+            return;
+
+        float currentWidth = layerRowsRoot.sizeDelta.x;
+        if (hasLayerRowsAdjustedWidth && Mathf.Abs(currentWidth - layerRowsLastAdjustedWidth) < 0.1f)
+        {
+            SetLayerRowsWidth(layerRowsBaseWidth);
+        }
+        else
+        {
+            layerRowsBaseWidth = currentWidth;
+            hasLayerRowsAdjustedWidth = false;
+        }
+
+        Rect rowsBounds = GetRectInCoordinateSpace(layerRowsRoot, coordinateSpace);
+        float targetWidth = layerRowsBaseWidth;
+        Transform digestiveMessage = respiratoryGuidanceCanvasRect.Find(
+            "DigestiveOrdersContainer/DigestiveBarrierInstruction");
+        targetWidth = GetLayerRowsWidthClearOfMessage(targetWidth, rowsBounds,
+            digestiveMessage as RectTransform, coordinateSpace);
+        targetWidth = GetLayerRowsWidthClearOfMessage(targetWidth, rowsBounds,
+            respiratoryGuidanceMessageRect, coordinateSpace);
+
+        if (Mathf.Abs(targetWidth - layerRowsBaseWidth) < 0.1f)
+            return;
+
+        SetLayerRowsWidth(targetWidth);
+        layerRowsLastAdjustedWidth = targetWidth;
+        hasLayerRowsAdjustedWidth = true;
+    }
+
+    private static float GetLayerRowsWidthClearOfMessage(float currentTargetWidth, Rect rowsBounds,
+        RectTransform messageRect, RectTransform coordinateSpace)
+    {
+        if (messageRect == null || !messageRect.gameObject.activeInHierarchy)
+            return currentTargetWidth;
+
+        Rect messageBounds = GetRectInCoordinateSpace(messageRect, coordinateSpace);
+        bool verticalOverlap = rowsBounds.yMin < messageBounds.yMax && rowsBounds.yMax > messageBounds.yMin;
+        if (!verticalOverlap)
+            return currentTargetWidth;
+
+        float availableWidthInParent = messageBounds.xMin - rowsBounds.xMin - LayerInstructionClearance;
+        float localScaleRatio = Mathf.Abs(layerRowsRoot.lossyScale.x / coordinateSpace.lossyScale.x);
+        if (localScaleRatio <= 0.0001f)
+            return currentTargetWidth;
+
+        float availableLocalWidth = Mathf.Max(1f, availableWidthInParent / localScaleRatio);
+        return Mathf.Min(currentTargetWidth, availableLocalWidth);
+    }
+
+    private static void SetLayerRowsWidth(float width)
+    {
+        Vector2 rootSize = layerRowsRoot.sizeDelta;
+        if (Mathf.Abs(rootSize.x - width) > 0.1f)
+        {
+            rootSize.x = width;
+            layerRowsRoot.sizeDelta = rootSize;
+        }
+
+        for (int index = 0; index < layerRowsRoot.childCount; index++)
+        {
+            RectTransform rowRect = layerRowsRoot.GetChild(index) as RectTransform;
+            if (rowRect == null || Mathf.Abs(rowRect.sizeDelta.x - width) <= 0.1f)
+                continue;
+
+            Vector2 rowSize = rowRect.sizeDelta;
+            rowSize.x = width;
+            rowRect.sizeDelta = rowSize;
+        }
+    }
+
+    private static Rect GetRectInCoordinateSpace(RectTransform target, RectTransform coordinateSpace)
+    {
+        target.GetWorldCorners(LayerRowsWorldCorners);
+        float minimumX = float.PositiveInfinity;
+        float maximumX = float.NegativeInfinity;
+        float minimumY = float.PositiveInfinity;
+        float maximumY = float.NegativeInfinity;
+        for (int index = 0; index < LayerRowsWorldCorners.Length; index++)
+        {
+            Vector3 localCorner = coordinateSpace.InverseTransformPoint(LayerRowsWorldCorners[index]);
+            minimumX = Mathf.Min(minimumX, localCorner.x);
+            maximumX = Mathf.Max(maximumX, localCorner.x);
+            minimumY = Mathf.Min(minimumY, localCorner.y);
+            maximumY = Mathf.Max(maximumY, localCorner.y);
+        }
+
+        return Rect.MinMaxRect(minimumX, minimumY, maximumX, maximumY);
+    }
+
+    private static TextMeshProUGUI CreateRespiratoryGuidanceLabel(RectTransform parent, string objectName,
+        string value, Vector2 anchoredPosition, Vector2 size, float fontSize)
+    {
+        GameObject labelObject = new GameObject(objectName, typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(parent, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        labelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        labelRect.pivot = new Vector2(0.5f, 0.5f);
+        labelRect.anchoredPosition = anchoredPosition;
+        labelRect.sizeDelta = size;
+
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
+        label.fontSize = fontSize;
+        label.fontStyle = FontStyles.Bold;
+        label.color = RespiratoryGuidanceTextColor;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.text = value;
+        label.raycastTarget = false;
+        return label;
     }
 
     private static void CreateCirculatoryNoUnitsMessage(RectTransform canvasRect)
@@ -666,17 +969,17 @@ internal static class LayerSelectionHUD
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         badgeObject.transform.SetParent(parent, false);
         RectTransform badgeRect = badgeObject.GetComponent<RectTransform>();
-        badgeRect.anchorMin = new Vector2(1f, 0.5f);
-        badgeRect.anchorMax = new Vector2(1f, 0.5f);
-        badgeRect.pivot = new Vector2(1f, 0.5f);
+        badgeRect.anchorMin = new Vector2(0.5f, 0.5f);
+        badgeRect.anchorMax = new Vector2(0.5f, 0.5f);
+        badgeRect.pivot = new Vector2(0.5f, 0.5f);
         badgeRect.sizeDelta = new Vector2(badgeWidth, LayerIndicatorHeight);
-        badgeRect.anchoredPosition = new Vector2(-rightOffset, 0f);
+        badgeRect.anchoredPosition = new Vector2(0f, -rightOffset);
 
         background = badgeObject.GetComponent<Image>();
-        background.sprite = GetLayerIndicatorSprite();
-        background.type = Image.Type.Sliced;
-        background.color = LayerIndicatorBackgroundColor;
+        background.sprite = null;
+        background.color = Color.clear;
         background.raycastTarget = false;
+        background.enabled = false;
 
         GameObject labelObject = new GameObject("Label",
             typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
@@ -689,7 +992,10 @@ internal static class LayerSelectionHUD
 
         label = labelObject.GetComponent<TextMeshProUGUI>();
         label.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
-        label.fontSize = 10f;
+        label.fontSize = LayerIndicatorTextSize;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 22f;
+        label.fontSizeMax = LayerIndicatorTextSize;
         label.fontStyle = FontStyles.Bold;
         label.color = labelColor;
         label.alignment = TextAlignmentOptions.Center;
@@ -709,39 +1015,44 @@ internal static class LayerSelectionHUD
         if (layerShapeSprites[cacheIndex] != null)
             return layerShapeSprites[cacheIndex];
 
-        Color accent = isSelected
-            ? LayerAccentColors[layerIndex]
-            : new Color(0.42f, 0.46f, 0.5f, 1f);
+        Color accent = LayerAccentColors[layerIndex];
         Texture2D texture = new Texture2D(LayerShapeTextureWidth, LayerShapeTextureHeight,
             TextureFormat.RGBA32, false)
         {
-            name = "Layer Parallelogram " + layerIndex + (isSelected ? " Selected" : " Neutral"),
+            name = "Layer Hexagon " + layerIndex + (isSelected ? " Selected" : " Inactive"),
             filterMode = FilterMode.Bilinear,
             wrapMode = TextureWrapMode.Clamp,
             hideFlags = HideFlags.HideAndDontSave
         };
         Color32[] pixels = new Color32[LayerShapeTextureWidth * LayerShapeTextureHeight];
+        const float BorderThickness = 3.5f;
+        const float EdgeAntialiasWidth = 1f;
+        float slope = 0.5f * LayerShapeTextureWidth / LayerShapeTextureHeight;
+        float slantNormal = Mathf.Sqrt(1f + slope * slope);
+        Color fillColor = accent;
+        fillColor.a = isSelected ? 0.84f : 0.78f;
+        Color borderColor = isSelected ? accent : Color.black;
+        borderColor.a = isSelected ? 0.98f : 0.92f;
+
         for (int y = 0; y < LayerShapeTextureHeight; y++)
         {
-            float vertical = y / (float)(LayerShapeTextureHeight - 1);
-            float leftEdge = 38f - 31f * vertical;
-            float rightEdge = 248f - 48f * vertical;
             for (int x = 0; x < LayerShapeTextureWidth; x++)
             {
-                bool inside = x >= leftEdge && x <= rightEdge && y >= 3 && y < LayerShapeTextureHeight - 3;
-                if (!inside)
+                float pixelX = x + 0.5f;
+                float pixelY = y + 0.5f;
+                float edgeDistance = Mathf.Min(
+                    pixelY,
+                    0.75f * LayerShapeTextureWidth + slope * pixelY - pixelX,
+                    1.25f * LayerShapeTextureWidth - slope * pixelY - pixelX,
+                    LayerShapeTextureHeight - pixelY,
+                    pixelX - slope * pixelY + 0.25f * LayerShapeTextureWidth,
+                    pixelX + slope * pixelY - 0.25f * LayerShapeTextureWidth);
+                edgeDistance /= slantNormal;
+                if (edgeDistance < -EdgeAntialiasWidth)
                     continue;
 
-                float edgeDistance = Mathf.Min(x - leftEdge, rightEdge - x, y - 3f,
-                    LayerShapeTextureHeight - 4f - y);
-                Color pixelColor = Color.black;
-                float patternPosition = Mathf.Repeat(x + y * 0.75f, 58f);
-                bool patternLine = patternPosition < 1.8f && y > 7 && y < LayerShapeTextureHeight - 7;
-                if (patternLine)
-                    pixelColor = new Color(accent.r, accent.g, accent.b, isSelected ? 1f : 0.55f);
-                float borderThickness = isSelected ? 8f : 3.2f;
-                if (edgeDistance < borderThickness)
-                    pixelColor = accent;
+                Color pixelColor = edgeDistance < BorderThickness ? borderColor : fillColor;
+                pixelColor.a *= Mathf.Clamp01(edgeDistance + EdgeAntialiasWidth);
                 pixels[y * LayerShapeTextureWidth + x] = pixelColor;
             }
         }
@@ -751,7 +1062,7 @@ internal static class LayerSelectionHUD
         Sprite sprite = Sprite.Create(texture,
             new Rect(0f, 0f, LayerShapeTextureWidth, LayerShapeTextureHeight),
             new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-        sprite.name = "Layer Parallelogram Sprite " + layerIndex + (isSelected ? " Selected" : " Neutral");
+        sprite.name = "Layer Hexagon Sprite " + layerIndex + (isSelected ? " Selected" : " Inactive");
         layerShapeSprites[cacheIndex] = sprite;
         return sprite;
     }
@@ -762,6 +1073,69 @@ internal static class LayerSelectionHUD
         return layerShapeSprites != null && cacheIndex >= 0 && cacheIndex < layerShapeSprites.Length
             ? layerShapeSprites[cacheIndex] ?? CreateLayerShapeSprite(layerIndex, isSelected)
             : null;
+    }
+
+    private static Sprite GetBarrierHitOutlineSprite()
+    {
+        if (barrierHitOutlineSprite != null)
+            return barrierHitOutlineSprite;
+
+        Texture2D texture = new Texture2D(LayerShapeTextureWidth, LayerShapeTextureHeight,
+            TextureFormat.RGBA32, false)
+        {
+            name = "Barrier Hit Hexagon Red Outline",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[LayerShapeTextureWidth * LayerShapeTextureHeight];
+        float slope = 0.5f * LayerShapeTextureWidth / LayerShapeTextureHeight;
+        float slantNormal = Mathf.Sqrt(1f + slope * slope);
+        const float OutlineThickness = 15f;
+
+        for (int y = 0; y < LayerShapeTextureHeight; y++)
+        {
+            for (int x = 0; x < LayerShapeTextureWidth; x++)
+            {
+                float pixelX = x + 0.5f;
+                float pixelY = y + 0.5f;
+                float edgeDistance = Mathf.Min(
+                    pixelY,
+                    0.75f * LayerShapeTextureWidth + slope * pixelY - pixelX,
+                    1.25f * LayerShapeTextureWidth - slope * pixelY - pixelX,
+                    LayerShapeTextureHeight - pixelY,
+                    pixelX - slope * pixelY + 0.25f * LayerShapeTextureWidth,
+                    pixelX + slope * pixelY - 0.25f * LayerShapeTextureWidth) / slantNormal;
+                if (edgeDistance < 0f || edgeDistance > OutlineThickness)
+                    continue;
+
+                float edgeFade = Mathf.Clamp01((OutlineThickness - edgeDistance) / 3f);
+                byte alpha = (byte)Mathf.RoundToInt(edgeFade * 255f);
+                pixels[y * LayerShapeTextureWidth + x] = new Color32(255, 12, 8, alpha);
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        barrierHitOutlineSprite = Sprite.Create(texture,
+            new Rect(0f, 0f, LayerShapeTextureWidth, LayerShapeTextureHeight),
+            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        barrierHitOutlineSprite.name = "Barrier Hit Hexagon Red Outline Sprite";
+        return barrierHitOutlineSprite;
+    }
+
+
+    private static Sprite LoadLayerIconSprite(string resourcePath)
+    {
+        Sprite icon = Resources.Load<Sprite>(resourcePath);
+        if (icon != null)
+            return icon;
+
+        Texture2D texture = Resources.Load<Texture2D>(resourcePath);
+        return texture == null
+            ? null
+            : Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f), 100f);
     }
 
     private static Sprite GetLayerIndicatorSprite()
@@ -835,11 +1209,11 @@ internal static class LayerSelectionHUD
         GameObject badgeObject = new GameObject("DigestiveBarrierWarningBadge", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         badgeObject.transform.SetParent(digestiveButton.transform, false);
         digestiveBarrierWarningBadgeRect = badgeObject.GetComponent<RectTransform>();
-        digestiveBarrierWarningBadgeRect.anchorMin = new Vector2(1f, 0.5f);
-        digestiveBarrierWarningBadgeRect.anchorMax = new Vector2(1f, 0.5f);
+        digestiveBarrierWarningBadgeRect.anchorMin = new Vector2(0.5f, 0.5f);
+        digestiveBarrierWarningBadgeRect.anchorMax = new Vector2(0.5f, 0.5f);
         digestiveBarrierWarningBadgeRect.pivot = new Vector2(0.5f, 0.5f);
         digestiveBarrierWarningBadgeRect.sizeDelta = new Vector2(DigestiveBarrierWarningBadgeSize, DigestiveBarrierWarningBadgeSize);
-        digestiveBarrierWarningBadgeRect.anchoredPosition = new Vector2(DigestiveBarrierWarningBadgeRightOffset, 0f);
+        digestiveBarrierWarningBadgeRect.anchoredPosition = new Vector2(-28f, -112f);
         digestiveBarrierWarningBadgeRect.localScale = Vector3.one;
 
         digestiveBarrierWarningBadge = badgeObject.GetComponent<Image>();
@@ -1018,6 +1392,7 @@ internal static class LayerSelectionHUD
         }
 
         cameraController.SelectLayer(layerNumber);
+        layerDropdownController?.SetExpanded(false);
     }
 
     private static void RefreshLayerButtonVisualsFromQte()
@@ -1127,20 +1502,22 @@ internal static class LayerSelectionHUD
         UpdateDigestiveBarrierWarningBadge(unscaledTime);
         UpdateCirculatoryNoUnitsMessagePosition();
         UpdateCirculatoryBarrierIntegrityMessagePosition();
+        PositionRespiratoryGuidanceMessage();
+        KeepLayerRowsClearOfInstructionMessages();
     }
 
     private static void RefreshLayerButtonVisuals(float unscaledTime)
     {
         RefreshCirculatoryNoUnitsMessage(unscaledTime);
-        if (layerButtonBackgrounds == null || layerButtonOutlines == null || activeThreatKeys == null)
+        if (layerButtonBackgrounds == null || layerButtonHitOutlines == null || activeThreatKeys == null)
             return;
 
         float arrowAlpha = Mathf.Lerp(0.5f, 1f, (Mathf.Sin(unscaledTime * 3.5f) + 1f) * 0.5f);
         for (int index = 0; index < layerButtonBackgrounds.Length; index++)
         {
             Image background = layerButtonBackgrounds[index];
-            Outline outline = layerButtonOutlines[index];
-            if (background == null || outline == null)
+            Image barrierHitOutline = layerButtonHitOutlines[index];
+            if (background == null)
                 continue;
 
             bool isSelected = LayerNumbers[index] == selectedLayer;
@@ -1166,15 +1543,20 @@ internal static class LayerSelectionHUD
 
             if (layerButtonLabels != null && layerButtonLabels[index] != null)
                 layerButtonLabels[index].color = isSelected ? LayerAccentColors[index] : LabelColor;
+            if (layerButtonIcons != null && layerButtonIcons[index] != null)
+                layerButtonIcons[index].color = new Color(1f, 1f, 1f,
+                    isSelected ? 1f : LayerIconInactiveAlpha);
             if (layerButtonInfoBackgrounds != null && layerButtonInfoBackgrounds[index] != null)
                 layerButtonInfoBackgrounds[index].color = isSelected ? LayerAccentColors[index] : InfoButtonColor;
 
             background.color = Color.white;
-            outline.enabled = isSelected;
-            if (isSelected)
+            if (barrierHitOutline != null)
             {
-                outline.effectColor = LayerAccentColors[index];
-                outline.effectDistance = new Vector2(5f, -5f);
+                float pulse = (Mathf.Sin(unscaledTime * 8f) + 1f) * 0.5f;
+                float glowAlpha = barrierHitLayers != null && barrierHitLayers[index]
+                    ? Mathf.Lerp(0.7f, 1f, pulse)
+                    : 0f;
+                barrierHitOutline.color = new Color(1f, 0.025f, 0.01f, glowAlpha);
             }
         }
 
@@ -1184,6 +1566,21 @@ internal static class LayerSelectionHUD
             Color arrowColor = SelectedLayerPointerColor;
             arrowColor.a = arrowAlpha;
             selectedLayerArrow.color = arrowColor;
+        }
+    }
+
+    internal static void SetBarrierTakingHit(int layerNumber, bool isTakingHit)
+    {
+        if (barrierHitLayers == null)
+            return;
+
+        for (int index = 0; index < LayerNumbers.Length; index++)
+        {
+            if (LayerNumbers[index] != layerNumber || barrierHitLayers[index] == isTakingHit)
+                continue;
+
+            barrierHitLayers[index] = isTakingHit;
+            return;
         }
     }
 
@@ -1200,10 +1597,14 @@ internal static class LayerSelectionHUD
             return;
 
         selectedLayer = layerNumber;
+        layerDropdownController?.SetExpanded(false);
+        if (respiratoryGuidanceMessage != null)
+            respiratoryGuidanceMessage.SetActive(layerNumber == RespiratoryLayerNumber);
         RefreshCirculatoryBarrierIntegrityMessage();
         if (randomEventIconHistoryUI != null)
             randomEventIconHistoryUI.SetSelectedLayer(layerNumber);
         RefreshLayerButtonVisuals(Time.unscaledTime);
+        KeepLayerRowsClearOfInstructionMessages();
     }
 }
 
@@ -1235,7 +1636,7 @@ internal sealed class ResponsiveHudLayout : MonoBehaviour
     private const float LayerToggleHeight = 72f;
     private const float LayerToggleGap = 8f;
     private const float LayerRowsHorizontalOffset = 62f;
-    private const float LayerRowHeight = 58f;
+    private const float LayerRowHeight = 40f;
     private const float LayerRowGap = 12f;
 
     private RectTransform canvasRect;
@@ -1308,8 +1709,8 @@ internal sealed class ResponsiveHudLayout : MonoBehaviour
         bool twoColumnGrid = false;
         float controlsGap = controlsBelow ? 8f : 12f;
         float controlsWidth = controlsBelow
-            ? availableWidth
-            : Mathf.Clamp(availableWidth * 0.34f, 450f, 480f);
+            ? Mathf.Min(350f, availableWidth)
+            : Mathf.Clamp(availableWidth * 0.26f, 260f, 350f);
         float controlsRowHeight = LayerRowHeight;
         float controlsGapY = LayerRowGap;
         float snapshotScale;
@@ -1318,7 +1719,7 @@ internal sealed class ResponsiveHudLayout : MonoBehaviour
         {
             float availableSideHeight = Mathf.Max(1f, consoleTopFromCanvasTop - controlsTop - margin);
             float availableRowsHeight = availableSideHeight - LayerToggleHeight - LayerToggleGap - controlsGapY * 3f;
-            float rowHeight = Mathf.Min(56f, availableRowsHeight / 4f);
+            float rowHeight = Mathf.Min(LayerRowHeight, availableRowsHeight / 4f);
             if (rowHeight < 34f)
             {
                 controlsBelow = true;
@@ -1412,76 +1813,127 @@ internal sealed class ResponsiveHudLayout : MonoBehaviour
     }
 }
 
-/// <summary>Expands or collapses the body-system buttons beneath the persistent Layers toggle.</summary>
+/// <summary>Expands or collapses the four hexagonal layer buttons with a staggered entrance.</summary>
 public sealed class LayerSelectionDropdownController : MonoBehaviour
 {
-    private const float TransitionDuration = 0.22f;
-    private const float CollapsedSlideDistance = 54f;
+    private const float TransitionDuration = 0.24f;
+    private const float StaggerDelay = 0.085f;
+    private const float CollapsedScale = 0.74f;
 
     private RectTransform rowsRect;
     private CanvasGroup rowsCanvasGroup;
+    private CanvasGroup backdropCanvasGroup;
+    private GameObject backdropObject;
     private TextMeshProUGUI toggleLabel;
     private Button toggleButton;
-    private Vector2 transitionStartPosition;
-    private Vector2 expandedPosition;
-    private Vector2 transitionTargetPosition;
-    private float transitionStartAlpha;
-    private float transitionTargetAlpha;
+    private Vector3[] rowStartScales;
+    private float[] rowStartAlphas;
     private float transitionElapsed;
-    private bool isExpanded = true;
+    private bool isExpanded;
     private bool isTransitioning;
 
-    /// <summary>Gets whether the system layer list is currently expanded.</summary>
+    /// <summary>Gets whether the system layer selector is currently expanded.</summary>
     public bool IsExpanded => isExpanded;
 
-    /// <summary>Raised when the system layer list is expanded or collapsed.</summary>
+    /// <summary>Raised when the system layer selector is expanded or collapsed.</summary>
     public event Action<bool> ExpandedStateChanged;
 
-    internal void Initialize(RectTransform layerRows, CanvasGroup rowsGroup, TextMeshProUGUI label, Button button)
+    internal void Initialize(RectTransform layerRows, CanvasGroup rowsGroup, TextMeshProUGUI label,
+        Button button, Image backdrop)
     {
         rowsRect = layerRows;
         rowsCanvasGroup = rowsGroup;
         toggleLabel = label;
         toggleButton = button;
-
-
         expandedPosition = rowsRect != null ? rowsRect.anchoredPosition : Vector2.zero;
+        if (rowsRect != null)
+        {
+            rowStartScales = new Vector3[rowsRect.childCount];
+            rowStartAlphas = new float[rowsRect.childCount];
+            for (int index = 0; index < rowsRect.childCount; index++)
+            {
+                RectTransform row = rowsRect.GetChild(index) as RectTransform;
+                if (row == null)
+                    continue;
+
+                CanvasGroup rowGroup = row.GetComponent<CanvasGroup>();
+                if (rowGroup == null)
+                    rowGroup = row.gameObject.AddComponent<CanvasGroup>();
+                rowGroup.alpha = 0f;
+                row.localScale = Vector3.one * CollapsedScale;
+            }
+        }
+
+        if (rowsCanvasGroup != null)
+        {
+            rowsCanvasGroup.alpha = 1f;
+            rowsCanvasGroup.interactable = false;
+            rowsCanvasGroup.blocksRaycasts = false;
+        }
+
+        if (backdrop != null)
+        {
+            backdropObject = backdrop.gameObject;
+            backdropCanvasGroup = backdrop.GetComponent<CanvasGroup>();
+            if (backdropCanvasGroup != null)
+                backdropCanvasGroup.alpha = 0f;
+            backdropObject.SetActive(false);
+        }
+
         if (toggleButton != null)
             toggleButton.onClick.AddListener(Toggle);
         UpdateToggleLabel();
     }
 
+    private Vector2 expandedPosition;
+
     internal void SetExpandedPosition(Vector2 position)
     {
         expandedPosition = position;
-        if (rowsRect == null)
+        if (rowsRect != null)
+            rowsRect.anchoredPosition = expandedPosition;
+    }
+
+    internal void SetExpanded(bool expanded)
+    {
+        if (rowsRect == null || rowsCanvasGroup == null || (isExpanded == expanded && !isTransitioning))
             return;
 
-        transitionTargetPosition = isExpanded
-            ? expandedPosition
-            : expandedPosition + Vector2.up * CollapsedSlideDistance;
-        if (!isTransitioning)
-            rowsRect.anchoredPosition = transitionTargetPosition;
+        isExpanded = expanded;
+        ExpandedStateChanged?.Invoke(isExpanded);
+        if (isExpanded && backdropObject != null)
+        {
+            backdropObject.SetActive(true);
+            if (backdropCanvasGroup != null)
+                backdropCanvasGroup.alpha = 0f;
+            backdropObject.transform.SetAsLastSibling();
+            rowsRect.parent.SetAsLastSibling();
+        }
+
+        for (int index = 0; index < rowsRect.childCount; index++)
+        {
+            RectTransform row = rowsRect.GetChild(index) as RectTransform;
+            if (row == null)
+                continue;
+
+            CanvasGroup rowGroup = row.GetComponent<CanvasGroup>();
+            if (rowGroup == null)
+                continue;
+            rowStartScales[index] = row.localScale;
+            rowStartAlphas[index] = rowGroup.alpha;
+        }
+
+        transitionElapsed = 0f;
+        isTransitioning = true;
+        // Hover-name component is declared after the selector controller.
+        rowsCanvasGroup.interactable = false;
+        rowsCanvasGroup.blocksRaycasts = false;
+        UpdateToggleLabel();
     }
 
     private void Toggle()
     {
-        if (rowsRect == null || rowsCanvasGroup == null)
-            return;
-
-        isExpanded = !isExpanded;
-        ExpandedStateChanged?.Invoke(isExpanded);
-        transitionStartPosition = rowsRect.anchoredPosition;
-        transitionStartAlpha = rowsCanvasGroup.alpha;
-        transitionTargetPosition = isExpanded ? expandedPosition : expandedPosition + Vector2.up * CollapsedSlideDistance;
-        transitionTargetAlpha = isExpanded ? 1f : 0f;
-        transitionElapsed = 0f;
-        isTransitioning = true;
-        rowsCanvasGroup.interactable = false;
-        rowsCanvasGroup.blocksRaycasts = false;
-
-
-        UpdateToggleLabel();
+        SetExpanded(!isExpanded);
     }
 
     private void Update()
@@ -1490,16 +1942,39 @@ public sealed class LayerSelectionDropdownController : MonoBehaviour
             return;
 
         transitionElapsed += Time.unscaledDeltaTime;
-        float progress = TransitionDuration > 0f ? Mathf.Clamp01(transitionElapsed / TransitionDuration) : 1f;
-        float easedProgress = Mathf.SmoothStep(0f, 1f, progress);
-        rowsRect.anchoredPosition = Vector2.Lerp(transitionStartPosition, transitionTargetPosition, easedProgress);
-        rowsCanvasGroup.alpha = Mathf.Lerp(transitionStartAlpha, transitionTargetAlpha, easedProgress);
-        if (progress < 1f)
+        int rowCount = rowsRect.childCount;
+        for (int index = 0; index < rowCount; index++)
+        {
+            RectTransform row = rowsRect.GetChild(index) as RectTransform;
+            if (row == null)
+                continue;
+
+            CanvasGroup rowGroup = row.GetComponent<CanvasGroup>();
+            if (rowGroup == null)
+                continue;
+
+            int staggerIndex = isExpanded ? index : rowCount - index - 1;
+            float localProgress = Mathf.Clamp01((transitionElapsed - staggerIndex * StaggerDelay) /
+                TransitionDuration);
+            float easedProgress = Mathf.SmoothStep(0f, 1f, localProgress);
+            float targetAlpha = isExpanded ? 1f : 0f;
+            float targetScale = isExpanded ? 1f : CollapsedScale;
+            rowGroup.alpha = Mathf.Lerp(rowStartAlphas[index], targetAlpha, easedProgress);
+            row.localScale = Vector3.Lerp(rowStartScales[index], Vector3.one * targetScale, easedProgress);
+        }
+
+        float fullDuration = TransitionDuration + Mathf.Max(0, rowCount - 1) * StaggerDelay;
+        float backdropProgress = Mathf.Clamp01(transitionElapsed / fullDuration);
+        if (backdropCanvasGroup != null)
+            backdropCanvasGroup.alpha = isExpanded ? backdropProgress : 1f - backdropProgress;
+        if (transitionElapsed < fullDuration)
             return;
 
         isTransitioning = false;
         rowsCanvasGroup.interactable = isExpanded;
         rowsCanvasGroup.blocksRaycasts = isExpanded;
+        if (!isExpanded && backdropObject != null)
+            backdropObject.SetActive(false);
     }
 
     private void UpdateToggleLabel()
@@ -1508,6 +1983,31 @@ public sealed class LayerSelectionDropdownController : MonoBehaviour
             toggleLabel.text = isExpanded ? "Layers  −" : "Layers  +";
     }
 }
+
+
+/// <summary>Shows a layer name while its hexagonal selector is hovered.</summary>
+internal sealed class LayerNameHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+{
+    private TextMeshProUGUI layerNameLabel;
+
+    internal void Initialize(TextMeshProUGUI label)
+    {
+        layerNameLabel = label;
+    }
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (layerNameLabel != null)
+            layerNameLabel.gameObject.SetActive(true);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (layerNameLabel != null)
+            layerNameLabel.gameObject.SetActive(false);
+    }
+}
+
 
 
 /// <summary>Shows a layer description while the corresponding information indicator is hovered.</summary>

@@ -48,7 +48,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
     private const float BarrierPercentLabelHeight = 55f;
     private const float BarrierPercentLabelFontSize = 36f;
     private static readonly Vector2 BarrierPercentLabelPosition = new Vector2(190.3f, -170f);
-    private static readonly Color BarrierInstructionColor = new Color(0.22f, 0.92f, 1f, 1f);
+    private static readonly Color BarrierInstructionColor = Color.white;
     private static readonly Color BarrierInstructionBackgroundColor = new Color(0.012f, 0.028f, 0.038f, 0.88f);
     private const float DigestiveQteVerticalOffset = BarrierGaugeVerticalOffset;
     private const string VomitButtonIconResourcePath = "UI/Vomit icon final";
