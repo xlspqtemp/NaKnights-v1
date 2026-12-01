@@ -33,13 +33,17 @@ internal static class LayerSelectionHUD
     private const float CirculatoryNoUnitsMoveSpeed = 420f;
     private const string BuiltInFontName = "LegacyRuntime.ttf";
     private const string BankGothicResourcePath = "BankGothicMediumSDF";
-    private const float LayerToggleHeight = 36f;
-    private const float LayerToggleGap = 8f;
     private const float DigestiveBarrierWarningThreshold = 35f;
     private const float DigestiveBarrierCriticalThreshold = 15f;
     private const float DigestiveBarrierWarningPulseSpeed = 5f;
     private const float DigestiveBarrierWarningBadgeSize = 18f;
     private const float DigestiveBarrierWarningBadgeRightOffset = -104f;
+    private const float LayerIndicatorHeight = 22f;
+    private const float LayerIndicatorQteRightOffset = 146f;
+    private const float LayerIndicatorBarrierRightOffset = 92f;
+    private const float LayerIndicatorThreatRightOffset = 48f;
+    private const int LayerShapeTextureWidth = 256;
+    private const int LayerShapeTextureHeight = 64;
 
     private static readonly int[] LayerNumbers = { 4, 3, 2, 1 };
     private static readonly Color NormalButtonColor = new Color(0.035f, 0.065f, 0.085f, 0.96f);
@@ -48,6 +52,15 @@ internal static class LayerSelectionHUD
     private static readonly Color LabelColor = new Color(0.92f, 0.96f, 0.97f, 1f);
     private static readonly Color InfoButtonColor = new Color(0.09f, 0.15f, 0.18f, 1f);
     private static readonly Color QTELabelColor = new Color(1f, 0.16f, 0.18f, 1f);
+    private static readonly Color[] LayerAccentColors =
+    {
+        new Color(0.12f, 0.9f, 1f, 1f),
+        new Color(1f, 0.48f, 0.04f, 1f),
+        new Color(1f, 0.12f, 0.16f, 1f),
+        new Color(0.08f, 0.96f, 0.1f, 1f)
+    };
+    private static readonly Color LayerIndicatorBackgroundColor = new Color(0.008f, 0.028f, 0.04f, 0.98f);
+    private static readonly Color SelectedLayerPointerColor = new Color(0.08f, 0.9f, 1f, 1f);
     private static Color SelectedLayerRowColor = new Color(0.08f, 0.78f, 0.9f, 0.4f);
     private static Color SelectedLayerTextColor = new Color(0.22f, 0.92f, 1f, 1f);
     private const string DigestiveBarrierAlertTextColor = "#FFB347";
@@ -59,6 +72,13 @@ internal static class LayerSelectionHUD
     private static TextMeshProUGUI[] layerButtonLabels;
     private static TextMeshProUGUI selectedLayerArrow;
     private static TextMeshProUGUI[] layerButtonQteLabels;
+    private static Image[] layerButtonQteBackgrounds;
+    private static TextMeshProUGUI[] layerButtonBarrierLabels;
+    private static Image[] layerButtonBarrierBackgrounds;
+    private static TextMeshProUGUI[] layerButtonThreatLabels;
+    private static Image[] layerButtonThreatBackgrounds;
+    private static Sprite[] layerShapeSprites;
+    private static Sprite layerIndicatorSprite;
     private static Image digestiveBarrierWarningBadge;
     private static RectTransform digestiveBarrierWarningBadgeRect;
     private static Sprite digestiveBarrierWarningBadgeSprite;
@@ -75,6 +95,7 @@ internal static class LayerSelectionHUD
     private static float circulatoryNoUnitsCurrentPopupOffset;
     private static float circulatoryNoUnitsTargetPopupOffset;
     private static float nextCirculatoryUnitCountCheckTime;
+    private static bool hasLivingCirculatoryUnits;
     private static Image[] layerButtonInfoBackgrounds;
     private static Outline[] layerButtonOutlines;
     private static RectTransform layerRowsRoot;
@@ -101,6 +122,13 @@ internal static class LayerSelectionHUD
         layerButtonLabels = null;
         selectedLayerArrow = null;
         layerButtonQteLabels = null;
+        layerButtonQteBackgrounds = null;
+        layerButtonBarrierLabels = null;
+        layerButtonBarrierBackgrounds = null;
+        layerButtonThreatLabels = null;
+        layerButtonThreatBackgrounds = null;
+        layerShapeSprites = null;
+        layerIndicatorSprite = null;
         digestiveBarrierWarningBadge = null;
         digestiveBarrierWarningBadgeRect = null;
         digestiveBarrierPercent = 100f;
@@ -116,6 +144,7 @@ internal static class LayerSelectionHUD
         circulatoryNoUnitsCurrentPopupOffset = 0f;
         circulatoryNoUnitsTargetPopupOffset = 0f;
         nextCirculatoryUnitCountCheckTime = 0f;
+        hasLivingCirculatoryUnits = false;
         AdaptiveResponsePopup.PathogenAppearanceVisibilityChanged -= HandlePathogenAppearanceVisibilityChanged;
         layerButtonInfoBackgrounds = null;
         layerButtonOutlines = null;
@@ -165,6 +194,8 @@ internal static class LayerSelectionHUD
             canvas.transform.Find("GameProgressBar") as RectTransform);
 
         SetSelectedLayer(1);
+        QTETracker.ActiveQTECountChanged -= RefreshLayerButtonVisualsFromQte;
+        QTETracker.ActiveQTECountChanged += RefreshLayerButtonVisualsFromQte;
         RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
         RandomEventSystem.OnRandomEventTriggered += HandleRandomEventTriggered;
         GameplayTutorial tutorial = canvas.GetComponent<GameplayTutorial>();
@@ -215,7 +246,7 @@ internal static class LayerSelectionHUD
         toggleRect.anchoredPosition = Vector2.zero;
         toggleRect.sizeDelta = new Vector2(72f, 72f);
         Image toggleBackground = toggleObject.GetComponent<Image>();
-        toggleBackground.color = new Color(0.01f, 0.04f, 0.05f, 0.22f);
+        toggleBackground.color = Color.clear;
         toggleBackground.raycastTarget = true;
         Button toggleButton = toggleObject.GetComponent<Button>();
         toggleButton.targetGraphic = toggleBackground;
@@ -226,12 +257,12 @@ internal static class LayerSelectionHUD
         toggleLabel.gameObject.SetActive(false);
 
         layerRowsRoot = CreateRectObject("LayerSelectionRows", rootRect);
-        layerRowsRoot.anchoredPosition = new Vector2(82f, 0f);
-        layerRowsRoot.sizeDelta = new Vector2(300f, 190f);
+        layerRowsRoot.anchoredPosition = new Vector2(0f, -80f);
+        layerRowsRoot.sizeDelta = new Vector2(400f, 4f * 58f + 3f * 12f);
         CanvasGroup rowsCanvasGroup = layerRowsRoot.gameObject.AddComponent<CanvasGroup>();
-        rowsCanvasGroup.alpha = 0f;
-        rowsCanvasGroup.interactable = false;
-        rowsCanvasGroup.blocksRaycasts = false;
+        rowsCanvasGroup.alpha = 1f;
+        rowsCanvasGroup.interactable = true;
+        rowsCanvasGroup.blocksRaycasts = true;
         LayerSelectionDropdownController dropdown = toggleObject.AddComponent<LayerSelectionDropdownController>();
         dropdown.Initialize(layerRowsRoot, rowsCanvasGroup, toggleLabel, toggleButton);
 
@@ -248,32 +279,53 @@ internal static class LayerSelectionHUD
         layerButtonBackgrounds = new Image[labels.Length];
         layerButtonLabels = new TextMeshProUGUI[labels.Length];
         layerButtonQteLabels = new TextMeshProUGUI[labels.Length];
+        layerButtonQteBackgrounds = new Image[labels.Length];
+        layerButtonBarrierLabels = new TextMeshProUGUI[labels.Length];
+        layerButtonBarrierBackgrounds = new Image[labels.Length];
+        layerButtonThreatLabels = new TextMeshProUGUI[labels.Length];
+        layerButtonThreatBackgrounds = new Image[labels.Length];
         layerButtonInfoBackgrounds = new Image[labels.Length];
         layerButtonOutlines = new Outline[labels.Length];
         activeThreatKeys = new HashSet<string>[labels.Length];
+        layerShapeSprites = new Sprite[labels.Length * 2];
 
         for (int index = 0; index < labels.Length; index++)
         {
             activeThreatKeys[index] = new HashSet<string>();
             RectTransform rowRect = CreateRectObject("LayerButtonRow_" + labels[index], layerRowsRoot);
             Button layerButton = CreateButton("Select" + labels[index] + "Button", rowRect, out Image layerBackground);
+            layerBackground.sprite = CreateLayerShapeSprite(index, LayerNumbers[index] == selectedLayer);
+            layerBackground.type = Image.Type.Simple;
+            layerBackground.preserveAspect = false;
+            layerBackground.color = Color.white;
+            layerButton.transition = Selectable.Transition.None;
             Outline layerOutline = layerButton.gameObject.AddComponent<Outline>();
-            layerOutline.effectColor = new Color(1f, 0.08f, 0.1f, 0.9f);
-            layerOutline.effectDistance = new Vector2(2f, -2f);
+            layerOutline.effectColor = LayerAccentColors[index];
+            layerOutline.effectDistance = new Vector2(5f, -5f);
             layerOutline.useGraphicAlpha = true;
             layerOutline.enabled = false;
-            layerButtonLabels[index] = CreateLabel("LayerButtonLabel", layerButton.transform as RectTransform, labels[index], 15f, TextAlignmentOptions.MidlineLeft);
-            TextMeshProUGUI qteLabel = CreateLabel("LayerQTEIndicator", rowRect, "QTE", 11f, TextAlignmentOptions.Center);
-            qteLabel.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
-            qteLabel.color = QTELabelColor;
-            RectTransform qteRect = qteLabel.rectTransform;
-            qteRect.anchorMin = new Vector2(1f, 0.5f);
-            qteRect.anchorMax = new Vector2(1f, 0.5f);
-            qteRect.pivot = new Vector2(1f, 0.5f);
-            qteRect.sizeDelta = new Vector2(36f, 26f);
-            qteRect.anchoredPosition = new Vector2(-62f, 0f);
-            qteLabel.gameObject.SetActive(false);
-            layerButtonQteLabels[index] = qteLabel;
+
+            layerButtonLabels[index] = CreateLabel("LayerButtonLabel", layerButton.transform as RectTransform,
+                labels[index].ToUpperInvariant(), 13f, TextAlignmentOptions.MidlineLeft);
+            RectTransform layerLabelRect = layerButtonLabels[index].rectTransform;
+            layerLabelRect.anchorMin = new Vector2(0f, 1f);
+            layerLabelRect.anchorMax = new Vector2(0f, 1f);
+            layerLabelRect.pivot = new Vector2(0f, 1f);
+            layerLabelRect.anchoredPosition = new Vector2(34f, -8f);
+            layerLabelRect.sizeDelta = new Vector2(170f, 22f);
+            layerButtonLabels[index].alignment = TextAlignmentOptions.TopLeft;
+            layerButtonLabels[index].enableAutoSizing = true;
+            layerButtonLabels[index].fontSizeMin = 11f;
+            layerButtonLabels[index].fontSizeMax = 16f;
+
+            CreateLayerStatusBadge(rowRect, "LayerQTEIndicator", "QTE", 36f, LayerIndicatorQteRightOffset,
+                QTELabelColor, out layerButtonQteLabels[index], out layerButtonQteBackgrounds[index]);
+            CreateLayerStatusBadge(rowRect, "LayerBarrierIndicator", "!", 48f, LayerIndicatorBarrierRightOffset,
+                new Color(1f, 0.56f, 0.08f, 1f), out layerButtonBarrierLabels[index],
+                out layerButtonBarrierBackgrounds[index]);
+            CreateLayerStatusBadge(rowRect, "LayerThreatIndicator", "EVT", 38f, LayerIndicatorThreatRightOffset,
+                new Color(1f, 0.18f, 0.16f, 1f), out layerButtonThreatLabels[index],
+                out layerButtonThreatBackgrounds[index]);
             int layerNumber = layerNumbers[index];
             layerButton.onClick.AddListener(() => SelectLayer(layerNumber));
 
@@ -283,17 +335,20 @@ internal static class LayerSelectionHUD
             infoRect.anchorMin = new Vector2(1f, 0.5f);
             infoRect.anchorMax = new Vector2(1f, 0.5f);
             infoRect.pivot = new Vector2(1f, 0.5f);
-            infoRect.sizeDelta = new Vector2(30f, 30f);
-            infoRect.anchoredPosition = new Vector2(-26f, 0f);
+            infoRect.sizeDelta = new Vector2(22f, 24f);
+            infoRect.anchoredPosition = new Vector2(-10f, 0f);
 
             Image infoBackground = infoObject.GetComponent<Image>();
-            infoBackground.color = InfoButtonColor;
+            infoBackground.sprite = GetLayerIndicatorSprite();
+            infoBackground.type = Image.Type.Sliced;
+            infoBackground.color = LayerIndicatorBackgroundColor;
             infoBackground.raycastTarget = true;
             Button infoButton = infoObject.GetComponent<Button>();
             infoButton.targetGraphic = infoBackground;
-            infoButton.transition = Selectable.Transition.ColorTint;
-            infoButton.colors = CreateButtonColors(infoBackground.color);
-            CreateLabel("InfoIndicator", infoRect, "i", 14f, TextAlignmentOptions.Center);
+            infoButton.transition = Selectable.Transition.None;
+            TextMeshProUGUI infoLabel = CreateLabel("InfoIndicator", infoRect, "i", 13f, TextAlignmentOptions.Center);
+            infoLabel.rectTransform.offsetMin = Vector2.zero;
+            infoLabel.rectTransform.offsetMax = Vector2.zero;
             layerButtonInfoBackgrounds[index] = infoBackground;
 
             GameObject tooltipObject = CreateTooltip(canvasRect, descriptions[index]);
@@ -303,13 +358,15 @@ internal static class LayerSelectionHUD
             layerButtons[index] = layerButton;
             layerButtonBackgrounds[index] = layerBackground;
             layerButtonOutlines[index] = layerOutline;
-            if (layerNumbers[index] == 3)
-                CreateDigestiveBarrierWarningBadge(layerButton);
         }
 
         RectTransform initialArrowRow = layerButtons[0].transform.parent as RectTransform;
-        selectedLayerArrow = CreateLabel(SelectedLayerArrowObjectName, initialArrowRow, ">", 18f, TextAlignmentOptions.Center);
+        selectedLayerArrow = CreateLabel(SelectedLayerArrowObjectName, initialArrowRow, "◀", 30f, TextAlignmentOptions.Center);
+        selectedLayerArrow.color = SelectedLayerPointerColor;
+        selectedLayerArrow.raycastTarget = false;
         ConfigureSelectedLayerArrowRect(selectedLayerArrow.rectTransform);
+        selectedLayerArrow.gameObject.SetActive(true);
+        toggleObject.transform.SetAsLastSibling();
 
         rootObject.AddComponent<LayerEventGlowAnimator>();
         return rootRect;
@@ -505,20 +562,15 @@ internal static class LayerSelectionHUD
 
     private static void RefreshCirculatoryNoUnitsMessage(float unscaledTime)
     {
-        if (circulatoryNoUnitsMessage == null)
-            return;
-
-        if (selectedLayer != 2)
-        {
-            circulatoryNoUnitsMessage.SetActive(false);
-            return;
-        }
-
         if (unscaledTime < nextCirculatoryUnitCountCheckTime)
             return;
 
         nextCirculatoryUnitCountCheckTime = unscaledTime + CirculatoryUnitCountRefreshInterval;
-        circulatoryNoUnitsMessage.SetActive(!HasLivingCirculatoryTrainedUnits());
+        hasLivingCirculatoryUnits = HasLivingCirculatoryTrainedUnits();
+        if (circulatoryNoUnitsMessage == null)
+            return;
+
+        circulatoryNoUnitsMessage.SetActive(selectedLayer == 2 && !hasLivingCirculatoryUnits);
     }
 
     private static void HandlePathogenAppearanceVisibilityChanged(bool isVisible)
@@ -606,6 +658,174 @@ internal static class LayerSelectionHUD
         button.colors = CreateButtonColors(NormalButtonColor);
         return button;
     }
+
+    private static void CreateLayerStatusBadge(RectTransform parent, string objectName, string labelText,
+        float badgeWidth, float rightOffset, Color labelColor, out TextMeshProUGUI label, out Image background)
+    {
+        GameObject badgeObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        badgeObject.transform.SetParent(parent, false);
+        RectTransform badgeRect = badgeObject.GetComponent<RectTransform>();
+        badgeRect.anchorMin = new Vector2(1f, 0.5f);
+        badgeRect.anchorMax = new Vector2(1f, 0.5f);
+        badgeRect.pivot = new Vector2(1f, 0.5f);
+        badgeRect.sizeDelta = new Vector2(badgeWidth, LayerIndicatorHeight);
+        badgeRect.anchoredPosition = new Vector2(-rightOffset, 0f);
+
+        background = badgeObject.GetComponent<Image>();
+        background.sprite = GetLayerIndicatorSprite();
+        background.type = Image.Type.Sliced;
+        background.color = LayerIndicatorBackgroundColor;
+        background.raycastTarget = false;
+
+        GameObject labelObject = new GameObject("Label",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(badgeObject.transform, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
+
+        label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
+        label.fontSize = 10f;
+        label.fontStyle = FontStyles.Bold;
+        label.color = labelColor;
+        label.alignment = TextAlignmentOptions.Center;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.text = labelText;
+        label.raycastTarget = false;
+        label.margin = new Vector4(2f, 0f, 2f, 0f);
+        badgeObject.SetActive(false);
+    }
+
+    private static Sprite CreateLayerShapeSprite(int layerIndex, bool isSelected)
+    {
+        if (layerShapeSprites == null || layerIndex < 0 || layerIndex >= LayerAccentColors.Length)
+            return null;
+
+        int cacheIndex = layerIndex * 2 + (isSelected ? 1 : 0);
+        if (layerShapeSprites[cacheIndex] != null)
+            return layerShapeSprites[cacheIndex];
+
+        Color accent = isSelected
+            ? LayerAccentColors[layerIndex]
+            : new Color(0.42f, 0.46f, 0.5f, 1f);
+        Texture2D texture = new Texture2D(LayerShapeTextureWidth, LayerShapeTextureHeight,
+            TextureFormat.RGBA32, false)
+        {
+            name = "Layer Parallelogram " + layerIndex + (isSelected ? " Selected" : " Neutral"),
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[LayerShapeTextureWidth * LayerShapeTextureHeight];
+        for (int y = 0; y < LayerShapeTextureHeight; y++)
+        {
+            float vertical = y / (float)(LayerShapeTextureHeight - 1);
+            float leftEdge = 38f - 31f * vertical;
+            float rightEdge = 248f - 48f * vertical;
+            for (int x = 0; x < LayerShapeTextureWidth; x++)
+            {
+                bool inside = x >= leftEdge && x <= rightEdge && y >= 3 && y < LayerShapeTextureHeight - 3;
+                if (!inside)
+                    continue;
+
+                float edgeDistance = Mathf.Min(x - leftEdge, rightEdge - x, y - 3f,
+                    LayerShapeTextureHeight - 4f - y);
+                Color pixelColor = Color.black;
+                float patternPosition = Mathf.Repeat(x + y * 0.75f, 58f);
+                bool patternLine = patternPosition < 1.8f && y > 7 && y < LayerShapeTextureHeight - 7;
+                if (patternLine)
+                    pixelColor = new Color(accent.r, accent.g, accent.b, isSelected ? 1f : 0.55f);
+                float borderThickness = isSelected ? 8f : 3.2f;
+                if (edgeDistance < borderThickness)
+                    pixelColor = accent;
+                pixels[y * LayerShapeTextureWidth + x] = pixelColor;
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        Sprite sprite = Sprite.Create(texture,
+            new Rect(0f, 0f, LayerShapeTextureWidth, LayerShapeTextureHeight),
+            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        sprite.name = "Layer Parallelogram Sprite " + layerIndex + (isSelected ? " Selected" : " Neutral");
+        layerShapeSprites[cacheIndex] = sprite;
+        return sprite;
+    }
+
+    private static Sprite GetLayerShapeSprite(int layerIndex, bool isSelected)
+    {
+        int cacheIndex = layerIndex * 2 + (isSelected ? 1 : 0);
+        return layerShapeSprites != null && cacheIndex >= 0 && cacheIndex < layerShapeSprites.Length
+            ? layerShapeSprites[cacheIndex] ?? CreateLayerShapeSprite(layerIndex, isSelected)
+            : null;
+    }
+
+    private static Sprite GetLayerIndicatorSprite()
+    {
+        if (layerIndicatorSprite != null)
+            return layerIndicatorSprite;
+
+        const int textureSize = 64;
+        const float cornerRadius = 24f;
+        Texture2D texture = new Texture2D(textureSize, textureSize, TextureFormat.RGBA32, false)
+        {
+            name = "Layer Indicator Capsule",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[textureSize * textureSize];
+        for (int y = 0; y < textureSize; y++)
+        {
+            for (int x = 0; x < textureSize; x++)
+            {
+                float nearestX = Mathf.Clamp(x + 0.5f, cornerRadius, textureSize - cornerRadius);
+                float nearestY = Mathf.Clamp(y + 0.5f, cornerRadius, textureSize - cornerRadius);
+                float distance = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(nearestX, nearestY));
+                byte alpha = (byte)Mathf.RoundToInt(Mathf.Clamp01(cornerRadius + 0.5f - distance) * 255f);
+                pixels[y * textureSize + x] = new Color32(255, 255, 255, alpha);
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        layerIndicatorSprite = Sprite.Create(texture, new Rect(0f, 0f, textureSize, textureSize),
+            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+            new Vector4(cornerRadius, cornerRadius, cornerRadius, cornerRadius));
+        layerIndicatorSprite.name = "Layer Indicator Capsule Sprite";
+        return layerIndicatorSprite;
+    }
+
+    private static int GetBarrierSeverityForLayer(int layerIndex)
+    {
+        if (layerIndex == 1)
+            return GetBarrierAlertSeverity(digestiveBarrierPercent);
+        if (layerIndex == 0)
+            return respiratoryBarrierAlertSeverity;
+        return 0;
+    }
+
+    private static void SetLayerBadge(TextMeshProUGUI label, Image background, bool isVisible,
+        string value, Color color)
+    {
+        if (label == null || background == null)
+            return;
+
+        if (background.gameObject.activeSelf != isVisible)
+            background.gameObject.SetActive(isVisible);
+        if (!isVisible)
+            return;
+
+        if (label.text != value)
+            label.text = value;
+        label.color = color;
+        background.color = LayerIndicatorBackgroundColor;
+    }
+
 
     private static void CreateDigestiveBarrierWarningBadge(Button digestiveButton)
     {
@@ -756,9 +976,9 @@ internal static class LayerSelectionHUD
     {
         arrowRect.anchorMin = new Vector2(1f, 0.5f);
         arrowRect.anchorMax = new Vector2(1f, 0.5f);
-        arrowRect.pivot = new Vector2(1f, 0.5f);
-        arrowRect.sizeDelta = new Vector2(20f, 26f);
-        arrowRect.anchoredPosition = new Vector2(-2f, 0f);
+        arrowRect.pivot = new Vector2(0.5f, 0.5f);
+        arrowRect.sizeDelta = new Vector2(38f, 42f);
+        arrowRect.anchoredPosition = new Vector2(29f, 0f);
     }
 
     private static void MoveSelectedLayerArrowToSelectedRow()
@@ -798,6 +1018,11 @@ internal static class LayerSelectionHUD
         }
 
         cameraController.SelectLayer(layerNumber);
+    }
+
+    private static void RefreshLayerButtonVisualsFromQte()
+    {
+        RefreshLayerButtonVisuals(Time.unscaledTime);
     }
 
     private static void HandleRandomEventTriggered(RandomEventData eventData)
@@ -876,6 +1101,7 @@ internal static class LayerSelectionHUD
         digestiveBarrierAlertSeverity = digestiveSeverity;
         respiratoryBarrierAlertSeverity = respiratorySeverity;
         RefreshCirculatoryBarrierIntegrityMessage();
+        RefreshLayerButtonVisuals(Time.unscaledTime);
     }
 
     private static int GetBarrierAlertSeverity(float percent)
@@ -892,6 +1118,7 @@ internal static class LayerSelectionHUD
     {
         digestiveBarrierPercent = percent;
         UpdateDigestiveBarrierWarningBadge(Time.unscaledTime);
+        RefreshLayerButtonVisuals(Time.unscaledTime);
     }
 
     internal static void UpdateThreatGlow(float unscaledTime)
@@ -908,7 +1135,6 @@ internal static class LayerSelectionHUD
         if (layerButtonBackgrounds == null || layerButtonOutlines == null || activeThreatKeys == null)
             return;
 
-        float warningWave = Mathf.SmoothStep(0f, 1f, (Mathf.Sin(unscaledTime * 4.5f) + 1f) * 0.5f);
         float arrowAlpha = Mathf.Lerp(0.5f, 1f, (Mathf.Sin(unscaledTime * 3.5f) + 1f) * 0.5f);
         for (int index = 0; index < layerButtonBackgrounds.Length; index++)
         {
@@ -918,36 +1144,44 @@ internal static class LayerSelectionHUD
                 continue;
 
             bool isSelected = LayerNumbers[index] == selectedLayer;
+            Sprite selectedStateSprite = GetLayerShapeSprite(index, isSelected);
+            if (selectedStateSprite != null && background.sprite != selectedStateSprite)
+                background.sprite = selectedStateSprite;
             bool hasThreat = activeThreatKeys[index] != null && activeThreatKeys[index].Count > 0;
-            bool hasActiveQte = index != QTETracker.DigestiveLayerIndex && QTETracker.HasActiveQTE(index);
-            if (layerButtonQteLabels != null && layerButtonQteLabels[index] != null &&
-                layerButtonQteLabels[index].gameObject.activeSelf != hasActiveQte)
-            {
-                layerButtonQteLabels[index].gameObject.SetActive(hasActiveQte);
-            }
-
-            Color restingColor = isSelected ? SelectedLayerRowColor : NormalButtonColor;
-            background.color = hasThreat && !isSelected
-                ? Color.Lerp(restingColor, new Color(0.62f, 0.045f, 0.06f, 1f), 0.22f + warningWave * 0.36f)
-                : restingColor;
+            bool hasNoCirculatoryUnits = LayerNumbers[index] == 2 && !hasLivingCirculatoryUnits;
+            bool hasActiveQte = QTETracker.HasActiveQTE(index);
+            int barrierSeverity = GetBarrierSeverityForLayer(index);
+            SetLayerBadge(layerButtonQteLabels[index], layerButtonQteBackgrounds[index], hasActiveQte,
+                "QTE", QTELabelColor);
+            string barrierText = barrierSeverity >= 2 ? "BREACH" : "LOW";
+            Color barrierColor = barrierSeverity >= 2
+                ? new Color(1f, 0.18f, 0.16f, 1f)
+                : new Color(1f, 0.58f, 0.12f, 1f);
+            SetLayerBadge(layerButtonBarrierLabels[index], layerButtonBarrierBackgrounds[index],
+                barrierSeverity > 0, barrierText, barrierColor);
+            SetLayerBadge(layerButtonThreatLabels[index], layerButtonThreatBackgrounds[index],
+                hasThreat || hasNoCirculatoryUnits,
+                hasNoCirculatoryUnits ? "NO UNIT" : activeThreatKeys[index].Count > 1 ? "EVT+" : "EVT",
+                hasNoCirculatoryUnits ? new Color(1f, 0.58f, 0.12f, 1f) : new Color(1f, 0.26f, 0.2f, 1f));
 
             if (layerButtonLabels != null && layerButtonLabels[index] != null)
-                layerButtonLabels[index].color = isSelected ? SelectedLayerTextColor : LabelColor;
+                layerButtonLabels[index].color = isSelected ? LayerAccentColors[index] : LabelColor;
             if (layerButtonInfoBackgrounds != null && layerButtonInfoBackgrounds[index] != null)
-                layerButtonInfoBackgrounds[index].color = isSelected ? SelectedLayerRowColor : InfoButtonColor;
+                layerButtonInfoBackgrounds[index].color = isSelected ? LayerAccentColors[index] : InfoButtonColor;
 
-            outline.enabled = hasThreat;
-            if (hasThreat)
+            background.color = Color.white;
+            outline.enabled = isSelected;
+            if (isSelected)
             {
-                outline.effectColor = new Color(1f, 0.08f, 0.1f, 0.35f + warningWave * 0.62f);
-                outline.effectDistance = new Vector2(1.5f + warningWave * 2f, -1.5f - warningWave * 2f);
+                outline.effectColor = LayerAccentColors[index];
+                outline.effectDistance = new Vector2(5f, -5f);
             }
         }
 
         if (selectedLayerArrow != null)
         {
             MoveSelectedLayerArrowToSelectedRow();
-            Color arrowColor = SelectedLayerTextColor;
+            Color arrowColor = SelectedLayerPointerColor;
             arrowColor.a = arrowAlpha;
             selectedLayerArrow.color = arrowColor;
         }
@@ -998,8 +1232,11 @@ internal sealed class ResponsiveHudLayout : MonoBehaviour
     private const float SnapshotBaseWidth = 320f;
     private const float SnapshotPreviewWidth = 240f;
     private const float SnapshotBaseHeight = 534f;
-    private const float LayerToggleHeight = 36f;
+    private const float LayerToggleHeight = 72f;
     private const float LayerToggleGap = 8f;
+    private const float LayerRowsHorizontalOffset = 62f;
+    private const float LayerRowHeight = 58f;
+    private const float LayerRowGap = 12f;
 
     private RectTransform canvasRect;
     private RectTransform snapshotRect;
@@ -1068,13 +1305,13 @@ internal sealed class ResponsiveHudLayout : MonoBehaviour
         float verticalSpace = Mathf.Max(1f, consoleTopFromCanvasTop - snapshotTop - margin);
         float availableWidth = Mathf.Max(1f, canvasWidth - margin * 2f);
         bool controlsBelow = availableWidth < 560f;
-        bool twoColumnGrid = availableWidth >= 260f;
+        bool twoColumnGrid = false;
         float controlsGap = controlsBelow ? 8f : 12f;
         float controlsWidth = controlsBelow
             ? availableWidth
-            : Mathf.Clamp(availableWidth * 0.3f, 250f, 300f);
-        float controlsRowHeight = 56f;
-        float controlsGapY = 7f;
+            : Mathf.Clamp(availableWidth * 0.34f, 450f, 480f);
+        float controlsRowHeight = LayerRowHeight;
+        float controlsGapY = LayerRowGap;
         float snapshotScale;
 
         if (!controlsBelow)
@@ -1103,9 +1340,9 @@ internal sealed class ResponsiveHudLayout : MonoBehaviour
             }
         }
 
-        controlsRowHeight = twoColumnGrid ? 52f : 40f;
-        controlsGapY = twoColumnGrid ? 8f : 5f;
-        float rowCount = twoColumnGrid ? 2f : 4f;
+        controlsRowHeight = LayerRowHeight;
+        controlsGapY = LayerRowGap;
+        float rowCount = 4f;
         float controlsHeight = LayerToggleHeight + LayerToggleGap + rowCount * controlsRowHeight + (rowCount - 1f) * controlsGapY;
         float snapshotAvailableHeight = Mathf.Max(1f, verticalSpace - controlsHeight - controlsGap);
         snapshotScale = Mathf.Min(1f, availableWidth / SnapshotBaseWidth, snapshotAvailableHeight / SnapshotBaseHeight);
@@ -1126,8 +1363,9 @@ internal sealed class ResponsiveHudLayout : MonoBehaviour
             layerRowsRect.anchorMin = new Vector2(0f, 1f);
             layerRowsRect.anchorMax = new Vector2(0f, 1f);
             layerRowsRect.pivot = new Vector2(0f, 1f);
-            layerRowsRect.anchoredPosition = new Vector2(0f, -(LayerToggleHeight + LayerToggleGap));
+            layerRowsRect.anchoredPosition = new Vector2(LayerRowsHorizontalOffset, 0f);
             layerRowsRect.sizeDelta = new Vector2(width, 1f);
+            layerToggleRect.GetComponent<LayerSelectionDropdownController>()?.SetExpandedPosition(layerRowsRect.anchoredPosition);
         }
     }
 
@@ -1190,7 +1428,7 @@ public sealed class LayerSelectionDropdownController : MonoBehaviour
     private float transitionStartAlpha;
     private float transitionTargetAlpha;
     private float transitionElapsed;
-    private bool isExpanded = false;
+    private bool isExpanded = true;
     private bool isTransitioning;
 
     /// <summary>Gets whether the system layer list is currently expanded.</summary>
@@ -1205,10 +1443,25 @@ public sealed class LayerSelectionDropdownController : MonoBehaviour
         rowsCanvasGroup = rowsGroup;
         toggleLabel = label;
         toggleButton = button;
+
+
         expandedPosition = rowsRect != null ? rowsRect.anchoredPosition : Vector2.zero;
         if (toggleButton != null)
             toggleButton.onClick.AddListener(Toggle);
         UpdateToggleLabel();
+    }
+
+    internal void SetExpandedPosition(Vector2 position)
+    {
+        expandedPosition = position;
+        if (rowsRect == null)
+            return;
+
+        transitionTargetPosition = isExpanded
+            ? expandedPosition
+            : expandedPosition + Vector2.up * CollapsedSlideDistance;
+        if (!isTransitioning)
+            rowsRect.anchoredPosition = transitionTargetPosition;
     }
 
     private void Toggle()
@@ -1226,6 +1479,8 @@ public sealed class LayerSelectionDropdownController : MonoBehaviour
         isTransitioning = true;
         rowsCanvasGroup.interactable = false;
         rowsCanvasGroup.blocksRaycasts = false;
+
+
         UpdateToggleLabel();
     }
 

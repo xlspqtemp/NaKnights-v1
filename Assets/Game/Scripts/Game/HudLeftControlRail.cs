@@ -42,9 +42,10 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const float SnapshotTopOffset = 84f;
     private const float SnapshotLeftOffset = 52f;
     private const float PanelTransitionDuration = 0.28f;
-    private const float RowsWidth = 300f;
-    private const float LayerRowHeight = 40f;
-    private const float LayerRowGap = 6f;
+    private const float RowsWidth = 400f;
+    private const float LayerRowsHorizontalOffset = 62f;
+    private const float LayerRowHeight = 58f;
+    private const float LayerRowGap = 12f;
     private static readonly Dictionary<string, Sprite> LoadedIconSprites = new Dictionary<string, Sprite>();
     private static readonly Color QteBadgeColor = new Color(0.91f, 0.08f, 0.12f, 1f);
     private static readonly Color RoutineReadoutColor = Color.black;
@@ -461,16 +462,17 @@ public sealed class HudLeftControlRail : MonoBehaviour
         CanvasGroup rowsGroup = layerRowsRect.GetComponent<CanvasGroup>();
         if (rowsGroup != null)
         {
-            rowsGroup.alpha = 0f;
-            rowsGroup.interactable = false;
-            rowsGroup.blocksRaycasts = false;
+            rowsGroup.alpha = 1f;
+            rowsGroup.interactable = true;
+            rowsGroup.blocksRaycasts = true;
         }
 
         layerRowsRect.anchorMin = new Vector2(0f, 1f);
         layerRowsRect.anchorMax = new Vector2(0f, 1f);
         layerRowsRect.pivot = new Vector2(0f, 1f);
-        layerRowsRect.anchoredPosition = new Vector2(IconButtonSize + 10f, 0f);
+        layerRowsRect.anchoredPosition = new Vector2(LayerRowsHorizontalOffset, 0f);
         ArrangeLayerRows(Mathf.Min(RowsWidth, Mathf.Max(180f, canvasRect.rect.width - 180f)));
+        layerToggleRect.GetComponent<LayerSelectionDropdownController>()?.SetExpandedPosition(layerRowsRect.anchoredPosition);
     }
 
     private void CreateQteCountBadge()
@@ -734,8 +736,9 @@ public sealed class HudLeftControlRail : MonoBehaviour
         controlsRect.anchoredPosition = new Vector2(leftMargin, -railTop);
         controlsRect.sizeDelta = new Vector2(IconButtonSize, IconButtonSize);
         layerToggleRect.sizeDelta = new Vector2(IconButtonSize, IconButtonSize);
-        layerRowsRect.anchoredPosition = new Vector2(IconButtonSize + 10f, 0f);
+        layerRowsRect.anchoredPosition = new Vector2(LayerRowsHorizontalOffset, 0f);
         ArrangeLayerRows(Mathf.Min(RowsWidth, Mathf.Max(180f, bounds.width - leftMargin - IconButtonSize - 32f)));
+        layerToggleRect.GetComponent<LayerSelectionDropdownController>()?.SetExpandedPosition(layerRowsRect.anchoredPosition);
 
         PositionRailButton(snapshotIconButton, leftMargin, railTop + RailItemSpacing);
         PositionRailButton(consoleIconButton, leftMargin, railTop + RailItemSpacing * 2f);
