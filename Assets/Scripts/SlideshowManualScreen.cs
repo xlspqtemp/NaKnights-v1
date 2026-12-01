@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -66,6 +67,9 @@ public static class SlideshowManualScreen
     private static Texture2D[] gameplayTextures;
     private static Texture2D menuIconTexture;
 
+    /// <summary>Raised after the manual overlay closes.</summary>
+    public static event System.Action Closed;
+
     /// <summary>
     /// Stores the manual artwork so the gameplay HUD can open the same slideshow.
     /// </summary>
@@ -81,17 +85,15 @@ public static class SlideshowManualScreen
     }
 
     /// <summary>
-    /// Adds a manual icon immediately to the left of the gameplay pause button.
+    /// Adds a placeholder hint button immediately to the left of the gameplay pause button.
     /// </summary>
     public static void AddGameMenuEntry(Transform canvas, RectTransform pauseButtonRect)
     {
-        if (canvas == null || pauseButtonRect == null || menuIconTexture == null || homeTexture == null ||
-            canvas.Find("ManualEntryButton") != null)
-        {
+        if (canvas == null || pauseButtonRect == null || canvas.Find("ManualEntryButton") != null)
             return;
-        }
 
-        GameObject entryObject = new GameObject("ManualEntryButton", typeof(RectTransform), typeof(RawImage), typeof(Button));
+        GameObject entryObject = new GameObject("ManualEntryButton",
+            typeof(RectTransform), typeof(Image), typeof(Button));
         entryObject.transform.SetParent(canvas, false);
 
         float iconSize = Mathf.Min(pauseButtonRect.rect.width, pauseButtonRect.rect.height);
@@ -100,20 +102,38 @@ public static class SlideshowManualScreen
             new Vector2(pauseButtonRect.anchoredPosition.x - pauseButtonRect.rect.width - 10f,
                 pauseButtonRect.anchoredPosition.y), new Vector2(iconSize, iconSize));
 
-        RawImage iconImage = entryObject.GetComponent<RawImage>();
-        iconImage.texture = menuIconTexture;
-        iconImage.color = Color.white;
-        iconImage.raycastTarget = true;
+        Image background = entryObject.GetComponent<Image>();
+        background.color = new Color(0f, 0f, 0f, 0f);
+        background.raycastTarget = true;
 
         Button entryButton = entryObject.GetComponent<Button>();
-        ConfigureButton(entryButton, iconImage, () => ShowConfigured(canvas), Color.white,
-            new Color(0.72f, 1f, 1f, 1f), new Color(0.48f, 0.9f, 0.92f, 1f));
+        entryButton.targetGraphic = background;
+        entryButton.transition = Selectable.Transition.None;
+        entryButton.navigation = new Navigation { mode = Navigation.Mode.None };
+
+        GameObject hintLabelObject = new GameObject("HintLabel",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        hintLabelObject.transform.SetParent(entryObject.transform, false);
+        RectTransform hintLabelRect = hintLabelObject.GetComponent<RectTransform>();
+        hintLabelRect.anchorMin = Vector2.zero;
+        hintLabelRect.anchorMax = Vector2.one;
+        hintLabelRect.offsetMin = Vector2.zero;
+        hintLabelRect.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI hintLabel = hintLabelObject.GetComponent<TextMeshProUGUI>();
+        hintLabel.font = Resources.Load<TMP_FontAsset>("BankGothicMediumSDF") ?? TMP_Settings.defaultFontAsset;
+        hintLabel.fontSize = 28f;
+        hintLabel.fontStyle = FontStyles.Bold;
+        hintLabel.alignment = TextAlignmentOptions.Center;
+        hintLabel.color = AccentColor;
+        hintLabel.text = "?";
+        hintLabel.raycastTarget = false;
 
         RectTransform canvasRect = canvas as RectTransform;
         if (canvasRect != null)
         {
             HudHoverTooltip hoverTooltip = entryObject.AddComponent<HudHoverTooltip>();
-            hoverTooltip.Initialize(canvasRect, entryRect, "Manual");
+            hoverTooltip.Initialize(canvasRect, entryRect, "Hint (Coming soon)");
         }
     }
 
@@ -391,10 +411,9 @@ public static class SlideshowManualScreen
 
     private static void Close()
     {
+        bool hadOpenOverlay = overlayRoot != null;
         if (overlayRoot != null)
-        {
             Object.Destroy(overlayRoot);
-        }
 
         overlayRoot = null;
         pageRoot = null;
@@ -409,6 +428,8 @@ public static class SlideshowManualScreen
         mapTextures = null;
         pathogenTextures = null;
         gameplayTextures = null;
+        if (hadOpenOverlay)
+            Closed?.Invoke();
     }
 
     private static void ClearPage()

@@ -35,11 +35,11 @@ public sealed class DigestiveSystemController : MonoBehaviour
     private const string BreachWarningFontResourcePath = "BankGothicMediumSDF";
     private const string BarrierInstructionFontResourcePath = "BankGothicMediumSDF";
     private const float BreachWarningBlinkDuration = 0.6f;
-    private const float BarrierInstructionFontSize = 20f;
-    private const float BarrierInstructionWidth = 1022.5f;
-    private const float BarrierInstructionHeight = 122.3f;
-    private const float BarrierInstructionHorizontalPadding = 20f;
-    private const float BarrierInstructionVerticalPadding = 8f;
+    private const float BarrierInstructionFontSize = 24f;
+    private const float BarrierInstructionWidth = 1200f;
+    private const float BarrierInstructionHeight = 140f;
+    private const float BarrierInstructionHorizontalPadding = 30f;
+    private const float BarrierInstructionVerticalPadding = 12f;
     private const float BarrierInstructionGap = 8f;
     private const float BarrierGaugeWidth = 600f;
     private const float BarrierGaugeHeight = 600f;

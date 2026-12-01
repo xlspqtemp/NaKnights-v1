@@ -28,10 +28,10 @@ internal static class LayerSelectionHUD
     private const int LymphaticLayerNumber = 1;
     private const string RespiratoryCoughIconResourcePath = "UI/Cough icon final";
     private const int RespiratoryLayerNumber = 4;
-    private const float RespiratoryGuidanceMessageWidth = 1022.5f;
-    private const float RespiratoryGuidanceMessageHeight = 122.3f;
-    private const float RespiratoryGuidanceFontSize = 20f;
-    private const float RespiratoryGuidanceFirstLineWidth = 980f;
+    private const float RespiratoryGuidanceMessageWidth = 1200f;
+    private const float RespiratoryGuidanceMessageHeight = 140f;
+    private const float RespiratoryGuidanceFontSize = 24f;
+    private const float RespiratoryGuidanceFirstLineWidth = 1160f;
     private const float RespiratoryGuidanceGap = 8f;
     private const float LayerInstructionClearance = 18f;
     private const string LayerIconResourcePathPrefix = "UI/";
@@ -53,8 +53,8 @@ internal static class LayerSelectionHUD
     private const float BarrierAlertNoticeGap = 12f;
     private const float BarrierNoticeSlideSpeed = 720f;
     private const float CirculatoryBarrierIntegrityMessageWidth = 960f;
-    private const float CirculatoryBarrierIntegritySingleLineHeight = 54f;
-    private const float CirculatoryBarrierIntegrityMultiLineHeight = 82f;
+    private const float CirculatoryBarrierIntegritySingleLineHeight = 60f;
+    private const float CirculatoryBarrierIntegrityMultiLineHeight = 108f;
     private const float CirculatoryUnitCountRefreshInterval = 0.5f;
     private const float CirculatoryNoUnitsPopupOffset = -72f;
     private const float CirculatoryNoUnitsMoveSpeed = 420f;
@@ -514,10 +514,10 @@ internal static class LayerSelectionHUD
         firstLineRect.anchorMax = new Vector2(0.5f, 1f);
         firstLineRect.pivot = new Vector2(0.5f, 0.5f);
         firstLineRect.anchoredPosition = new Vector2(0f, -42f);
-        firstLineRect.sizeDelta = new Vector2(RespiratoryGuidanceFirstLineWidth, 32f);
+        firstLineRect.sizeDelta = new Vector2(RespiratoryGuidanceFirstLineWidth, 40f);
 
         TextMeshProUGUI openingText = CreateRespiratoryGuidanceLabel(firstLineRect, "OpeningText",
-            "Keep the gauge full! use the", new Vector2(-295f, 0f), new Vector2(390f, 32f), RespiratoryGuidanceFontSize);
+            "Keep the gauge full! use the", new Vector2(-330f, 0f), new Vector2(460f, 40f), RespiratoryGuidanceFontSize);
         openingText.alignment = TextAlignmentOptions.MidlineRight;
 
         GameObject coughIconObject = new GameObject("CoughIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -527,7 +527,7 @@ internal static class LayerSelectionHUD
         coughIconRect.anchorMax = new Vector2(0.5f, 0.5f);
         coughIconRect.pivot = new Vector2(0.5f, 0.5f);
         coughIconRect.anchoredPosition = Vector2.zero;
-        coughIconRect.sizeDelta = new Vector2(26f, 26f);
+        coughIconRect.sizeDelta = new Vector2(30f, 30f);
         Image coughIcon = coughIconObject.GetComponent<Image>();
         coughIcon.preserveAspect = true;
         coughIcon.raycastTarget = false;
@@ -548,12 +548,12 @@ internal static class LayerSelectionHUD
             Debug.LogWarning("Respiratory guidance could not load the cough button icon.");
 
         TextMeshProUGUI closingText = CreateRespiratoryGuidanceLabel(firstLineRect, "ClosingText",
-            "cough button to restore barrier!", new Vector2(255f, 0f), new Vector2(470f, 32f), RespiratoryGuidanceFontSize);
+            "cough button to restore barrier!", new Vector2(300f, 0f), new Vector2(550f, 40f), RespiratoryGuidanceFontSize);
         closingText.alignment = TextAlignmentOptions.MidlineLeft;
 
         TextMeshProUGUI consequenceText = CreateRespiratoryGuidanceLabel(messageRect, "ConsequenceText",
             "Breached barrier can cause <color=#C65AFF>severe infections!</color>",
-            new Vector2(0f, -19f), new Vector2(980f, 32f), RespiratoryGuidanceFontSize);
+            new Vector2(0f, -22f), new Vector2(1120f, 40f), RespiratoryGuidanceFontSize);
         consequenceText.alignment = TextAlignmentOptions.Center;
         consequenceText.richText = true;
 
@@ -579,7 +579,7 @@ internal static class LayerSelectionHUD
         messageRect.anchorMax = new Vector2(0.5f, 1f);
         messageRect.pivot = new Vector2(0.5f, 1f);
         messageRect.anchoredPosition = new Vector2(0f, -96f);
-        messageRect.sizeDelta = new Vector2(720f, 54f);
+        messageRect.sizeDelta = new Vector2(1300f, 64f);
 
         Image background = messageObject.GetComponent<Image>();
         background.color = RespiratoryGuidanceBackgroundColor;
@@ -746,7 +746,7 @@ internal static class LayerSelectionHUD
         label.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
         label.fontSize = fontSize;
         label.fontStyle = FontStyles.Bold;
-        label.color = RespiratoryGuidanceTextColor;
+        label.color = Color.white;
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.text = value;
         label.raycastTarget = false;
@@ -843,7 +843,7 @@ internal static class LayerSelectionHUD
         circulatoryBarrierIntegrityMessageLabel = labelObject.GetComponent<TextMeshProUGUI>();
         circulatoryBarrierIntegrityMessageLabel.font =
             Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
-        circulatoryBarrierIntegrityMessageLabel.fontSize = 18f;
+        circulatoryBarrierIntegrityMessageLabel.fontSize = 26f;
         circulatoryBarrierIntegrityMessageLabel.fontStyle = FontStyles.Bold;
         circulatoryBarrierIntegrityMessageLabel.alignment = TextAlignmentOptions.Center;
         circulatoryBarrierIntegrityMessageLabel.textWrappingMode = TextWrappingModes.NoWrap;
@@ -934,11 +934,11 @@ internal static class LayerSelectionHUD
         messageBuilder.Append(textColor);
         messageBuilder.Append(">");
         messageBuilder.Append(layerName);
+        messageBuilder.Append("</color>");
         if (alertSeverity >= 2)
             messageBuilder.Append(" has been breached! restore barrier immediately!");
         else
             messageBuilder.Append(" integrity compromised, need action!");
-        messageBuilder.Append("</color>");
         alertCount++;
     }
 
