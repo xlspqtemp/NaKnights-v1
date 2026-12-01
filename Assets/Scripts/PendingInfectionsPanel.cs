@@ -20,19 +20,31 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         Failed
     }
 
+    private enum InfectionSortMode
+    {
+        Newest,
+        Oldest,
+        Severity,
+        Category
+    }
+
     private const string PanelPrefabResourcePath = "PendingInfectionsPanel";
     private const string RowPrefabResourcePath = "PendingInfectionRow";
     private const string GameplaySceneName = "Game";
     private const string FontResourcePath = "BankGothicMediumSDF";
     private const string WhiteSwatchResourcePath = "HUDWhiteSwatch";
     private const string CollapsedPreferenceKey = "pendingPanelCollapsed";
-    private const float PanelWidth = 340f;
-    private const float PanelHeight = 270f;
+    private const string SortPreferenceKey = "pendingPanelSortMode";
+    private const float PanelWidth = 360f;
+    private const float PanelHeight = 320f;
     private const float PanelRightInset = 18f;
     private const float PanelTopOffset = 92f;
     private const float PanelSlideDuration = 0.25f;
     private const float PanelHiddenOffset = PanelWidth + PanelRightInset;
     private const float HeaderHeight = 40f;
+    private const float SortControlHeight = 34f;
+    private const float SortMenuHeight = 132f;
+    private const float SortOptionHeight = 28f;
     private const float RowHeight = 38f;
     private const float RowSpacing = 6f;
     private const int MaximumRows = 5;
@@ -52,6 +64,10 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
     private static readonly Color ParasiteColor = new Color(1f, 0.78f, 0.04f, 1f);
     private static readonly Color MutatedColor = new Color(0.72f, 0.12f, 1f, 1f);
     private static readonly Color ResolvedColor = new Color(0.18f, 0.85f, 0.42f, 1f);
+    private static readonly Color SortControlColor = new Color(0.035f, 0.09f, 0.13f, 0.98f);
+    private static readonly Color SortMenuColor = new Color(0.012f, 0.028f, 0.04f, 0.99f);
+    private static readonly Color SortOptionColor = new Color(0.035f, 0.09f, 0.13f, 1f);
+    private static readonly Color SortSelectedColor = new Color(0.035f, 0.3f, 0.33f, 1f);
 
     [SerializeField] private GameObject rowPrefab;
     [SerializeField] private TMP_FontAsset panelFont;
@@ -67,6 +83,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         public InfectionSpawner.InfectionMarker marker;
         public string displayName;
         public InfectionPathogenType pathogenType;
+        public InfectionSeverityStage severityStage;
         public bool isMutated;
         public RowStatus status;
         public GameObject rootObject;
@@ -90,6 +107,11 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
     private CanvasGroup layerVisibilityGroup;
     private Button collapseButton;
     private TextMeshProUGUI collapseButtonLabel;
+    private Button sortButton;
+    private TextMeshProUGUI sortButtonLabel;
+    private GameObject sortMenuObject;
+    private Image[] sortOptionImages;
+    private InfectionSortMode sortMode = InfectionSortMode.Newest;
     private TextMeshProUGUI emptyStateLabel;
     private InfectionSpawner infectionSpawner;
     private Coroutine panelSlideCoroutine;
@@ -125,6 +147,8 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
     private void Awake()
     {
         isCollapsed = PlayerPrefs.GetInt(CollapsedPreferenceKey, startCollapsed ? 1 : 0) != 0;
+        sortMode = (InfectionSortMode)Mathf.Clamp(PlayerPrefs.GetInt(SortPreferenceKey, (int)InfectionSortMode.Newest),
+            (int)InfectionSortMode.Newest, (int)InfectionSortMode.Category);
         ResolveResources();
         if (SceneManager.GetActiveScene().name == GameplaySceneName)
             TryBuildPanel();
@@ -282,6 +306,9 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
             marker = marker,
             displayName = displayName,
             pathogenType = pathogenType,
+            severityStage = marker != null && marker.infection != null
+                ? marker.infection.severityStage
+                : InfectionSeverityStage.Mild,
             isMutated = marker != null && marker.wasBarrierMutated,
             status = RowStatus.Pending,
             rootObject = rowObject,
@@ -344,16 +371,25 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         if (emptyStateLabel != null)
             emptyStateLabel.text = "NO ACTIVE INFECTIONS YET";
         IReadOnlyList<InfectionSpawner.InfectionMarker> activeInfections = infectionSpawner.ActiveInfections;
-        HashSet<InfectionSpawner.InfectionMarker> displayedMarkers = new HashSet<InfectionSpawner.InfectionMarker>();
-        int activeCount = 0;
-        for (int index = 0; index < activeInfections.Count && activeCount < MaximumRows; index++)
+        List<InfectionSpawner.InfectionMarker> orderedInfections = new List<InfectionSpawner.InfectionMarker>();
+        HashSet<InfectionSpawner.InfectionMarker> allActiveMarkers = new HashSet<InfectionSpawner.InfectionMarker>();
+        foreach (InfectionSpawner.InfectionMarker marker in activeInfections)
         {
-            InfectionSpawner.InfectionMarker marker = activeInfections[index];
             if (marker == null || marker.isRemoving || marker.infection == null)
                 continue;
 
-            activeCount++;
-            displayedMarkers.Add(marker);
+            orderedInfections.Add(marker);
+            allActiveMarkers.Add(marker);
+        }
+
+        orderedInfections.Sort((left, right) => CompareMarkers(left, right, activeInfections));
+        int displayedCount = 0;
+        foreach (InfectionSpawner.InfectionMarker marker in orderedInfections)
+        {
+            if (displayedCount >= MaximumRows)
+                break;
+
+            displayedCount++;
             RowView row = FindRow(marker);
             if (row == null)
             {
@@ -367,12 +403,14 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
             if (row == null || row.status == RowStatus.Resolved)
                 continue;
 
-            bool isMutated = marker.wasBarrierMutated;
-            if (row.isMutated != isMutated)
-            {
-                row.isMutated = isMutated;
+            bool visualsChanged = row.isMutated != marker.wasBarrierMutated ||
+                row.pathogenType != marker.infection.pathogenType ||
+                row.severityStage != marker.infection.severityStage;
+            row.isMutated = marker.wasBarrierMutated;
+            row.pathogenType = marker.infection.pathogenType;
+            row.severityStage = marker.infection.severityStage;
+            if (visualsChanged)
                 ApplyRowStatusVisuals(row);
-            }
 
             SetRowStatus(row, marker.isTagged
                 ? RowStatus.Tagged
@@ -381,18 +419,91 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
                     : infectionSpawner.IsSquadDispatchedTo(marker) ? RowStatus.Ongoing : RowStatus.Pending);
         }
 
+
+
         foreach (RowView row in rows)
         {
-            if (row.status == RowStatus.Resolved)
+            if (row.status == RowStatus.Resolved || row.status == RowStatus.Failed)
                 continue;
 
-            if (row.marker == null || row.marker.isRemoving || !displayedMarkers.Contains(row.marker))
+            if (row.marker == null || row.marker.isRemoving || !allActiveMarkers.Contains(row.marker))
                 MarkRemovedRow(row);
         }
 
+        rows.Sort(CompareRows);
+        ReflowRows();
         if (emptyStateLabel != null)
             emptyStateLabel.gameObject.SetActive(rows.Count == 0);
     }
+
+    private int CompareMarkers(InfectionSpawner.InfectionMarker left,
+        InfectionSpawner.InfectionMarker right,
+        IReadOnlyList<InfectionSpawner.InfectionMarker> originalOrder)
+    {
+        if (left == right)
+            return 0;
+
+        int leftOrder = GetOriginalOrder(left, originalOrder);
+        int rightOrder = GetOriginalOrder(right, originalOrder);
+        int comparison = 0;
+        switch (sortMode)
+        {
+            case InfectionSortMode.Oldest:
+                comparison = leftOrder.CompareTo(rightOrder);
+                break;
+            case InfectionSortMode.Severity:
+                comparison = right.infection.severityStage.CompareTo(left.infection.severityStage);
+                break;
+            case InfectionSortMode.Category:
+                comparison = string.Compare(left.infection.pathogenType.ToString(),
+                    right.infection.pathogenType.ToString(), System.StringComparison.Ordinal);
+                if (comparison == 0)
+                    comparison = right.infection.severityStage.CompareTo(left.infection.severityStage);
+                break;
+            default:
+                comparison = rightOrder.CompareTo(leftOrder);
+                break;
+        }
+
+        if (comparison != 0)
+            return comparison;
+        return rightOrder.CompareTo(leftOrder);
+    }
+
+    private int CompareRows(RowView left, RowView right)
+    {
+        if (left == right)
+            return 0;
+        IReadOnlyList<InfectionSpawner.InfectionMarker> activeInfections = infectionSpawner != null
+            ? infectionSpawner.ActiveInfections
+            : null;
+        int leftOrder = GetOriginalOrder(left.marker, activeInfections);
+        int rightOrder = GetOriginalOrder(right.marker, activeInfections);
+        bool leftIsActive = leftOrder != int.MaxValue;
+        bool rightIsActive = rightOrder != int.MaxValue;
+        if (leftIsActive != rightIsActive)
+            return leftIsActive ? -1 : 1;
+
+        if (leftIsActive)
+            return CompareMarkers(left.marker, right.marker, activeInfections);
+        return string.Compare(left.displayName, right.displayName, System.StringComparison.Ordinal);
+    }
+
+    private static int GetOriginalOrder(InfectionSpawner.InfectionMarker marker,
+        IReadOnlyList<InfectionSpawner.InfectionMarker> originalOrder)
+    {
+        if (marker == null || originalOrder == null)
+            return int.MaxValue;
+
+        for (int index = 0; index < originalOrder.Count; index++)
+        {
+            if (originalOrder[index] == marker)
+                return index;
+        }
+
+        return int.MaxValue;
+    }
+
 
     private RowView FindRow(InfectionSpawner.InfectionMarker marker)
     {
@@ -613,20 +724,150 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         contentRect.anchorMax = Vector2.one;
         contentRect.pivot = new Vector2(0.5f, 1f);
         contentRect.offsetMin = new Vector2(10f, 10f);
-        contentRect.offsetMax = new Vector2(-10f, -HeaderHeight - 10f);
+        contentRect.offsetMax = new Vector2(-10f, -(HeaderHeight + SortControlHeight + 12f));
 
         emptyStateLabel = CreateText("Pending Infection Empty State", contentRect,
             "NO ACTIVE INFECTIONS YET", 13f, FontStyles.Normal, EmptyStateColor, TextAlignmentOptions.Center);
         emptyStateLabel.rectTransform.anchorMin = Vector2.zero;
+
+
         emptyStateLabel.rectTransform.anchorMax = Vector2.one;
         emptyStateLabel.rectTransform.offsetMin = Vector2.zero;
         emptyStateLabel.rectTransform.offsetMax = Vector2.zero;
         emptyStateLabel.gameObject.SetActive(true);
+        CreateSortControls(panelRect);
 
         ApplyPanelCollapsedState();
 
         return true;
     }
+
+    private void CreateSortControls(RectTransform parent)
+    {
+        GameObject sortControlObject = CreateUiObject("Infection Sort Control", parent);
+        RectTransform sortControlRect = sortControlObject.GetComponent<RectTransform>();
+        sortControlRect.anchorMin = new Vector2(0f, 1f);
+        sortControlRect.anchorMax = Vector2.one;
+        sortControlRect.pivot = new Vector2(0.5f, 1f);
+        sortControlRect.anchoredPosition = new Vector2(0f, -HeaderHeight - 4f);
+        sortControlRect.sizeDelta = new Vector2(-20f, SortControlHeight - 4f);
+
+        Image sortControlImage = sortControlObject.GetComponent<Image>();
+        sortControlImage.sprite = whiteSwatchSprite;
+        sortControlImage.color = SortControlColor;
+        sortControlImage.raycastTarget = true;
+        Outline sortControlOutline = sortControlObject.AddComponent<Outline>();
+        sortControlOutline.effectColor = AccentColor;
+        sortControlOutline.effectDistance = new Vector2(1f, -1f);
+        sortControlOutline.useGraphicAlpha = true;
+
+        sortButton = sortControlObject.AddComponent<Button>();
+        sortButton.targetGraphic = sortControlImage;
+        sortButton.transition = Selectable.Transition.None;
+        sortButton.onClick.AddListener(ToggleSortMenu);
+        sortButtonLabel = CreateText("Infection Sort Label", sortControlObject.transform,
+            GetSortModeLabel(sortMode), 13f, FontStyles.Bold, AccentColor, TextAlignmentOptions.Left);
+        sortButtonLabel.rectTransform.anchorMin = Vector2.zero;
+        sortButtonLabel.rectTransform.anchorMax = Vector2.one;
+        sortButtonLabel.rectTransform.offsetMin = new Vector2(9f, 1f);
+        sortButtonLabel.rectTransform.offsetMax = new Vector2(-8f, -1f);
+
+        sortMenuObject = CreateUiObject("Infection Sort Menu", parent);
+        RectTransform menuRect = sortMenuObject.GetComponent<RectTransform>();
+        menuRect.anchorMin = new Vector2(0f, 1f);
+        menuRect.anchorMax = Vector2.one;
+        menuRect.pivot = new Vector2(0.5f, 1f);
+        menuRect.anchoredPosition = new Vector2(0f, -HeaderHeight - SortControlHeight - 4f);
+        menuRect.sizeDelta = new Vector2(-20f, SortMenuHeight);
+
+        Image menuImage = sortMenuObject.GetComponent<Image>();
+        menuImage.sprite = whiteSwatchSprite;
+        menuImage.color = SortMenuColor;
+        menuImage.raycastTarget = true;
+        Outline menuOutline = sortMenuObject.AddComponent<Outline>();
+        menuOutline.effectColor = AccentColor;
+        menuOutline.effectDistance = new Vector2(1f, -1f);
+        menuOutline.useGraphicAlpha = true;
+
+        sortOptionImages = new Image[(int)InfectionSortMode.Category + 1];
+        for (int index = 0; index < sortOptionImages.Length; index++)
+        {
+            InfectionSortMode optionMode = (InfectionSortMode)index;
+            GameObject optionObject = CreateUiObject("Sort Option - " + optionMode, sortMenuObject.transform);
+            RectTransform optionRect = optionObject.GetComponent<RectTransform>();
+            optionRect.anchorMin = new Vector2(0f, 1f);
+            optionRect.anchorMax = Vector2.one;
+            optionRect.pivot = new Vector2(0.5f, 1f);
+            optionRect.anchoredPosition = new Vector2(0f, -6f - index * (SortOptionHeight + 2f));
+            optionRect.sizeDelta = new Vector2(-12f, SortOptionHeight);
+
+            Image optionImage = optionObject.GetComponent<Image>();
+            optionImage.sprite = whiteSwatchSprite;
+            optionImage.color = optionMode == sortMode ? SortSelectedColor : SortOptionColor;
+            optionImage.raycastTarget = true;
+            sortOptionImages[index] = optionImage;
+            Button optionButton = optionObject.AddComponent<Button>();
+            optionButton.targetGraphic = optionImage;
+            optionButton.transition = Selectable.Transition.None;
+            optionButton.onClick.AddListener(() => SetSortMode(optionMode));
+
+            TextMeshProUGUI optionLabel = CreateText("Sort Option Label", optionObject.transform,
+                GetSortOptionLabel(optionMode), 12f, FontStyles.Bold, Color.white, TextAlignmentOptions.Left);
+            optionLabel.rectTransform.anchorMin = Vector2.zero;
+            optionLabel.rectTransform.anchorMax = Vector2.one;
+            optionLabel.rectTransform.offsetMin = new Vector2(9f, 1f);
+            optionLabel.rectTransform.offsetMax = new Vector2(-6f, -1f);
+        }
+
+        sortMenuObject.SetActive(false);
+    }
+
+    private void ToggleSortMenu()
+    {
+        if (sortMenuObject != null)
+            sortMenuObject.SetActive(!sortMenuObject.activeSelf);
+    }
+
+    private void SetSortMode(InfectionSortMode nextMode)
+    {
+        sortMode = nextMode;
+        PlayerPrefs.SetInt(SortPreferenceKey, (int)sortMode);
+        PlayerPrefs.Save();
+        if (sortButtonLabel != null)
+            sortButtonLabel.text = GetSortModeLabel(sortMode);
+        if (sortOptionImages != null)
+        {
+            for (int index = 0; index < sortOptionImages.Length; index++)
+            {
+                if (sortOptionImages[index] != null)
+                    sortOptionImages[index].color = index == (int)sortMode ? SortSelectedColor : SortOptionColor;
+            }
+        }
+        if (sortMenuObject != null)
+            sortMenuObject.SetActive(false);
+        SyncRows();
+    }
+
+    private static string GetSortModeLabel(InfectionSortMode mode)
+    {
+        return "SORT BY: " + GetSortOptionLabel(mode) + "  ▼";
+    }
+
+    private static string GetSortOptionLabel(InfectionSortMode mode)
+    {
+        switch (mode)
+        {
+            case InfectionSortMode.Oldest:
+                return "OLDEST FIRST";
+            case InfectionSortMode.Severity:
+                return "SEVERITY: HIGH TO LOW";
+            case InfectionSortMode.Category:
+                return "CATEGORY: A TO Z";
+            default:
+                return "NEWEST FIRST";
+        }
+    }
+
 
     private void TogglePanelCollapsed()
     {
