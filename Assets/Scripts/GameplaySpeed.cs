@@ -22,6 +22,12 @@ public static class GameplaySpeed
     /// <summary>Returns whether at least one QTE is currently unresolved.</summary>
     public static bool IsQTEActive => activeQteIds.Count > 0;
 
+    /// <summary>Returns whether the specified QTE is currently unresolved.</summary>
+    public static bool IsQTEActiveFor(string qteId)
+    {
+        return !string.IsNullOrWhiteSpace(qteId) && activeQteIds.Contains(qteId);
+    }
+
     /// <summary>Returns Unity's scaled time factor used when gameplay resumes.</summary>
     public static float ResumeTimeScale => SelectedMultiplier;
 

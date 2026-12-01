@@ -36,8 +36,10 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
     {
         public string iconResource;
         public string eventName;
+        public string qteId;
         public float durationSeconds;
         public float remainingSeconds;
+        public bool wasQteActive;
         public Image iconImage;
         public CanvasGroup canvasGroup;
         public Image countdownFill;
@@ -63,8 +65,22 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
         for (int index = 0; index < recentEvents.Count; index++)
         {
             RandomEventEntry entry = recentEvents[index];
-            if (entry.remainingSeconds > 0f)
+            bool qteIsActive = GameplaySpeed.IsQTEActiveFor(entry.qteId);
+            if (qteIsActive)
+            {
+                entry.wasQteActive = true;
+                if (entry.remainingSeconds > 0f)
+                    entry.remainingSeconds = Mathf.Max(0f, entry.remainingSeconds - gameplayDelta);
+            }
+            else if (entry.wasQteActive)
+            {
+                entry.remainingSeconds = 0f;
+                entry.wasQteActive = false;
+            }
+            else if (entry.remainingSeconds > 0f)
+            {
                 entry.remainingSeconds = Mathf.Max(0f, entry.remainingSeconds - gameplayDelta);
+            }
 
             RefreshEntryVisuals(entry, index);
         }
@@ -131,12 +147,16 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
             return;
 
         float durationSeconds = ResolveDurationSeconds(eventData);
+        string qteId = eventData.triggersQTE ? eventData.eventName : null;
+        bool qteIsActive = GameplaySpeed.IsQTEActiveFor(qteId);
         RandomEventEntry entry = new RandomEventEntry
         {
             iconResource = iconResource,
             eventName = eventData.eventName,
+            qteId = qteId,
             durationSeconds = durationSeconds,
-            remainingSeconds = durationSeconds
+            remainingSeconds = eventData.triggersQTE && !qteIsActive ? 0f : durationSeconds,
+            wasQteActive = qteIsActive
         };
 
         if (recentEvents.Count == MaximumDisplayedEvents)
@@ -318,7 +338,8 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
             iconRect.anchoredPosition = new Vector2(0f, targetY);
         }
 
-        bool isActive = entry.remainingSeconds > 0f;
+        bool qteIsActive = GameplaySpeed.IsQTEActiveFor(entry.qteId);
+        bool isActive = entry.remainingSeconds > 0f || qteIsActive;
         entry.iconImage.color = isActive ? ActiveIconColor : ExpiredIconColor;
         if (entry.canvasGroup != null)
             entry.canvasGroup.alpha = 1f;
@@ -332,7 +353,11 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
 
         if (entry.countdownLabel != null)
         {
-            entry.countdownLabel.text = isActive ? Mathf.CeilToInt(entry.remainingSeconds) + "s" : "DONE";
+            entry.countdownLabel.text = !isActive
+                ? "DONE"
+                : entry.remainingSeconds > 0f
+                    ? Mathf.CeilToInt(entry.remainingSeconds) + "s"
+                    : "LIVE";
             entry.countdownLabel.color = isActive ? ActiveCountdownColor : InactiveCountdownColor;
         }
     }

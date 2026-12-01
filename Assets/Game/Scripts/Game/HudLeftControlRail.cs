@@ -28,7 +28,6 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const string StatusReadoutFontResourcePath = "BankGothicMediumSDF";
     private const string RoutineReadoutObjectName = "CurrentRoutineReadout";
     private const string RandomEventReadoutObjectName = "CurrentRandomEventReadout";
-    private const float StatusReadoutWidth = SnapshotWidth;
     private const float StatusReadoutHeight = 54f;
     private const float SnapshotBodyWidth = 240f;
     private const float SnapshotBodyHeight = 380f;
@@ -48,8 +47,9 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const float LayerRowGap = 6f;
     private static readonly Dictionary<string, Sprite> LoadedIconSprites = new Dictionary<string, Sprite>();
     private static readonly Color QteBadgeColor = new Color(0.91f, 0.08f, 0.12f, 1f);
-    private static readonly Color RoutineReadoutColor = new Color(0.0f, 0.43f, 0.38f, 1f);
-    private static readonly Color RandomEventReadoutColor = new Color(0.82f, 0.11f, 0.14f, 1f);
+    private static readonly Color RoutineReadoutColor = Color.black;
+    private static readonly Color RandomEventReadoutColor = Color.black;
+    private static readonly Color RandomEventReadoutTextColor = Color.red;
     private static Sprite closeArrowSprite;
     private static Sprite qteBadgeSprite;
     private static Sprite statusReadoutSprite;
@@ -210,13 +210,13 @@ public sealed class HudLeftControlRail : MonoBehaviour
 
     private void CreateSnapshotStatusReadouts()
     {
-        CreateStatusReadout(RoutineReadoutObjectName, RoutineReadoutColor, RoutineReadoutBottomOffset,
+        CreateStatusReadout(RoutineReadoutObjectName, RoutineReadoutColor, Color.white, RoutineReadoutBottomOffset,
             out routineStatusLabel);
-        CreateStatusReadout(RandomEventReadoutObjectName, RandomEventReadoutColor, RandomEventReadoutBottomOffset,
-            out randomEventStatusLabel);
+        CreateStatusReadout(RandomEventReadoutObjectName, RandomEventReadoutColor, RandomEventReadoutTextColor,
+            RandomEventReadoutBottomOffset, out randomEventStatusLabel);
     }
 
-    private void CreateStatusReadout(string objectName, Color backgroundColor, float bottomOffset,
+    private void CreateStatusReadout(string objectName, Color backgroundColor, Color textColor, float bottomOffset,
         out TextMeshProUGUI statusLabel)
     {
         Transform existingReadout = snapshotRect.Find(objectName);
@@ -227,10 +227,10 @@ public sealed class HudLeftControlRail : MonoBehaviour
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         readoutObject.transform.SetParent(snapshotRect, false);
         RectTransform readoutRect = readoutObject.GetComponent<RectTransform>();
-        readoutRect.anchorMin = new Vector2(0.5f, 0f);
-        readoutRect.anchorMax = new Vector2(0.5f, 0f);
+        readoutRect.anchorMin = new Vector2(0f, 0f);
+        readoutRect.anchorMax = new Vector2(1f, 0f);
         readoutRect.pivot = new Vector2(0.5f, 0.5f);
-        readoutRect.sizeDelta = new Vector2(StatusReadoutWidth, StatusReadoutHeight);
+        readoutRect.sizeDelta = new Vector2(0f, StatusReadoutHeight);
         readoutRect.anchoredPosition = new Vector2(0f, bottomOffset);
 
         Image background = readoutObject.GetComponent<Image>();
@@ -258,7 +258,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
         statusLabel.fontSizeMin = 10f;
         statusLabel.fontSizeMax = 19f;
         statusLabel.alignment = TextAlignmentOptions.Center;
-        statusLabel.color = Color.white;
+        statusLabel.color = textColor;
         statusLabel.characterSpacing = 1f;
         statusLabel.textWrappingMode = TextWrappingModes.NoWrap;
         statusLabel.overflowMode = TextOverflowModes.Ellipsis;
