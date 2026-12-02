@@ -32,6 +32,8 @@ internal static class LayerSelectionHUD
     private const float RespiratoryGuidanceMessageHeight = 140f;
     private const float RespiratoryGuidanceFontSize = 24f;
     private const float RespiratoryGuidanceFirstLineWidth = 1160f;
+    private const float RespiratoryGuidanceCoughIconScale = 2.4919f;
+    private const float RespiratoryGuidanceCoughIconHorizontalOffset = -37.5f;
     private const float RespiratoryGuidanceGap = 8f;
     private const float LayerInstructionClearance = 18f;
     private const string LayerIconResourcePathPrefix = "UI/";
@@ -526,8 +528,9 @@ internal static class LayerSelectionHUD
         coughIconRect.anchorMin = new Vector2(0.5f, 0.5f);
         coughIconRect.anchorMax = new Vector2(0.5f, 0.5f);
         coughIconRect.pivot = new Vector2(0.5f, 0.5f);
-        coughIconRect.anchoredPosition = Vector2.zero;
+        coughIconRect.anchoredPosition = new Vector2(RespiratoryGuidanceCoughIconHorizontalOffset, 0f);
         coughIconRect.sizeDelta = new Vector2(30f, 30f);
+        coughIconRect.localScale = Vector3.one * RespiratoryGuidanceCoughIconScale;
         Image coughIcon = coughIconObject.GetComponent<Image>();
         coughIcon.preserveAspect = true;
         coughIcon.raycastTarget = false;
