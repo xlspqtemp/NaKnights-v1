@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -176,17 +177,17 @@ public sealed class CodexCellUnitsPageUI : MonoBehaviour
 
         float pad = Mathf.Max(8f, panelWidth * 0.008f);
         float headerHeight = Mathf.Clamp(panelHeight * 0.14f, 56f, 94f);
+        float modelWidth = panelWidth * 0.29f;
         unitTitle = CreateText(panel.transform, "Cell Unit Name", string.Empty, 46f, Color.white, TextAlignmentOptions.Left, FontStyles.Bold);
         TMP_FontAsset bankGothicFont = Resources.Load<TMP_FontAsset>("BankGothicMediumSDF");
         if (bankGothicFont != null)
             unitTitle.font = bankGothicFont;
-        SetTopLeftRect(unitTitle.rectTransform, panelWidth * 0.065f, 4f, panelWidth * 0.55f, headerHeight - 8f);
+        SetTopLeftRect(unitTitle.rectTransform, pad, 4f, modelWidth, headerHeight - 8f);
 
         float bodyY = headerHeight;
         float closeWidth = Mathf.Clamp(panelWidth * 0.23f, 160f, 230f);
         float closeHeight = Mathf.Clamp(panelHeight * 0.09f, 52f, 76f);
         float bodyHeight = panelHeight - headerHeight - closeHeight - 20f;
-        float modelWidth = panelWidth * 0.29f;
         float infoX = modelWidth + pad * 1.5f;
         float infoWidth = panelWidth - infoX - pad;
         GameObject modelPanel = CreateImageObject("Unit Model Preview Panel", panel.transform);
@@ -218,6 +219,9 @@ public sealed class CodexCellUnitsPageUI : MonoBehaviour
         SetTopLeftRect(nextRect, panelWidth - 88f, 4f, 76f, headerHeight - 8f);
         nextButton.onClick.AddListener(ShowNextUnit);
         Button closeButton = CreateButton(panel.transform, "Cell Unit Detail Close", "CLOSE", new Color(0.91f, 0.035f, 0.09f, 1f), 20f);
+        TextMeshProUGUI closeLabel = closeButton.GetComponentInChildren<TextMeshProUGUI>();
+        if (closeLabel != null && bankGothicFont != null)
+            closeLabel.font = bankGothicFont;
         SetTopLeftRect(closeButton.GetComponent<RectTransform>(), panelWidth - closeWidth - pad,
             panelHeight - closeHeight - 4f, closeWidth, closeHeight);
         closeButton.onClick.AddListener(HideUnitDetail);
@@ -318,6 +322,7 @@ public sealed class CodexCellUnitsPageUI : MonoBehaviour
         modelTransform.localScale = Vector3.one * unit.Scale;
         RuntimeAnimatorController controller = Resources.Load<RuntimeAnimatorController>(PreviewResourceFolder + unit.ControllerResource);
         Animator[] animators = currentModel.GetComponentsInChildren<Animator>(true);
+        int idleStateHash = Animator.StringToHash("Base Layer." + unit.IdleState);
         foreach (Animator animator in animators)
         {
             if (controller != null)
@@ -325,14 +330,47 @@ public sealed class CodexCellUnitsPageUI : MonoBehaviour
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             animator.Rebind();
-            int idleStateHash = Animator.StringToHash("Base Layer." + unit.IdleState);
+            foreach (AnimatorControllerParameter parameter in animator.parameters)
+            {
+                if (parameter.type == AnimatorControllerParameterType.Trigger)
+                    animator.ResetTrigger(parameter.name);
+                else if (parameter.type == AnimatorControllerParameterType.Bool)
+                    animator.SetBool(parameter.name, false);
+            }
             if (animator.runtimeAnimatorController != null && animator.HasState(0, idleStateHash))
                 animator.Play(idleStateHash, 0, 0f);
             else
                 Debug.LogWarning("Codex unit idle state is unavailable: " + unit.Label + " / " + unit.IdleState);
-            animator.Update(0f);
+            animator.Update(Time.unscaledDeltaTime);
         }
+        StartCoroutine(InitializePreviewIdle(currentModel, idleStateHash));
         FitCameraToModel(currentModel);
+    }
+
+    private IEnumerator InitializePreviewIdle(GameObject preview, int idleStateHash)
+    {
+        yield return null;
+        if (preview == null || preview != currentModel)
+            yield break;
+
+        Animator[] animators = preview.GetComponentsInChildren<Animator>(true);
+        foreach (Animator animator in animators)
+        {
+            if (!animator.enabled || animator.runtimeAnimatorController == null || !animator.HasState(0, idleStateHash))
+                continue;
+            foreach (AnimatorControllerParameter parameter in animator.parameters)
+            {
+                if (parameter.type == AnimatorControllerParameterType.Trigger)
+                    animator.ResetTrigger(parameter.name);
+                else if (parameter.type == AnimatorControllerParameterType.Bool)
+                    animator.SetBool(parameter.name, false);
+            }
+            animator.Play(idleStateHash, 0, 0f);
+            animator.Update(Time.unscaledDeltaTime);
+        }
+        yield return null;
+        if (preview != null && preview == currentModel)
+            FitCameraToModel(preview);
     }
 
     private void RemovePreviewGameplayComponents(GameObject preview)
