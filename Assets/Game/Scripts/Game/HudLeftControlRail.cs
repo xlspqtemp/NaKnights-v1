@@ -71,7 +71,8 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private Button closeButton;
     private Button snapshotIconButton;
     private Button consoleIconButton;
-    private RectTransform codexIconRect;
+    private Button codexIconButton;
+    private CodexScreenUI codexScreen;
     private Button layerSelectionButton;
     private Image qteBadgeBackground;
     private TextMeshProUGUI qteBadgeLabel;
@@ -164,14 +165,18 @@ public sealed class HudLeftControlRail : MonoBehaviour
 
         snapshotIconButton = CreateIconButton(SnapshotButtonObjectName, SnapshotIconResourcePath, ToggleSnapshot);
         consoleIconButton = CreateIconButton(ConsoleButtonObjectName, ConsoleIconResourcePath, ToggleConsole);
-        codexIconRect = CreateHoverIcon(CodexIconObjectName, CodexIconResourcePath);
+        codexIconButton = CreateIconButton(CodexIconObjectName, CodexIconResourcePath, OpenCodex);
+        codexScreen = hudCanvas.GetComponent<CodexScreenUI>();
+        if (codexScreen == null)
+            codexScreen = hudCanvas.gameObject.AddComponent<CodexScreenUI>();
+        codexScreen.Initialize(canvasRect);
         CreateRunEventCountBadge();
         CreateSnapshotStatusReadouts();
         RefreshSnapshotStatusReadouts();
         AddHoverTooltip(layerToggleRect.gameObject, "Layer Selection");
         AddHoverTooltip(snapshotIconButton.gameObject, "Human Snapshot");
         AddHoverTooltip(consoleIconButton.gameObject, "Console");
-        AddHoverTooltip(codexIconRect.gameObject, "codex");
+        AddHoverTooltip(codexIconButton.gameObject, "codex");
 
         snapshotRect.SetAsLastSibling();
         panelsAvailable = false;
@@ -764,7 +769,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
 
         PositionRailButton(snapshotIconButton, leftMargin, railTop + RailItemSpacing);
         PositionRailButton(consoleIconButton, leftMargin, railTop + RailItemSpacing * 2f);
-        PositionRailElement(codexIconRect, leftMargin, railTop + RailItemSpacing * 3f);
+        PositionRailButton(codexIconButton, leftMargin, railTop + RailItemSpacing * 3f);
 
         snapshotRect.anchorMin = new Vector2(0f, 1f);
         snapshotRect.anchorMax = new Vector2(0f, 1f);
@@ -852,6 +857,12 @@ public sealed class HudLeftControlRail : MonoBehaviour
         itemRect.pivot = new Vector2(0f, 1f);
         itemRect.anchoredPosition = new Vector2(left, -top);
         itemRect.sizeDelta = new Vector2(IconButtonSize, IconButtonSize);
+    }
+
+    private void OpenCodex()
+    {
+        if (codexScreen != null)
+            codexScreen.Open();
     }
 
     private void ToggleSnapshot()

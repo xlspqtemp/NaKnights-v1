@@ -1199,6 +1199,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         PlayInfectionClearedSfx();
         string infectionName = marker.infection.displayName;
         ShowPathogenResolution(infectionName, marker.infection.pathogenType, false);
+        RecordCodexPathogenClear(marker);
         BeginRemovingInfectionMarker(marker);
         LogWbcSquadMessage($"Adaptive response cleared {infectionName}.", ConsoleLogUI.LogType.Success);
         return true;
@@ -4367,6 +4368,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         Debug.Log($"[Resolution] Opsonization cleared {marker.infection.displayName} upon immune-cell arrival.", this);
         LogWbcSquadMessage($"Opsonization: immune cells cleared {marker.infection.displayName}.", ConsoleLogUI.LogType.Success);
         ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
+        RecordCodexPathogenClear(marker);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -4793,6 +4795,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         PlayInfectionClearedSfx();
         LogWbcSquadMessage($"Eosinophils eliminated {marker.infection.displayName}. Parasite infection cleared.", ConsoleLogUI.LogType.Success);
         ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
+        RecordCodexPathogenClear(marker);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -4817,6 +4820,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             sourceBatch.GroupLeader.GetComponent<KillerTCellVoiceLines>()?.PlayViralDestroyed();
         ApplyWellnessGainOnResolve(marker);
         ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
+        RecordCodexPathogenClear(marker);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -4838,6 +4842,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         PlayInfectionClearedSfx();
         LogWbcSquadMessage($"Phagocytosis: WBC engulfed {marker.infection.displayName}. Infection cleared.", ConsoleLogUI.LogType.Success);
         ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
+        RecordCodexPathogenClear(marker);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -4943,6 +4948,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                     VoiceLineAudioPlayer.Play(dendriticContainmentCompleteVoiceLine);
                     PlayInfectionClearedSfx();
                     ShowPathogenResolution(tutorialInfectionName, marker.infection.pathogenType, false);
+                    RecordCodexPathogenClear(marker);
                     BeginRemovingInfectionMarker(marker);
                     LogWbcSquadMessage($"Adaptive response cleared {tutorialInfectionName}.", ConsoleLogUI.LogType.Success);
                 }
@@ -4969,6 +4975,7 @@ public sealed class InfectionSpawner : MonoBehaviour
 
             PlayInfectionClearedSfx();
             ShowPathogenResolution(infectionName, marker.infection.pathogenType, false);
+            RecordCodexPathogenClear(marker);
             BeginRemovingInfectionMarker(marker);
             LogWbcSquadMessage($"Adaptive response cleared {infectionName}.", ConsoleLogUI.LogType.Success);
         }
@@ -5202,6 +5209,12 @@ public sealed class InfectionSpawner : MonoBehaviour
         }
 
         return false;
+    }
+
+    private static void RecordCodexPathogenClear(InfectionMarker marker)
+    {
+        if (marker != null && marker.infection != null)
+            CodexProgress.RecordPathogenClear(marker.infection);
     }
 
     private void BeginRemovingInfectionMarker(InfectionMarker marker)
@@ -5588,6 +5601,28 @@ public sealed class InfectionSpawner : MonoBehaviour
             default:
                 return "Unidentified Bacteria";
         }
+    }
+
+    /// <summary>Returns the active database's distinct, non-generic pathogen entries for the Codex.</summary>
+    public List<InfectionData> GetNamedPathogenEntriesForCodex()
+    {
+        List<InfectionData> namedEntries = new List<InfectionData>();
+        HashSet<string> knownNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (InfectionData infection in BuildValidInfectionEntries())
+        {
+            if (infection == null || infection.isGeneric)
+                continue;
+
+            string name = !string.IsNullOrWhiteSpace(infection.pathogenDatabaseName)
+                ? infection.pathogenDatabaseName.Trim()
+                : infection.displayName?.Trim();
+            if (string.IsNullOrWhiteSpace(name) || !knownNames.Add(name))
+                continue;
+
+            namedEntries.Add(infection);
+        }
+
+        return namedEntries;
     }
 
     private List<InfectionData> BuildValidInfectionEntries()
