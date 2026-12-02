@@ -78,6 +78,8 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private TextMeshProUGUI qteBadgeLabel;
     private Image eventCountBadgeBackground;
     private TextMeshProUGUI eventCountBadgeLabel;
+    private Image codexDiscoveryBadgeBackground;
+    private TextMeshProUGUI codexDiscoveryBadgeLabel;
     private TextMeshProUGUI routineStatusLabel;
     private TextMeshProUGUI randomEventStatusLabel;
     private LayerSelectionDropdownController layerDropdownController;
@@ -170,6 +172,10 @@ public sealed class HudLeftControlRail : MonoBehaviour
         if (codexScreen == null)
             codexScreen = hudCanvas.gameObject.AddComponent<CodexScreenUI>();
         codexScreen.Initialize(canvasRect);
+        CreateCodexDiscoveryBadge();
+        CodexProgress.UnreadPathogenCountChanged -= HandleCodexUnreadPathogenCountChanged;
+        CodexProgress.UnreadPathogenCountChanged += HandleCodexUnreadPathogenCountChanged;
+        UpdateCodexDiscoveryBadge(CodexProgress.UnreadPathogenCount);
         CreateRunEventCountBadge();
         CreateSnapshotStatusReadouts();
         RefreshSnapshotStatusReadouts();
@@ -193,6 +199,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
         RandomEventSystem.OnRunEventCountChanged -= HandleRunEventCountChanged;
         RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
         RoutineSystem.OnRoutineActivityChanged -= HandleRoutineActivityChanged;
+        CodexProgress.UnreadPathogenCountChanged -= HandleCodexUnreadPathogenCountChanged;
         if (layerDropdownController != null)
             layerDropdownController.ExpandedStateChanged -= HandleLayerDropdownExpandedStateChanged;
     }
@@ -590,6 +597,67 @@ public sealed class HudLeftControlRail : MonoBehaviour
 
         eventCountBadgeLabel.text = eventCount > 99 ? "99+" : eventCount.ToString();
         eventCountBadgeBackground.gameObject.SetActive(eventCount > 0);
+    }
+
+    private void CreateCodexDiscoveryBadge()
+    {
+        if (codexIconButton == null)
+            return;
+
+        Transform existingBadge = codexIconButton.transform.Find("CodexDiscoveryBadge");
+        if (existingBadge != null)
+            Destroy(existingBadge.gameObject);
+
+        GameObject badgeObject = new GameObject("CodexDiscoveryBadge",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        badgeObject.transform.SetParent(codexIconButton.transform, false);
+        RectTransform badgeRect = badgeObject.GetComponent<RectTransform>();
+        badgeRect.anchorMin = new Vector2(1f, 1f);
+        badgeRect.anchorMax = new Vector2(1f, 1f);
+        badgeRect.pivot = new Vector2(0.5f, 0.5f);
+        badgeRect.sizeDelta = new Vector2(QteBadgeSize, QteBadgeSize);
+        badgeRect.anchoredPosition = new Vector2(-8f, -36f);
+
+        codexDiscoveryBadgeBackground = badgeObject.GetComponent<Image>();
+        codexDiscoveryBadgeBackground.sprite = GetQteBadgeSprite();
+        codexDiscoveryBadgeBackground.color = QteBadgeColor;
+        codexDiscoveryBadgeBackground.raycastTarget = false;
+
+        GameObject labelObject = new GameObject("Count", typeof(RectTransform),
+            typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(badgeObject.transform, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
+
+        codexDiscoveryBadgeLabel = labelObject.GetComponent<TextMeshProUGUI>();
+        codexDiscoveryBadgeLabel.font = Resources.Load<TMP_FontAsset>(QteBadgeFontResourcePath);
+        if (codexDiscoveryBadgeLabel.font == null)
+            codexDiscoveryBadgeLabel.font = TMP_Settings.defaultFontAsset;
+        codexDiscoveryBadgeLabel.alignment = TextAlignmentOptions.Center;
+        codexDiscoveryBadgeLabel.fontStyle = FontStyles.Bold;
+        codexDiscoveryBadgeLabel.fontSize = 15f;
+        codexDiscoveryBadgeLabel.enableAutoSizing = true;
+        codexDiscoveryBadgeLabel.fontSizeMin = 9f;
+        codexDiscoveryBadgeLabel.fontSizeMax = 15f;
+        codexDiscoveryBadgeLabel.color = Color.white;
+        codexDiscoveryBadgeLabel.raycastTarget = false;
+    }
+
+    private void HandleCodexUnreadPathogenCountChanged(int unreadCount)
+    {
+        UpdateCodexDiscoveryBadge(unreadCount);
+    }
+
+    private void UpdateCodexDiscoveryBadge(int unreadCount)
+    {
+        if (codexDiscoveryBadgeBackground == null || codexDiscoveryBadgeLabel == null)
+            return;
+
+        codexDiscoveryBadgeLabel.text = unreadCount > 99 ? "99+" : unreadCount.ToString();
+        codexDiscoveryBadgeBackground.gameObject.SetActive(unreadCount > 0);
     }
 
     private static Sprite GetQteBadgeSprite()

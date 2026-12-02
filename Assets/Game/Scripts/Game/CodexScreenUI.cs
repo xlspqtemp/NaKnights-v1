@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -11,10 +12,14 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const string CodexIconResourcePath = "UI/Codex icon";
     private const string ConceptCardIconResourcePath = "UI/Concept card icon";
     private const string PathogenTabIconResourcePath = "UI/Pathogen for codex";
+    private const string CellUnitsTabIconResourcePath = "UI/Units for codex";
     private const string ConceptLockedMessage = "Locked! play the game more!";
     private const string PathogenLockedMessage = "Locked! play the game more! theres more to discover!";
     private const int ConceptCardCount = 10;
     private const float ConceptIconSize = 148f;
+    private const float OpenBlinkOpacity = 0.075f;
+    private const float OpenBlinkDuration = 0.045f;
+    private const float OpenBlinkSettleDuration = 0.035f;
     private const float SidebarWidthRatio = 0.19f;
     private static readonly Color ScreenBackgroundColor = new Color(0.004f, 0.105f, 0.105f, 0.985f);
     private static readonly Color SidebarBackgroundColor = new Color(0.005f, 0.075f, 0.078f, 0.98f);
@@ -39,7 +44,8 @@ public sealed class CodexScreenUI : MonoBehaviour
     {
         None,
         ConceptCards,
-        Pathogens
+        Pathogens,
+        CellUnits
     }
 
     private sealed class CategoryDefinition
@@ -58,17 +64,25 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private RectTransform canvasRect;
     private GameObject rootObject;
+    private GameObject openBlinkObject;
+    private Image openBlinkImage;
     private RectTransform titleRect;
     private TextMeshProUGUI titleLabel;
     private RectTransform conceptPageRoot;
     private RectTransform pathogenPageRoot;
+    private RectTransform cellUnitsPageRoot;
+    private CodexCellUnitsPageUI cellUnitsPageUI;
     private RectTransform modalRoot;
     private TextMeshProUGUI modalMessageLabel;
     private Button conceptTabButton;
     private Button pathogenTabButton;
+    private Button cellUnitsTabButton;
     private Image conceptTabBackground;
     private Image pathogenTabBackground;
+    private Image cellUnitsTabBackground;
+    private TextMeshProUGUI pathogenProgressLabel;
     private CodexPage activePage;
+    private bool transitionInProgress;
     private float canvasWidth;
     private float canvasHeight;
     private float sidebarWidth;
@@ -109,6 +123,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         DrawSubtleBackgroundMarks(rootRect);
 
         rootObject.SetActive(false);
+        CreateOpenBlinkOverlay();
         activePage = CodexPage.None;
         UpdateTitleAndTabs();
     }
@@ -118,13 +133,55 @@ public sealed class CodexScreenUI : MonoBehaviour
     {
         if (rootObject == null)
             Initialize(canvasRect);
-        if (rootObject == null)
+        if (rootObject == null || rootObject.activeSelf || transitionInProgress)
             return;
 
+        StartCoroutine(OpenAfterBlink());
+    }
+
+    private IEnumerator OpenAfterBlink()
+    {
+        transitionInProgress = true;
+        if (openBlinkObject != null && openBlinkImage != null)
+        {
+            openBlinkObject.SetActive(true);
+            openBlinkObject.transform.SetAsLastSibling();
+            openBlinkImage.color = new Color(0.55f, 0.97f, 1f, OpenBlinkOpacity);
+            yield return new WaitForSecondsRealtime(OpenBlinkDuration);
+
+            Color transparentBlink = openBlinkImage.color;
+            transparentBlink.a = 0f;
+            openBlinkImage.color = transparentBlink;
+            yield return new WaitForSecondsRealtime(OpenBlinkSettleDuration);
+            openBlinkObject.SetActive(false);
+        }
+
+        ShowCodexMenu();
+        transitionInProgress = false;
+    }
+
+    private void ShowCodexMenu()
+    {
         HideLockedMessage();
+        CodexProgress.MarkPathogenDiscoveriesRead();
         SetPage(CodexPage.None);
         rootObject.SetActive(true);
         rootObject.transform.SetAsLastSibling();
+    }
+
+    private void CreateOpenBlinkOverlay()
+    {
+        Transform existingBlink = canvasRect.Find("CodexOpenBlink");
+        if (existingBlink != null)
+            Destroy(existingBlink.gameObject);
+
+        openBlinkObject = CreateImageObject("CodexOpenBlink", canvasRect);
+        RectTransform blinkRect = openBlinkObject.GetComponent<RectTransform>();
+        SetFullRect(blinkRect);
+        openBlinkImage = openBlinkObject.GetComponent<Image>();
+        openBlinkImage.color = new Color(0.55f, 0.97f, 1f, 0f);
+        openBlinkImage.raycastTarget = false;
+        openBlinkObject.SetActive(false);
     }
 
     private void CreateSidebar(RectTransform parent)
@@ -175,6 +232,21 @@ public sealed class CodexScreenUI : MonoBehaviour
         pathogenPageRoot.offsetMin = Vector2.zero;
         pathogenPageRoot.offsetMax = Vector2.zero;
         pathogenPageRoot.gameObject.SetActive(false);
+
+        cellUnitsPageRoot = CreatePageRoot("Cell Units Page", parent);
+        cellUnitsPageUI = cellUnitsPageRoot.gameObject.AddComponent<CodexCellUnitsPageUI>();
+        cellUnitsPageUI.Initialize(cellUnitsPageRoot, canvasWidth, canvasHeight, sidebarWidth);
+    }
+
+    private RectTransform CreatePageRoot(string objectName, Transform parent)
+    {
+        RectTransform pageRoot = CreateRectObject(objectName, parent);
+        pageRoot.anchorMin = Vector2.zero;
+        pageRoot.anchorMax = Vector2.one;
+        pageRoot.offsetMin = Vector2.zero;
+        pageRoot.offsetMax = Vector2.zero;
+        pageRoot.gameObject.SetActive(false);
+        return pageRoot;
     }
 
     private void CreateNavigationButtons(RectTransform parent)
@@ -182,11 +254,14 @@ public sealed class CodexScreenUI : MonoBehaviour
         float tabWidth = Mathf.Max(148f, sidebarWidth - 48f);
         float tabHeight = Mathf.Min(180f, canvasHeight * 0.25f);
         conceptTabButton = CreateNavigationButton(parent, "Concept Cards Tab", "CONCEPT CARDS",
-            ConceptCardIconResourcePath, 20f, Mathf.Max(100f, canvasHeight * 0.11f), tabWidth, tabHeight,
+            ConceptCardIconResourcePath, 20f, Mathf.Max(82f, canvasHeight * 0.10f), tabWidth, tabHeight,
             out conceptTabBackground, () => SetPage(CodexPage.ConceptCards));
         pathogenTabButton = CreateNavigationButton(parent, "Pathogens Tab", "PATHOGENS",
-            PathogenTabIconResourcePath, 20f, Mathf.Max(310f, canvasHeight * 0.35f), tabWidth, tabHeight,
+            PathogenTabIconResourcePath, 20f, Mathf.Max(220f, canvasHeight * 0.36f), tabWidth, tabHeight,
             out pathogenTabBackground, () => SetPage(CodexPage.Pathogens));
+        cellUnitsTabButton = CreateNavigationButton(parent, "Cell Units Tab", "CELL UNITS",
+            CellUnitsTabIconResourcePath, 20f, Mathf.Max(360f, canvasHeight * 0.62f), tabWidth, tabHeight,
+            out cellUnitsTabBackground, () => SetPage(CodexPage.CellUnits));
     }
 
     private Button CreateNavigationButton(RectTransform parent, string objectName, string label,
@@ -217,9 +292,17 @@ public sealed class CodexScreenUI : MonoBehaviour
         icon.preserveAspect = true;
         icon.raycastTarget = false;
 
-        TextMeshProUGUI labelText = CreateText("Label", buttonRect, label, 17f, AvailableTextColor,
+        TextMeshProUGUI labelText = CreateText("Label", buttonRect, label, 20f, AvailableTextColor,
             TextAlignmentOptions.Center, FontStyles.Bold, 0.8f);
-        SetTopLeftRect(labelText.rectTransform, 4f, height - 38f, width - 8f, 32f);
+        SetTopLeftRect(labelText.rectTransform, 4f, height - 40f, width - 8f, 34f);
+        if (objectName == "Pathogens Tab")
+        {
+            SetTopLeftRect(labelText.rectTransform, 4f, height - 52f, width - 8f, 28f);
+            pathogenProgressLabel = CreateText("Pathogen Discovery Count", buttonRect, string.Empty,
+                11f, AccentColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.4f);
+            SetTopLeftRect(pathogenProgressLabel.rectTransform, 4f, height - 25f, width - 8f, 20f);
+            UpdatePathogenProgressLabel();
+        }
         return button;
     }
 
@@ -293,20 +376,40 @@ public sealed class CodexScreenUI : MonoBehaviour
             conceptPageRoot.gameObject.SetActive(page == CodexPage.ConceptCards);
         if (pathogenPageRoot != null)
             pathogenPageRoot.gameObject.SetActive(page == CodexPage.Pathogens);
+        if (cellUnitsPageRoot != null)
+        {
+            cellUnitsPageRoot.gameObject.SetActive(page == CodexPage.CellUnits);
+            if (page != CodexPage.CellUnits && cellUnitsPageUI != null)
+                cellUnitsPageUI.ResetDetailView();
+        }
 
         if (page == CodexPage.ConceptCards)
             BuildConceptCards();
         else if (page == CodexPage.Pathogens)
+        {
+            UpdatePathogenProgressLabel();
             BuildPathogenRows();
+        }
 
         UpdateTitleAndTabs();
     }
 
     private void UpdateTitleAndTabs()
     {
+        if (titleLabel != null)
+        {
+            if (activePage == CodexPage.CellUnits)
+                titleLabel.text = "CODEX - CELL UNITS";
+            else if (activePage == CodexPage.Pathogens)
+                titleLabel.text = "CODEX - PATHOGENS";
+            else if (activePage == CodexPage.ConceptCards)
+                titleLabel.text = "CODEX - CONCEPT CARDS";
+            else
+                titleLabel.text = "CODEX";
+        }
         if (titleRect != null)
         {
-            float titleWidth = 300f;
+            float titleWidth = activePage == CodexPage.None ? 300f : 420f;
             float x = activePage == CodexPage.None
                 ? 34f
                 : sidebarWidth + (canvasWidth - sidebarWidth - titleWidth) * 0.5f;
@@ -319,6 +422,10 @@ public sealed class CodexScreenUI : MonoBehaviour
                 : Color.clear;
         if (pathogenTabBackground != null)
             pathogenTabBackground.color = activePage == CodexPage.Pathogens
+                ? new Color(0.02f, 0.36f, 0.38f, 0.26f)
+                : Color.clear;
+        if (cellUnitsTabBackground != null)
+            cellUnitsTabBackground.color = activePage == CodexPage.CellUnits
                 ? new Color(0.02f, 0.36f, 0.38f, 0.26f)
                 : Color.clear;
     }
@@ -344,6 +451,25 @@ public sealed class CodexScreenUI : MonoBehaviour
                 () => ShowLockedMessage(ConceptLockedMessage), LockedIconColor, FontStyles.Normal, 0f);
             cardButton.transition = Selectable.Transition.None;
         }
+    }
+
+    private void UpdatePathogenProgressLabel()
+    {
+        if (pathogenProgressLabel == null)
+            return;
+
+        InfectionSpawner infectionSpawner = FindFirstObjectByType<InfectionSpawner>();
+        List<InfectionData> entries = infectionSpawner != null
+            ? infectionSpawner.GetNamedPathogenEntriesForCodex()
+            : new List<InfectionData>();
+        int unlockedCount = 0;
+        foreach (InfectionData entry in entries)
+        {
+            if (CodexProgress.IsPathogenUnlocked(GetPathogenName(entry)))
+                unlockedCount++;
+        }
+
+        pathogenProgressLabel.text = $"{unlockedCount}/{entries.Count} DISCOVERED";
     }
 
     private void BuildPathogenRows()
@@ -381,9 +507,9 @@ public sealed class CodexScreenUI : MonoBehaviour
             categoryIcon.raycastTarget = false;
 
             TextMeshProUGUI categoryLabel = CreateText(category.Label + " Label", rowRect, category.Label,
-                13f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.6f);
-            SetTopLeftRect(categoryLabel.rectTransform, 4f, rowHeight - 25f,
-                categoryColumnWidth - 8f, 22f);
+                18f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.8f);
+            SetTopLeftRect(categoryLabel.rectTransform, 4f, rowHeight - 36f,
+                categoryColumnWidth - 8f, 32f);
 
             List<InfectionData> entriesForCategory = GetEntriesForCategory(namedEntries, category.Type);
             if (entriesForCategory.Count == 0)
@@ -440,13 +566,12 @@ public sealed class CodexScreenUI : MonoBehaviour
         pathogenIcon.preserveAspect = true;
         pathogenIcon.raycastTarget = false;
 
-        TextMeshProUGUI nameLabel = CreateText("Pathogen Name", entryRect, pathogenName,
-            12f, unlocked ? AvailableTextColor : LockedTextColor,
-            TextAlignmentOptions.Center, FontStyles.Bold, 0f);
-        SetTopLeftRect(nameLabel.rectTransform, 2f, rowHeight - 25f, cellWidth - 4f, 21f);
+        TextMeshProUGUI nameLabel = CreateText("Pathogen Name", entryRect, unlocked ? pathogenName : string.Empty,
+            15f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.1f);
+        SetTopLeftRect(nameLabel.rectTransform, 2f, rowHeight - 30f, cellWidth - 4f, 26f);
         nameLabel.enableAutoSizing = true;
-        nameLabel.fontSizeMin = 8f;
-        nameLabel.fontSizeMax = 12f;
+        nameLabel.fontSizeMin = 10f;
+        nameLabel.fontSizeMax = 15f;
     }
 
     private void ShowLockedMessage(string message)
@@ -467,10 +592,33 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private void Close()
     {
+        if (rootObject == null || !rootObject.activeSelf || transitionInProgress)
+            return;
+
+        StartCoroutine(CloseAfterBlink());
+    }
+
+    private IEnumerator CloseAfterBlink()
+    {
+        transitionInProgress = true;
+        if (openBlinkObject != null && openBlinkImage != null)
+        {
+            openBlinkObject.SetActive(true);
+            openBlinkObject.transform.SetAsLastSibling();
+            openBlinkImage.color = new Color(0.55f, 0.97f, 1f, OpenBlinkOpacity);
+            yield return new WaitForSecondsRealtime(OpenBlinkDuration);
+
+            Color transparentBlink = openBlinkImage.color;
+            transparentBlink.a = 0f;
+            openBlinkImage.color = transparentBlink;
+            yield return new WaitForSecondsRealtime(OpenBlinkSettleDuration);
+            openBlinkObject.SetActive(false);
+        }
+
         HideLockedMessage();
-        if (rootObject != null)
-            rootObject.SetActive(false);
+        rootObject.SetActive(false);
         activePage = CodexPage.None;
+        transitionInProgress = false;
     }
 
     private Button CreateButton(Transform parent, string objectName, float x, float y, float width, float height,
