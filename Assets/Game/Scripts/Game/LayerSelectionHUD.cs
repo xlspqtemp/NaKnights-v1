@@ -51,6 +51,7 @@ internal static class LayerSelectionHUD
     internal const float LayerHexClusterHeight = 560f;
     private const float LayerIconInactiveAlpha = 0.24f;
     private const float LayerBackdropAlpha = 0.68f;
+    private const float HoveredLayerColorBoost = 1.35f;
     private const float MinimumWellnessNoticeGap = 30f;
     private const float BarrierAlertNoticeGap = 12f;
     private const float BarrierNoticeSlideSpeed = 720f;
@@ -152,6 +153,7 @@ internal static class LayerSelectionHUD
     private static RandomEventIconHistoryUI randomEventIconHistoryUI;
     private static readonly Dictionary<string, int> ActiveThreatLayers = new Dictionary<string, int>();
     private static int selectedLayer = 1;
+    private static int hoveredLayerIndex = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void RegisterSceneLoaded()
@@ -164,6 +166,7 @@ internal static class LayerSelectionHUD
     {
         RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
         ActiveThreatLayers.Clear();
+        hoveredLayerIndex = -1;
         QTETracker.ClearAll();
         activeThreatKeys = null;
         layerButtons = null;
@@ -367,7 +370,7 @@ internal static class LayerSelectionHUD
         layerButtonHitOutlines = new Image[labels.Length];
         layerButtonBreachPulses = new Image[labels.Length];
         activeThreatKeys = new HashSet<string>[labels.Length];
-        layerShapeSprites = new Sprite[labels.Length * 2];
+        layerShapeSprites = new Sprite[labels.Length * 3];
         barrierHitLayers = new bool[labels.Length];
         breachedLayers = new bool[labels.Length];
 
@@ -468,7 +471,7 @@ internal static class LayerSelectionHUD
             hoverName.fontSizeMin = 18f;
             hoverName.fontSizeMax = LayerHoverNameTextSize;
             hoverName.gameObject.SetActive(false);
-            layerButton.gameObject.AddComponent<LayerNameHover>().Initialize(hoverName);
+            layerButton.gameObject.AddComponent<LayerNameHover>().Initialize(hoverName, index);
 
             int layerNumber = layerNumbers[index];
             layerButton.onClick.AddListener(() => SelectLayer(layerNumber));
@@ -1088,20 +1091,26 @@ internal static class LayerSelectionHUD
         badgeObject.SetActive(false);
     }
 
-    private static Sprite CreateLayerShapeSprite(int layerIndex, bool isSelected)
+    private static Sprite CreateLayerShapeSprite(int layerIndex, bool isSelected, bool isHovered = false)
     {
         if (layerShapeSprites == null || layerIndex < 0 || layerIndex >= LayerAccentColors.Length)
             return null;
 
-        int cacheIndex = layerIndex * 2 + (isSelected ? 1 : 0);
+        int cacheIndex = layerIndex * 3 + (isHovered ? 2 : isSelected ? 1 : 0);
         if (layerShapeSprites[cacheIndex] != null)
             return layerShapeSprites[cacheIndex];
 
         Color accent = LayerAccentColors[layerIndex];
+        Color fillColor = isHovered
+            ? new Color(Mathf.Min(1f, accent.r * HoveredLayerColorBoost),
+                Mathf.Min(1f, accent.g * HoveredLayerColorBoost),
+                Mathf.Min(1f, accent.b * HoveredLayerColorBoost), 1f)
+            : accent;
+        fillColor.a = isHovered ? 1f : isSelected ? 0.84f : 0.78f;
         Texture2D texture = new Texture2D(LayerShapeTextureWidth, LayerShapeTextureHeight,
             TextureFormat.RGBA32, false)
         {
-            name = "Layer Hexagon " + layerIndex + (isSelected ? " Selected" : " Inactive"),
+            name = "Layer Hexagon " + layerIndex + (isHovered ? " Hovered" : isSelected ? " Selected" : " Inactive"),
             filterMode = FilterMode.Bilinear,
             wrapMode = TextureWrapMode.Clamp,
             hideFlags = HideFlags.HideAndDontSave
@@ -1111,10 +1120,9 @@ internal static class LayerSelectionHUD
         const float EdgeAntialiasWidth = 1f;
         float slope = 0.5f * LayerShapeTextureWidth / LayerShapeTextureHeight;
         float slantNormal = Mathf.Sqrt(1f + slope * slope);
-        Color fillColor = accent;
-        fillColor.a = isSelected ? 0.84f : 0.78f;
-        Color borderColor = isSelected ? accent : Color.black;
-        borderColor.a = isSelected ? 0.98f : 0.92f;
+
+        Color borderColor = isHovered || isSelected ? accent : Color.black;
+        borderColor.a = isHovered ? 1f : isSelected ? 0.98f : 0.92f;
 
         for (int y = 0; y < LayerShapeTextureHeight; y++)
         {
@@ -1144,17 +1152,56 @@ internal static class LayerSelectionHUD
         Sprite sprite = Sprite.Create(texture,
             new Rect(0f, 0f, LayerShapeTextureWidth, LayerShapeTextureHeight),
             new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-        sprite.name = "Layer Hexagon Sprite " + layerIndex + (isSelected ? " Selected" : " Inactive");
+        sprite.name = "Layer Hexagon Sprite " + layerIndex + (isHovered ? " Hovered" : isSelected ? " Selected" : " Inactive");
         layerShapeSprites[cacheIndex] = sprite;
         return sprite;
     }
 
-    private static Sprite GetLayerShapeSprite(int layerIndex, bool isSelected)
+    private static Sprite GetLayerShapeSprite(int layerIndex, bool isSelected, bool isHovered = false)
     {
-        int cacheIndex = layerIndex * 2 + (isSelected ? 1 : 0);
+        int cacheIndex = layerIndex * 3 + (isHovered ? 2 : isSelected ? 1 : 0);
         return layerShapeSprites != null && cacheIndex >= 0 && cacheIndex < layerShapeSprites.Length
-            ? layerShapeSprites[cacheIndex] ?? CreateLayerShapeSprite(layerIndex, isSelected)
+            ? layerShapeSprites[cacheIndex] ?? CreateLayerShapeSprite(layerIndex, isSelected, isHovered)
             : null;
+    }
+
+    internal static void SetHoveredLayer(int layerIndex)
+    {
+        if (layerIndex < 0 || layerIndex >= LayerAccentColors.Length)
+            return;
+
+        int previouslyHoveredLayerIndex = hoveredLayerIndex;
+        hoveredLayerIndex = layerIndex;
+        if (layerSelectionBackdrop != null)
+            layerSelectionBackdrop.transform.SetAsFirstSibling();
+        if (layerRowsRoot != null && layerRowsRoot.parent != null)
+            layerRowsRoot.parent.SetAsLastSibling();
+        RefreshLayerButtonBackgroundSprite(previouslyHoveredLayerIndex);
+        RefreshLayerButtonBackgroundSprite(layerIndex);
+    }
+
+    internal static void ClearHoveredLayer(int layerIndex)
+    {
+        if (hoveredLayerIndex != layerIndex)
+            return;
+
+        hoveredLayerIndex = -1;
+        RefreshLayerButtonBackgroundSprite(layerIndex);
+    }
+
+    private static void RefreshLayerButtonBackgroundSprite(int layerIndex)
+    {
+        if (layerButtonBackgrounds == null || layerIndex < 0 || layerIndex >= layerButtonBackgrounds.Length)
+            return;
+
+        Image background = layerButtonBackgrounds[layerIndex];
+        if (background == null)
+            return;
+
+        bool isSelected = LayerNumbers[layerIndex] == selectedLayer;
+        Sprite stateSprite = GetLayerShapeSprite(layerIndex, isSelected, hoveredLayerIndex == layerIndex);
+        if (stateSprite != null)
+            background.sprite = stateSprite;
     }
 
     private static Sprite GetBarrierBreachFillSprite()
@@ -1651,7 +1698,7 @@ internal static class LayerSelectionHUD
                 continue;
 
             bool isSelected = LayerNumbers[index] == selectedLayer;
-            Sprite selectedStateSprite = GetLayerShapeSprite(index, isSelected);
+            Sprite selectedStateSprite = GetLayerShapeSprite(index, isSelected, hoveredLayerIndex == index);
             if (selectedStateSprite != null && background.sprite != selectedStateSprite)
                 background.sprite = selectedStateSprite;
             bool hasNoCirculatoryUnits = LayerNumbers[index] == 2 && !hasLivingCirculatoryUnits;
@@ -2149,22 +2196,26 @@ public sealed class LayerSelectionDropdownController : MonoBehaviour
 internal sealed class LayerNameHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     private TextMeshProUGUI layerNameLabel;
+    private int layerIndex;
 
-    internal void Initialize(TextMeshProUGUI label)
+    internal void Initialize(TextMeshProUGUI label, int index)
     {
         layerNameLabel = label;
+        layerIndex = index;
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (layerNameLabel != null)
             layerNameLabel.gameObject.SetActive(true);
+        LayerSelectionHUD.SetHoveredLayer(layerIndex);
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
         if (layerNameLabel != null)
             layerNameLabel.gameObject.SetActive(false);
+        LayerSelectionHUD.ClearHoveredLayer(layerIndex);
     }
 }
 

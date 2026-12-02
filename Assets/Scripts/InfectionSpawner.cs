@@ -1198,6 +1198,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         VoiceLineAudioPlayer.Play(dendriticContainmentCompleteVoiceLine);
         PlayInfectionClearedSfx();
         string infectionName = marker.infection.displayName;
+        ShowPathogenResolution(infectionName, marker.infection.pathogenType, false);
         BeginRemovingInfectionMarker(marker);
         LogWbcSquadMessage($"Adaptive response cleared {infectionName}.", ConsoleLogUI.LogType.Success);
         return true;
@@ -1951,6 +1952,20 @@ public sealed class InfectionSpawner : MonoBehaviour
         adaptiveResponsePopup = FindFirstObjectByType<AdaptiveResponsePopup>();
         if (adaptiveResponsePopup != null && hudCanvas != null)
             adaptiveResponsePopup.Initialize(hudCanvas, promptBannerWellnessGap);
+    }
+
+    private void ShowPathogenResolution(string pathogenName, InfectionPathogenType pathogenType, bool isContained)
+    {
+        if (adaptiveResponsePopup == null)
+            CreateAdaptiveResponsePopup();
+
+        if (adaptiveResponsePopup == null)
+        {
+            Debug.LogWarning("[InfectionSpawner] Cannot show the pathogen resolution message because AdaptiveResponsePopup is unavailable.", this);
+            return;
+        }
+
+        adaptiveResponsePopup.ShowPathogenResolution(pathogenName, pathogenType, isContained);
     }
 
     private void ShowSquadPrompt()
@@ -4351,6 +4366,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         PlayInfectionClearedSfx();
         Debug.Log($"[Resolution] Opsonization cleared {marker.infection.displayName} upon immune-cell arrival.", this);
         LogWbcSquadMessage($"Opsonization: immune cells cleared {marker.infection.displayName}.", ConsoleLogUI.LogType.Success);
+        ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -4739,6 +4755,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         marker.containedResolveDay = marker.containedStartDay + containmentDays;
         SpawnContainedDendriticCell(marker);
         AddLeukocyteSupply(containmentBonus);
+        ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, true);
         LogWbcSquadMessage($"WBC contained {marker.infection.displayName}, but the virus is hiding inside cells. Adaptive response is building.", ConsoleLogUI.LogType.Warning);
         ApplyWellnessGainOnResolve(marker);
     }
@@ -4756,6 +4773,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         marker.containedResolveDay = int.MaxValue;
         SpawnContainedDendriticCell(marker);
         AddLeukocyteSupply(containmentBonus);
+        ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, true);
         LogWbcSquadMessage($"WBC contained {marker.infection.displayName}; only Eosinophils can clear the parasite.", ConsoleLogUI.LogType.Warning);
         ApplyWellnessGainOnResolve(marker);
     }
@@ -4774,6 +4792,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         ApplyWellnessGainOnResolve(marker);
         PlayInfectionClearedSfx();
         LogWbcSquadMessage($"Eosinophils eliminated {marker.infection.displayName}. Parasite infection cleared.", ConsoleLogUI.LogType.Success);
+        ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -4797,6 +4816,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         if (sourceBatch != null)
             sourceBatch.GroupLeader.GetComponent<KillerTCellVoiceLines>()?.PlayViralDestroyed();
         ApplyWellnessGainOnResolve(marker);
+        ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -4817,6 +4837,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         ApplyWellnessGainOnResolve(marker);
         PlayInfectionClearedSfx();
         LogWbcSquadMessage($"Phagocytosis: WBC engulfed {marker.infection.displayName}. Infection cleared.", ConsoleLogUI.LogType.Success);
+        ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -4921,6 +4942,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                     string tutorialInfectionName = marker.infection.displayName;
                     VoiceLineAudioPlayer.Play(dendriticContainmentCompleteVoiceLine);
                     PlayInfectionClearedSfx();
+                    ShowPathogenResolution(tutorialInfectionName, marker.infection.pathogenType, false);
                     BeginRemovingInfectionMarker(marker);
                     LogWbcSquadMessage($"Adaptive response cleared {tutorialInfectionName}.", ConsoleLogUI.LogType.Success);
                 }
@@ -4946,6 +4968,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             }
 
             PlayInfectionClearedSfx();
+            ShowPathogenResolution(infectionName, marker.infection.pathogenType, false);
             BeginRemovingInfectionMarker(marker);
             LogWbcSquadMessage($"Adaptive response cleared {infectionName}.", ConsoleLogUI.LogType.Success);
         }

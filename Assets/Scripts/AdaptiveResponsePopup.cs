@@ -3,13 +3,15 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Displays queued viral adaptive-response resolution messages on the HUD.</summary>
+/// <summary>Displays adaptive-response and pathogen notifications in a compact shared HUD stack.</summary>
 [RequireComponent(typeof(CanvasGroup), typeof(AudioSource))]
 public sealed class AdaptiveResponsePopup : MonoBehaviour
 {
     private const float FadeInDuration = 0.3f;
     private const float HoldDuration = 3f;
     private const float FadeOutDuration = 0.5f;
+    private const float MessageLifetime = FadeInDuration + HoldDuration + FadeOutDuration;
+    private const float StackGap = 8f;
     private const float MinimumWellnessGap = 30f;
     private const float HudSfxVolume = 0.65f;
     private const string BankGothicResourcePath = "BankGothicMediumSDF";
@@ -20,7 +22,7 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
     private const string ParasiteIconResourcePath = "UI/Parasite icon";
     private const float PathogenIconSize = 58f;
     private static readonly Dictionary<InfectionPathogenType, Sprite> PathogenIconCache = new Dictionary<InfectionPathogenType, Sprite>();
-    private static readonly Vector2 PopupSize = new Vector2(700f, 90f);
+    private static readonly Vector2 PopupSize = new Vector2(700f, 72f);
     private static readonly Color BackgroundColor = new Color(0.025f, 0.045f, 0.065f, 0.96f);
     private static readonly Color AccentColor = new Color(0.15f, 0.78f, 0.8f, 1f);
 
@@ -32,10 +34,10 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
     /// <summary>Gets whether any adaptive-response or pathogen message is currently displayed.</summary>
     public static bool IsPopupVisible { get; private set; }
 
-    /// <summary>Gets the configured height of this HUD notification.</summary>
-    public static float PopupHeight => PopupSize.y;
+    /// <summary>Gets the total height occupied by the currently visible notification stack.</summary>
+    public static float PopupHeight { get; private set; }
 
-    /// <summary>Gets whether a pathogen-appearance message is the currently displayed popup.</summary>
+    /// <summary>Gets whether a pathogen-appearance message is currently displayed.</summary>
     public static bool IsPathogenAppearanceVisible { get; private set; }
 
     private sealed class PopupMessage
@@ -45,6 +47,13 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
         public string message;
         public Sprite icon;
         public bool isPathogenAppearance;
+        public float elapsed;
+        public RectTransform rowRect;
+        public CanvasGroup canvasGroup;
+        public TextMeshProUGUI titleLabel;
+        public TextMeshProUGUI subtitleLabel;
+        public TextMeshProUGUI messageLabel;
+        public Image pathogenIconImage;
 
         public PopupMessage(string title, string subtitle)
         {
@@ -62,25 +71,12 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
         public bool IsInlineMessage => !string.IsNullOrEmpty(message);
     }
 
-    private readonly Queue<PopupMessage> pendingMessages = new Queue<PopupMessage>();
+    private readonly List<PopupMessage> visibleMessages = new List<PopupMessage>(2);
     private CanvasGroup popupCanvasGroup;
     private AudioSource audioSource;
-    private TextMeshProUGUI titleLabel;
-    private TextMeshProUGUI subtitleLabel;
-    private TextMeshProUGUI messageLabel;
-    private Image pathogenIconImage;
-    private float animationElapsed;
-    private PopupPhase phase;
+    private RectTransform popupRect;
 
-    private enum PopupPhase
-    {
-        Hidden,
-        FadingIn,
-        Holding,
-        FadingOut
-    }
-
-    /// <summary>Builds the HUD popup, positions it below the wellness bar, and configures its resolve sound.</summary>
+    /// <summary>Builds the HUD popup stack, positions it below the wellness bar, and configures its resolve sound.</summary>
     public void Initialize(Canvas hudCanvas, float wellnessGap)
     {
         if (hudCanvas == null || !(hudCanvas.transform is RectTransform canvasRect))
@@ -88,36 +84,45 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
 
         popupCanvasGroup = GetComponent<CanvasGroup>();
         audioSource = GetComponent<AudioSource>();
-        if (popupCanvasGroup == null || audioSource == null)
+        popupRect = transform as RectTransform;
+        if (popupCanvasGroup == null || audioSource == null || popupRect == null)
             return;
 
         audioSource.playOnAwake = false;
         audioSource.loop = false;
         audioSource.spatialBlend = 0f;
         audioSource.volume = 1f;
-        popupCanvasGroup.alpha = 0f;
+        popupCanvasGroup.alpha = 1f;
         popupCanvasGroup.interactable = false;
         popupCanvasGroup.blocksRaycasts = false;
 
-        RectTransform popupRect = transform as RectTransform;
         popupRect.anchorMin = new Vector2(0.5f, 1f);
         popupRect.anchorMax = new Vector2(0.5f, 1f);
         popupRect.pivot = new Vector2(0.5f, 1f);
-        popupRect.sizeDelta = PopupSize;
+        popupRect.sizeDelta = new Vector2(PopupSize.x, GetStackHeight());
         PositionBelowWellnessBar(popupRect, canvasRect, wellnessGap);
-        CreatePopupVisuals(popupRect);
-        gameObject.SetActive(false);
+        RefreshStackLayout();
     }
 
-    /// <summary>Queues the pathogen appearance message using its matching HUD icon.</summary>
+    /// <summary>Queues a pathogen-appearance message using its matching HUD icon.</summary>
     public void ShowPathogenAppeared(string pathogenName, InfectionPathogenType pathogenType)
     {
-        CameraScript cameraController = FindFirstObjectByType<CameraScript>();
-        if (cameraController == null || cameraController.SelectedLayer != 2)
+        if (!IsCirculatoryLayerSelected())
             return;
 
         string resolvedName = string.IsNullOrWhiteSpace(pathogenName) ? "Pathogen" : pathogenName;
         EnqueuePathogenAppearanceMessage("A " + resolvedName + " has appeared!", LoadPathogenIcon(pathogenType));
+    }
+
+    /// <summary>Queues a pathogen-clearance or containment message in the shared notification stack.</summary>
+    public void ShowPathogenResolution(string pathogenName, InfectionPathogenType pathogenType, bool isContained)
+    {
+        if (!IsCirculatoryLayerSelected())
+            return;
+
+        string resolvedName = string.IsNullOrWhiteSpace(pathogenName) ? "Pathogen" : pathogenName;
+        string resolution = isContained ? "contained" : "cleared";
+        EnqueueMessage(resolvedName + " is " + resolution + "!", LoadPathogenIcon(pathogenType));
     }
 
     /// <summary>Queues the antigen collection message using the same icon-first HUD popup.</summary>
@@ -131,7 +136,7 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
     public void Show(string displayName)
     {
         string resolvedName = string.IsNullOrWhiteSpace(displayName) ? "Viral infection" : displayName;
-        EnqueueMessage("ADAPTIVE RESPONSE CLEARED", $"{resolvedName} resolved by the body. Good work, soldier.");
+        EnqueueMessage(new PopupMessage("ADAPTIVE RESPONSE CLEARED", $"{resolvedName} resolved by the body. Good work, soldier."));
     }
 
     /// <summary>Queues a viral antigen collection message using the shared icon-first HUD popup.</summary>
@@ -140,30 +145,87 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
         ShowAntigenCollected(virusName, InfectionPathogenType.Viral);
     }
 
-    private void EnqueueMessage(string title, string subtitle)
+    private static bool IsCirculatoryLayerSelected()
     {
-        pendingMessages.Enqueue(new PopupMessage(title, subtitle));
-        if (phase == PopupPhase.Hidden)
-            BeginNextPopup();
+        CameraScript cameraController = FindFirstObjectByType<CameraScript>();
+        return cameraController != null && cameraController.SelectedLayer == 2;
+    }
+
+    private void EnqueueMessage(PopupMessage message)
+    {
+        if (visibleMessages.Count >= 2)
+            RemoveMessageAt(0);
+
+        visibleMessages.Add(message);
+        CreatePopupRow(message);
+        RefreshStackLayout();
+        if (resolvedSoundClip != null && audioSource != null)
+            audioSource.PlayOneShot(resolvedSoundClip, HudSfxVolume);
     }
 
     private void EnqueueMessage(string message, Sprite icon)
     {
-        pendingMessages.Enqueue(new PopupMessage(message, icon));
-        if (phase == PopupPhase.Hidden)
-            BeginNextPopup();
+        EnqueueMessage(new PopupMessage(message, icon));
     }
 
     private void EnqueuePathogenAppearanceMessage(string message, Sprite icon)
     {
-        pendingMessages.Enqueue(new PopupMessage(message, icon, true));
-        if (phase == PopupPhase.Hidden)
-            BeginNextPopup();
+        EnqueueMessage(new PopupMessage(message, icon, true));
     }
 
-    private static void SetPopupVisible(bool isVisible)
+    private void RemoveMessageAt(int index)
     {
-        IsPopupVisible = isVisible;
+        PopupMessage message = visibleMessages[index];
+        if (message.rowRect != null)
+        {
+            message.rowRect.gameObject.SetActive(false);
+            Destroy(message.rowRect.gameObject);
+        }
+        visibleMessages.RemoveAt(index);
+    }
+
+    private void RefreshStackLayout()
+    {
+        if (popupRect != null)
+        {
+            popupRect.sizeDelta = new Vector2(PopupSize.x, GetStackHeight());
+            for (int index = 0; index < visibleMessages.Count; index++)
+            {
+                PopupMessage message = visibleMessages[index];
+                if (message.rowRect != null)
+                    message.rowRect.anchoredPosition = new Vector2(0f, -index * (PopupSize.y + StackGap));
+            }
+        }
+
+        bool hasVisibleMessages = visibleMessages.Count > 0;
+        IsPopupVisible = hasVisibleMessages;
+        PopupHeight = hasVisibleMessages ? GetStackHeight() : 0f;
+
+        bool hasPathogenAppearance = false;
+        for (int index = 0; index < visibleMessages.Count; index++)
+        {
+            if (!visibleMessages[index].isPathogenAppearance)
+                continue;
+            hasPathogenAppearance = true;
+            break;
+        }
+        SetPathogenAppearanceVisible(hasPathogenAppearance);
+
+        if (hasVisibleMessages)
+        {
+            if (!gameObject.activeSelf)
+                gameObject.SetActive(true);
+        }
+        else if (gameObject.activeSelf)
+        {
+            gameObject.SetActive(false);
+        }
+    }
+
+    private float GetStackHeight()
+    {
+        int rowCount = Mathf.Min(2, visibleMessages.Count);
+        return rowCount == 0 ? 0f : rowCount * PopupSize.y + (rowCount - 1) * StackGap;
     }
 
     private static void SetPathogenAppearanceVisible(bool isVisible)
@@ -177,7 +239,8 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
 
     private void OnDisable()
     {
-        SetPopupVisible(false);
+        IsPopupVisible = false;
+        PopupHeight = 0f;
         SetPathogenAppearanceVisible(false);
     }
 
@@ -217,94 +280,55 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
 
     private void Update()
     {
-        if (phase == PopupPhase.Hidden || popupCanvasGroup == null)
+        if (visibleMessages.Count == 0 || popupCanvasGroup == null)
             return;
 
-        animationElapsed += Time.unscaledDeltaTime;
-        switch (phase)
+        bool stackChanged = false;
+        for (int index = visibleMessages.Count - 1; index >= 0; index--)
         {
-            case PopupPhase.FadingIn:
-                popupCanvasGroup.alpha = Mathf.Clamp01(animationElapsed / FadeInDuration);
-                if (animationElapsed >= FadeInDuration)
-                {
-                    phase = PopupPhase.Holding;
-                    animationElapsed = 0f;
-                }
-                break;
-            case PopupPhase.Holding:
-                popupCanvasGroup.alpha = 1f;
-                if (animationElapsed >= HoldDuration)
-                {
-                    phase = PopupPhase.FadingOut;
-                    animationElapsed = 0f;
-                }
-                break;
-            case PopupPhase.FadingOut:
-                popupCanvasGroup.alpha = 1f - Mathf.Clamp01(animationElapsed / FadeOutDuration);
-                if (animationElapsed >= FadeOutDuration)
-                {
-                    popupCanvasGroup.alpha = 0f;
-                    phase = PopupPhase.Hidden;
-                    BeginNextPopup();
-                }
-                break;
+            PopupMessage message = visibleMessages[index];
+            message.elapsed += Time.unscaledDeltaTime;
+            if (message.elapsed >= MessageLifetime)
+            {
+                RemoveMessageAt(index);
+                stackChanged = true;
+                continue;
+            }
+
+            float timeRemaining = MessageLifetime - message.elapsed;
+            if (message.elapsed < FadeInDuration)
+                message.canvasGroup.alpha = message.elapsed / FadeInDuration;
+            else if (timeRemaining < FadeOutDuration)
+                message.canvasGroup.alpha = timeRemaining / FadeOutDuration;
+            else
+                message.canvasGroup.alpha = 1f;
         }
+
+        if (stackChanged)
+            RefreshStackLayout();
     }
 
-    private void BeginNextPopup()
+    private void CreatePopupRow(PopupMessage message)
     {
-        if (pendingMessages.Count == 0)
-        {
-            phase = PopupPhase.Hidden;
-            SetPopupVisible(false);
-            SetPathogenAppearanceVisible(false);
-            if (gameObject.activeSelf)
-                gameObject.SetActive(false);
-            return;
-        }
+        GameObject rowObject = new GameObject("Notification Card",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
+        rowObject.transform.SetParent(transform, false);
+        message.rowRect = rowObject.GetComponent<RectTransform>();
+        message.rowRect.anchorMin = new Vector2(0.5f, 1f);
+        message.rowRect.anchorMax = new Vector2(0.5f, 1f);
+        message.rowRect.pivot = new Vector2(0.5f, 1f);
+        message.rowRect.sizeDelta = PopupSize;
+        message.canvasGroup = rowObject.GetComponent<CanvasGroup>();
+        message.canvasGroup.alpha = 0f;
+        message.canvasGroup.interactable = false;
+        message.canvasGroup.blocksRaycasts = false;
 
-        PopupMessage message = pendingMessages.Dequeue();
-        SetPopupVisible(true);
-        SetPathogenAppearanceVisible(message.isPathogenAppearance);
-        bool showInlineMessage = message.IsInlineMessage;
-        titleLabel.gameObject.SetActive(!showInlineMessage);
-        subtitleLabel.gameObject.SetActive(!showInlineMessage);
-        messageLabel.gameObject.SetActive(showInlineMessage);
-        pathogenIconImage.gameObject.SetActive(showInlineMessage && message.icon != null);
-        if (showInlineMessage)
-        {
-            messageLabel.text = message.message;
-            pathogenIconImage.sprite = message.icon;
-        }
-        else
-        {
-            titleLabel.text = message.title;
-            subtitleLabel.text = message.subtitle;
-        }
-        popupCanvasGroup.alpha = 0f;
-        animationElapsed = 0f;
-        phase = PopupPhase.FadingIn;
-        if (!gameObject.activeSelf)
-            gameObject.SetActive(true);
-        if (resolvedSoundClip != null && audioSource != null)
-            audioSource.PlayOneShot(resolvedSoundClip, HudSfxVolume);
-    }
-
-    private void CreatePopupVisuals(RectTransform popupRect)
-    {
-        GameObject backgroundObject = new GameObject("Background", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        backgroundObject.transform.SetParent(transform, false);
-        RectTransform backgroundRect = backgroundObject.GetComponent<RectTransform>();
-        backgroundRect.anchorMin = Vector2.zero;
-        backgroundRect.anchorMax = Vector2.one;
-        backgroundRect.offsetMin = Vector2.zero;
-        backgroundRect.offsetMax = Vector2.zero;
-        Image backgroundImage = backgroundObject.GetComponent<Image>();
+        Image backgroundImage = rowObject.GetComponent<Image>();
         backgroundImage.color = BackgroundColor;
         backgroundImage.raycastTarget = false;
 
         GameObject accentObject = new GameObject("Cyan Accent", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        accentObject.transform.SetParent(transform, false);
+        accentObject.transform.SetParent(message.rowRect, false);
         RectTransform accentRect = accentObject.GetComponent<RectTransform>();
         accentRect.anchorMin = new Vector2(0f, 0f);
         accentRect.anchorMax = new Vector2(0f, 1f);
@@ -315,40 +339,54 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
         accentImage.color = AccentColor;
         accentImage.raycastTarget = false;
 
-        titleLabel = CreateLabel("Title", new Vector2(0f, 0.5f), Vector2.one,
+        message.titleLabel = CreateLabel(message.rowRect, "Title", new Vector2(0f, 0.5f), Vector2.one,
             new Vector2(18f, 0f), new Vector2(-14f, -4f), 18f, FontStyles.Bold, AccentColor,
             TextAlignmentOptions.MidlineLeft, false);
-        subtitleLabel = CreateLabel("Subtitle", Vector2.zero, new Vector2(1f, 0.5f),
+        message.subtitleLabel = CreateLabel(message.rowRect, "Subtitle", Vector2.zero, new Vector2(1f, 0.5f),
             new Vector2(18f, 4f), new Vector2(-14f, 0f), 14f, FontStyles.Normal, Color.white,
             TextAlignmentOptions.MidlineLeft, true);
-        subtitleLabel.gameObject.SetActive(false);
 
         GameObject pathogenIconObject = new GameObject("Pathogen Icon", typeof(RectTransform),
             typeof(CanvasRenderer), typeof(Image));
-        pathogenIconObject.transform.SetParent(transform, false);
+        pathogenIconObject.transform.SetParent(message.rowRect, false);
         RectTransform pathogenIconRect = pathogenIconObject.GetComponent<RectTransform>();
         pathogenIconRect.anchorMin = new Vector2(0f, 0.5f);
         pathogenIconRect.anchorMax = new Vector2(0f, 0.5f);
         pathogenIconRect.pivot = new Vector2(0f, 0.5f);
         pathogenIconRect.anchoredPosition = new Vector2(18f, 0f);
         pathogenIconRect.sizeDelta = new Vector2(PathogenIconSize, PathogenIconSize);
-        pathogenIconImage = pathogenIconObject.GetComponent<Image>();
-        pathogenIconImage.preserveAspect = true;
-        pathogenIconImage.raycastTarget = false;
-        pathogenIconObject.SetActive(false);
+        message.pathogenIconImage = pathogenIconObject.GetComponent<Image>();
+        message.pathogenIconImage.preserveAspect = true;
+        message.pathogenIconImage.raycastTarget = false;
 
-        messageLabel = CreateLabel("Pathogen Message", Vector2.zero, Vector2.one,
+        message.messageLabel = CreateLabel(message.rowRect, "Pathogen Message", Vector2.zero, Vector2.one,
             new Vector2(92f, 0f), new Vector2(-18f, 0f), 20f, FontStyles.Bold, Color.white,
             TextAlignmentOptions.MidlineLeft, false);
-        messageLabel.gameObject.SetActive(false);
+
+        bool showInlineMessage = message.IsInlineMessage;
+        message.titleLabel.gameObject.SetActive(!showInlineMessage);
+        message.subtitleLabel.gameObject.SetActive(!showInlineMessage);
+        message.messageLabel.gameObject.SetActive(showInlineMessage);
+        pathogenIconObject.SetActive(showInlineMessage && message.icon != null);
+        if (showInlineMessage)
+        {
+            message.messageLabel.text = message.message;
+            message.pathogenIconImage.sprite = message.icon;
+        }
+        else
+        {
+            message.titleLabel.text = message.title;
+            message.subtitleLabel.text = message.subtitle;
+        }
     }
 
-    private TextMeshProUGUI CreateLabel(string objectName, Vector2 anchorMin, Vector2 anchorMax,
+    private TextMeshProUGUI CreateLabel(RectTransform parent, string objectName, Vector2 anchorMin, Vector2 anchorMax,
         Vector2 offsetMin, Vector2 offsetMax, float fontSize, FontStyles fontStyle, Color color,
         TextAlignmentOptions alignment, bool wrap)
     {
-        GameObject labelObject = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        labelObject.transform.SetParent(transform, false);
+        GameObject labelObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(parent, false);
         RectTransform labelRect = labelObject.GetComponent<RectTransform>();
         labelRect.anchorMin = anchorMin;
         labelRect.anchorMax = anchorMax;

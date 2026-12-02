@@ -15,10 +15,10 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
     private const string FontResourcePath = "BankGothicMediumSDF";
     private const int VideoTextureWidth = 1280;
     private const int VideoTextureHeight = 720;
-    private const float MaximumPanelWidth = 900f;
-    private const float MaximumPanelHeight = 620f;
-    private const float PanelWidthFraction = 0.62f;
-    private const float PanelHeightFraction = 0.72f;
+    private const float MaximumPanelWidth = 1280f;
+    private const float MaximumPanelHeight = 820f;
+    private const float PanelWidthFraction = 0.78f;
+    private const float PanelHeightFraction = 0.82f;
     private const float PanelContentPadding = 48f;
     private const float NonVideoPanelHeight = 176f;
     private const float HeaderHeight = 42f;
@@ -28,8 +28,7 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
     private const float VideoHeaderGap = 12f;
     private const float OverlayDimAlpha = 0.72f;
     private static readonly Color OverlayDimColor = new Color(0.002f, 0.012f, 0.022f, OverlayDimAlpha);
-    private static readonly Color CyanPanelColor = new Color(0.015f, 0.36f, 0.42f, 0.98f);
-    private static readonly Color CyanAccentColor = new Color(0.16f, 0.96f, 1f, 1f);
+    private static readonly Color HeaderColor = Color.white;
     private static readonly Color DarkControlColor = new Color(0.005f, 0.035f, 0.05f, 1f);
     private static readonly Color FocusButtonColor = new Color(0.025f, 0.84f, 0.94f, 1f);
     private static readonly Color FocusButtonPulseColor = new Color(0.18f, 0.98f, 1f, 1f);
@@ -132,6 +131,10 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
             return;
         }
 
+        Transform existingPopupRoot = canvasRect.Find(PopupRootObjectName);
+        if (existingPopupRoot != null)
+            Destroy(existingPopupRoot.gameObject);
+
         overlayRoot = new GameObject(PopupRootObjectName,
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         overlayRoot.transform.SetParent(transform, false);
@@ -145,29 +148,17 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
         dimImage.color = OverlayDimColor;
         dimImage.raycastTarget = true;
 
-        GameObject panelObject = CreateUiObject("Cyan Wound Alert Panel", overlayRoot.transform, true);
+        GameObject panelObject = CreateUiObject("Wound Alert Panel", overlayRoot.transform, false);
         panelRect = panelObject.GetComponent<RectTransform>();
-        Image panelImage = panelObject.GetComponent<Image>();
-        panelImage.color = CyanPanelColor;
-        panelImage.raycastTarget = false;
-        Outline panelOutline = panelObject.AddComponent<Outline>();
-        panelOutline.effectColor = CyanAccentColor;
-        panelOutline.effectDistance = new Vector2(3f, -3f);
 
         TextMeshProUGUI header = CreateText("Wound Alert Header", panelRect,
-            "WOUND BREACH DETECTED", 30f, CyanAccentColor, TextAlignmentOptions.Center);
+            "WOUND BREACH DETECTED", 30f, HeaderColor, TextAlignmentOptions.Center);
         header.rectTransform.anchorMin = new Vector2(0.5f, 1f);
         header.rectTransform.anchorMax = new Vector2(0.5f, 1f);
         header.rectTransform.pivot = new Vector2(0.5f, 1f);
 
-        GameObject videoFrameObject = CreateUiObject("Wound Breach Video Frame", panelRect, true);
+        GameObject videoFrameObject = CreateUiObject("Wound Breach Video Frame", panelRect, false);
         videoRect = videoFrameObject.GetComponent<RectTransform>();
-        Image videoFrame = videoFrameObject.GetComponent<Image>();
-        videoFrame.color = DarkControlColor;
-        videoFrame.raycastTarget = false;
-        Outline videoOutline = videoFrameObject.AddComponent<Outline>();
-        videoOutline.effectColor = CyanAccentColor;
-        videoOutline.effectDistance = new Vector2(2f, -2f);
 
         GameObject videoImageObject = CreateUiObject("Wound Breach Video", videoRect, false);
         RectTransform videoImageRect = videoImageObject.GetComponent<RectTransform>();

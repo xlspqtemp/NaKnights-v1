@@ -10,11 +10,13 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const string LayerIconResourcePath = "UI/Layer selection icon";
     private const string SnapshotIconResourcePath = "UI/Human snapshot icon button";
     private const string ConsoleIconResourcePath = "UI/Console icon";
+    private const string CodexIconResourcePath = "UI/Codex button icon";
     private const string LayerIconObjectName = "LayerSelectionIcon";
     private const string QteBadgeObjectName = "ActiveQTEBadge";
     private const string EventCountBadgeObjectName = "RunRandomEventCountBadge";
     private const string SnapshotButtonObjectName = "HumanSnapshotIconButton";
     private const string ConsoleButtonObjectName = "ConsoleLogIconButton";
+    private const string CodexIconObjectName = "CodexIcon";
     private const string SnapshotContainerResourcePath = "UI/Human snapshot container fixed";
     private const string SnapshotCloseButtonObjectName = "HumanSnapshotCloseButton";
     private const float SnapshotWidth = 380f;
@@ -69,6 +71,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private Button closeButton;
     private Button snapshotIconButton;
     private Button consoleIconButton;
+    private RectTransform codexIconRect;
     private Button layerSelectionButton;
     private Image qteBadgeBackground;
     private TextMeshProUGUI qteBadgeLabel;
@@ -161,12 +164,14 @@ public sealed class HudLeftControlRail : MonoBehaviour
 
         snapshotIconButton = CreateIconButton(SnapshotButtonObjectName, SnapshotIconResourcePath, ToggleSnapshot);
         consoleIconButton = CreateIconButton(ConsoleButtonObjectName, ConsoleIconResourcePath, ToggleConsole);
+        codexIconRect = CreateHoverIcon(CodexIconObjectName, CodexIconResourcePath);
         CreateRunEventCountBadge();
         CreateSnapshotStatusReadouts();
         RefreshSnapshotStatusReadouts();
         AddHoverTooltip(layerToggleRect.gameObject, "Layer Selection");
         AddHoverTooltip(snapshotIconButton.gameObject, "Human Snapshot");
         AddHoverTooltip(consoleIconButton.gameObject, "Console");
+        AddHoverTooltip(codexIconRect.gameObject, "codex");
 
         snapshotRect.SetAsLastSibling();
         panelsAvailable = false;
@@ -617,6 +622,28 @@ public sealed class HudLeftControlRail : MonoBehaviour
         return qteBadgeSprite;
     }
 
+    private RectTransform CreateHoverIcon(string objectName, string resourcePath)
+    {
+        Transform existingIcon = canvasRect.Find(objectName);
+        if (existingIcon != null)
+            Destroy(existingIcon.gameObject);
+
+        GameObject iconObject = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        iconObject.transform.SetParent(canvasRect, false);
+        RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+        iconRect.sizeDelta = new Vector2(IconButtonSize, IconButtonSize);
+
+        Image iconImage = iconObject.GetComponent<Image>();
+        iconImage.sprite = LoadIconSprite(resourcePath);
+        iconImage.color = Color.white;
+        iconImage.preserveAspect = true;
+        iconImage.raycastTarget = true;
+        if (iconImage.sprite == null)
+            Debug.LogWarning("HUD icon resource was not found: " + resourcePath);
+
+        return iconRect;
+    }
+
     private Button CreateIconButton(string objectName, string resourcePath, UnityEngine.Events.UnityAction onClick)
     {
         Transform existingButton = canvasRect.Find(objectName);
@@ -737,6 +764,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
 
         PositionRailButton(snapshotIconButton, leftMargin, railTop + RailItemSpacing);
         PositionRailButton(consoleIconButton, leftMargin, railTop + RailItemSpacing * 2f);
+        PositionRailElement(codexIconRect, leftMargin, railTop + RailItemSpacing * 3f);
 
         snapshotRect.anchorMin = new Vector2(0f, 1f);
         snapshotRect.anchorMax = new Vector2(0f, 1f);
@@ -810,15 +838,20 @@ public sealed class HudLeftControlRail : MonoBehaviour
 
     private static void PositionRailButton(Button button, float left, float top)
     {
-        if (button == null)
+        if (button != null)
+            PositionRailElement(button.transform as RectTransform, left, top);
+    }
+
+    private static void PositionRailElement(RectTransform itemRect, float left, float top)
+    {
+        if (itemRect == null)
             return;
 
-        RectTransform buttonRect = button.transform as RectTransform;
-        buttonRect.anchorMin = new Vector2(0f, 1f);
-        buttonRect.anchorMax = new Vector2(0f, 1f);
-        buttonRect.pivot = new Vector2(0f, 1f);
-        buttonRect.anchoredPosition = new Vector2(left, -top);
-        buttonRect.sizeDelta = new Vector2(IconButtonSize, IconButtonSize);
+        itemRect.anchorMin = new Vector2(0f, 1f);
+        itemRect.anchorMax = new Vector2(0f, 1f);
+        itemRect.pivot = new Vector2(0f, 1f);
+        itemRect.anchoredPosition = new Vector2(left, -top);
+        itemRect.sizeDelta = new Vector2(IconButtonSize, IconButtonSize);
     }
 
     private void ToggleSnapshot()
