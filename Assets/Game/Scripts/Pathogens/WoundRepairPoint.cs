@@ -1051,6 +1051,10 @@ public sealed class WoundRepairPoint : MonoBehaviour
     }
     private void CompleteRepair()
     {
+        if (!isBreached || !isRepairing || repairProgress < 100f)
+            return;
+
+        bool completedRepairQte = breachTriggersQte && isRepairing && repairProgress >= 100f;
         WoundBreachQtePopupUI.HideFor(this);
         isBreached = false;
         isRepairing = false;
@@ -1081,7 +1085,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
         }
 
         QTETracker.Unregister(QTETracker.CirculatoryLayerIndex, wellnessEventKey);
-        if (breachTriggersQte)
+        if (completedRepairQte)
         {
             RunStats.RecordWoundRepairSuccess();
             CodexProgress.RecordWoundRepairQteCompleted(transform.position);

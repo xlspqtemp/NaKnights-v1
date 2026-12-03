@@ -639,7 +639,13 @@ public static class CodexProgress
             return;
 
         EnsureLoaded();
-        if (physicalBarriersConceptCardPending || physicalBarriersConceptCardUnlocked)
+        if (physicalBarriersConceptCardUnlocked)
+            return;
+
+        bool discoveryChanged = !physicalBarriersConceptCardPending ||
+            physicalBarriersConceptCardLayerNumber != layerNumber ||
+            (physicalBarriersConceptCardWorldPosition - worldPosition).sqrMagnitude > 0.01f;
+        if (!discoveryChanged)
             return;
 
         physicalBarriersConceptCardPending = true;

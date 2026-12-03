@@ -834,12 +834,21 @@ public sealed class CodexScreenUI : MonoBehaviour
         ShowConceptCardModal(conceptCardId, true);
     }
 
+    private Camera GetConceptCardProjectionCamera()
+    {
+        if (cameraController == null)
+            cameraController = FindFirstObjectByType<CameraScript>();
+
+        Camera layerCamera = cameraController != null ? cameraController.GetComponentInChildren<Camera>() : null;
+        return layerCamera != null ? layerCamera : Camera.main;
+    }
+
     private void UpdateFloatingConceptCardPosition(FloatingConceptCard card)
     {
         if (card == null || card.IconRect == null || card.GlowRect == null || canvasRect == null)
             return;
 
-        Camera targetCamera = Camera.main;
+        Camera targetCamera = GetConceptCardProjectionCamera();
         if (targetCamera == null)
         {
             card.IconRect.anchoredPosition = Vector2.zero;

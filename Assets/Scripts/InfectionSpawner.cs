@@ -4112,7 +4112,8 @@ public sealed class InfectionSpawner : MonoBehaviour
                     agent.isStopped = true;
                 }
 
-                if (TryApplyCombatHit(member, nearestPathogen, memberHealth, attackDamage, stats.attackIntervalSeconds))
+                if (TryApplyCombatHit(member, nearestPathogen, memberHealth,
+                    marker.isTagged ? float.MaxValue : attackDamage, stats.attackIntervalSeconds))
                 {
                     marker.waveIndicatorUnlocked = true;
                     if (macrophage != null)
@@ -6251,6 +6252,9 @@ public sealed class InfectionSpawner : MonoBehaviour
             marker.threatVisuals.Add(visual);
             spawnedCount++;
         }
+
+        if (marker.isTagged && spawnedCount > 0)
+            ApplyTaggedPathogenVisuals(marker);
 
         return spawnedCount;
     }
