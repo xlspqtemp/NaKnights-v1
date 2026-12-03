@@ -404,6 +404,9 @@ public class WellnessManager : MonoBehaviour
     private void Update()
     {
         UpdateCriticalWellnessOverlay();
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (!bacteremiaIsActive || runHasEnded)
             return;
 
@@ -707,6 +710,9 @@ public class WellnessManager : MonoBehaviour
 
     private void HandleRandomEventTriggered(RandomEventData eventData)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (!applyRandomEventWellnessEffects || eventData == null || runHasEnded)
             return;
 
@@ -745,6 +751,9 @@ public class WellnessManager : MonoBehaviour
 
     private void HandleDayAdvanced(int currentDay)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (runHasEnded || finalDayWasEvaluated || dayCounter == null)
             return;
 
@@ -758,6 +767,9 @@ public class WellnessManager : MonoBehaviour
 
     private void EvaluateFinalWellness()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EndRun(currentWellness >= RequiredWinWellness
             ? WellnessRunResult.Win
             : WellnessRunResult.Loss);
@@ -832,6 +844,9 @@ public class WellnessManager : MonoBehaviour
 
     private void EndRun(WellnessRunResult result)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (runHasEnded)
             return;
 

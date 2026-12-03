@@ -356,7 +356,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
 
     private void HandleRandomEventTriggered(RandomEventData eventData)
     {
-        if (eventData == null)
+        if (eventData == null || TutorialConfig.IsTutorialModeActive)
         {
             return;
         }
@@ -517,7 +517,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
 
     private void ShowBreach(string eventKey, bool triggersQte)
     {
-        if (isBreached || floatingCanvas == null)
+        if (TutorialConfig.IsTutorialModeActive || isBreached || floatingCanvas == null)
         {
             return;
         }

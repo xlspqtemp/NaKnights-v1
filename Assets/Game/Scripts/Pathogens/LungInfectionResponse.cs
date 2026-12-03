@@ -141,6 +141,11 @@ public sealed class LungInfectionResponse : MonoBehaviour
     /// <param name="eventKey">The wellness event occurrence associated with the contaminated air, if any.</param>
     public void RegisterInfiltration(string eventKey)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+        {
+            return;
+        }
+
         infiltrationCount++;
         if (!string.IsNullOrWhiteSpace(eventKey))
         {

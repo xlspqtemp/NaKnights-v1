@@ -167,6 +167,9 @@ public static class RunPersistence
     /// <summary>Checks that the on-disk snapshot is supported, valid, and unfinished.</summary>
     public static bool HasValidUnfinishedRun()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return false;
+
         RunSaveData save = ReadValidSave();
         return save != null && save.unfinished;
     }
@@ -174,6 +177,9 @@ public static class RunPersistence
     /// <summary>Deletes any previous run and associates subsequent gameplay with the selected difficulty.</summary>
     public static void BeginNewRun(int difficultyIndex)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         DeleteSave();
         pendingRestore = null;
         restoreInProgress = false;
@@ -184,6 +190,9 @@ public static class RunPersistence
     /// <summary>Queues a valid saved run for safe restoration into the game scene.</summary>
     public static bool RequestContinue()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return false;
+
         RunSaveData save = ReadValidSave();
         if (save == null || !save.unfinished)
             return false;
@@ -197,14 +206,20 @@ public static class RunPersistence
     /// <summary>Creates or reuses the scene's autosaver without requiring a serialized scene object.</summary>
     public static void EnsureAutosaver(DayCounterUI dayCounter)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (autosaver == null && dayCounter != null)
             autosaver = dayCounter.GetComponent<RunAutosaver>() ?? dayCounter.gameObject.AddComponent<RunAutosaver>();
     }
 
     internal static IEnumerator RestoreAfterSceneStart()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            yield break;
+
         yield return null;
-        if (!IsRestorePending)
+        if (TutorialConfig.IsTutorialModeActive || !IsRestorePending)
             yield break;
 
         RunSaveData save = pendingRestore;
@@ -247,7 +262,7 @@ public static class RunPersistence
     /// <summary>Captures and atomically writes the current unfinished run.</summary>
     public static void SaveActiveRun()
     {
-        if (restoreInProgress || pendingRestore != null)
+        if (TutorialConfig.IsTutorialModeActive || restoreInProgress || pendingRestore != null)
             return;
 
         WellnessManager wellness = UnityEngine.Object.FindFirstObjectByType<WellnessManager>();
@@ -314,6 +329,9 @@ public static class RunPersistence
     /// <summary>Clears the active-save eligibility when a run ends.</summary>
     public static void ClearActiveSave()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         pendingRestore = null;
         restoreInProgress = false;
         DeleteSave();
@@ -322,6 +340,9 @@ public static class RunPersistence
 
     internal static void TickAutosave(float deltaTime)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         autosaveTimer += deltaTime;
         if (autosaveTimer < AutosaveIntervalSeconds)
             return;
@@ -359,6 +380,9 @@ public static class RunPersistence
 
     private static void DeleteSave()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         string path = GetSavePath();
         foreach (string candidate in new[] { path, path + ".tmp", path + ".bak" })
         {
@@ -387,22 +411,29 @@ public sealed class RunAutosaver : MonoBehaviour
 {
     private void Start()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         StartCoroutine(RunPersistence.RestoreAfterSceneStart());
     }
 
     private void Update()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         RunPersistence.TickAutosave(Time.unscaledDeltaTime);
     }
 
     private void OnApplicationPause(bool paused)
     {
-        if (paused)
+        if (paused && !TutorialConfig.IsTutorialModeActive)
             RunPersistence.SaveActiveRun();
     }
 
     private void OnApplicationQuit()
     {
-        RunPersistence.SaveActiveRun();
+        if (!TutorialConfig.IsTutorialModeActive)
+            RunPersistence.SaveActiveRun();
     }
 }

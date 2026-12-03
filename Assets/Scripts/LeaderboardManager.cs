@@ -155,17 +155,26 @@ public class LeaderboardManager : MonoBehaviour
     /// <summary>Submits the final rating once for an eligible account-backed run.</summary>
     public void SubmitWinningScore(float finalWellness, Action<string> onStatus)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         SubmitRunRating(onStatus);
     }
 
     /// <summary>Submits the final rating for a lost run.</summary>
     private void SubmitLostRunRating()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         SubmitRunRating(null);
     }
 
     private void SubmitRunRating(Action<string> onStatus)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (scoreSubmissionAttempted)
         {
             Debug.LogWarning("[LEADERBOARD] Duplicate run-rating submission was blocked.");
@@ -290,6 +299,9 @@ public class LeaderboardManager : MonoBehaviour
 
     private static void HandleLostRun(WellnessRunResult result)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         WellnessManager activeWellnessManager = subscribedWellnessManager;
         if (activeWellnessManager == null)
             return;

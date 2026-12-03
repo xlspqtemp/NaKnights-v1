@@ -70,6 +70,9 @@ public sealed class RunResultScreen : MonoBehaviour
     /// <summary>Creates the result screen prefab instance and shows the calculated run rating.</summary>
     public static void Show(WellnessManager wellnessManager, WellnessRunResult runResult)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (wellnessManager == null)
         {
             Debug.LogWarning("[RunResultScreen] Cannot show results without a WellnessManager.");

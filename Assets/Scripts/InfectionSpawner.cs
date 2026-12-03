@@ -1276,6 +1276,9 @@ public sealed class InfectionSpawner : MonoBehaviour
     /// <summary>Spawns a Staph infection, falling back to Strep, at the supplied world position.</summary>
     public InfectionMarker ForceSpawnWoundBacterialInfection(Vector3 worldPosition)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return null;
+
         if (activeInfectionMarkers.Count >= maxActiveInfections)
         {
             Debug.LogWarning("[InfectionSpawner] Cannot spawn a wound infection because the active infection cap has been reached.", this);
@@ -5346,6 +5349,9 @@ public sealed class InfectionSpawner : MonoBehaviour
 
     private void HandleDayAdvanced(int currentDay)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         infectionSpawnDay = currentDay;
         infectionsSpawnedToday = 0;
         UpdateContainedInfections(currentDay);
@@ -5354,6 +5360,9 @@ public sealed class InfectionSpawner : MonoBehaviour
 
     private void HandleHourAdvanced(int currentDay, int currentHour)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (!infectionSpawnTimerInitialized)
             ResetInfectionSpawnTimer();
 

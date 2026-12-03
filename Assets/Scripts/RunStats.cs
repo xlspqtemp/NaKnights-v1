@@ -112,6 +112,9 @@ public sealed class RunStats : MonoBehaviour
     /// <summary>Returns a detached snapshot of the recorded run values.</summary>
     public RatingSnapshot GetRatingSnapshot()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return null;
+
         InitializeRunClock();
         RatingSnapshot snapshot = new RatingSnapshot
         {
@@ -207,7 +210,7 @@ public sealed class RunStats : MonoBehaviour
 
     private void Start()
     {
-        if (instance != this || RunPersistence.IsRestorePending)
+        if (TutorialConfig.IsTutorialModeActive || instance != this || RunPersistence.IsRestorePending)
             return;
 
         InitializeRunClock();
@@ -251,7 +254,7 @@ public sealed class RunStats : MonoBehaviour
 
     private void Update()
     {
-        if (!runStarted || runEnded)
+        if (TutorialConfig.IsTutorialModeActive || !runStarted || runEnded)
             return;
 
         float gameDelta = GameplaySpeed.DeltaTime;
@@ -277,7 +280,7 @@ public sealed class RunStats : MonoBehaviour
     /// <summary>Records a successfully created infection marker and its game-clock spawn time.</summary>
     public static void RecordInfectionSpawn(InfectionSpawner.InfectionMarker marker)
     {
-        if (instance == null || marker == null || marker.infection == null)
+        if (TutorialConfig.IsTutorialModeActive || instance == null || marker == null || marker.infection == null)
             return;
 
         if (string.IsNullOrWhiteSpace(marker.stableId))
@@ -313,7 +316,7 @@ public sealed class RunStats : MonoBehaviour
     public static void RecordDeployment(string unitType, InfectionSpawner.InfectionMarker marker, IEnumerable<GameObject> units)
     {
         CodexProgress.RecordSuccessfulCellDeployment(unitType, marker);
-        if (instance == null)
+        if (TutorialConfig.IsTutorialModeActive || instance == null)
             return;
 
         if (marker != null && marker.infection != null)
@@ -357,7 +360,7 @@ public sealed class RunStats : MonoBehaviour
     /// <summary>Updates the unresolved-day count when the existing daily infection pass increments it.</summary>
     public static void RecordUnresolvedDay(InfectionSpawner.InfectionMarker marker)
     {
-        if (instance == null || marker == null)
+        if (TutorialConfig.IsTutorialModeActive || instance == null || marker == null)
             return;
         RecordInfectionSpawn(marker);
         if (instance.infectionRecords.TryGetValue(marker, out InfectionRecord record))
@@ -366,7 +369,7 @@ public sealed class RunStats : MonoBehaviour
 
     public static void RecordInfectionRemoved(InfectionSpawner.InfectionMarker marker, bool resolved)
     {
-        if (instance == null || marker == null)
+        if (TutorialConfig.IsTutorialModeActive || instance == null || marker == null)
             return;
         RecordInfectionSpawn(marker);
         if (instance.infectionRecords.TryGetValue(marker, out InfectionRecord record))
@@ -379,26 +382,29 @@ public sealed class RunStats : MonoBehaviour
     /// <summary>Records one accepted wound repair QTE attempt.</summary>
     public static void RecordWoundRepairAttempt()
     {
-        if (instance != null && !instance.runEnded)
+        if (!TutorialConfig.IsTutorialModeActive && instance != null && !instance.runEnded)
             instance.run.woundRepairQteAttempts++;
     }
 
     /// <summary>Records one completed wound repair QTE.</summary>
     public static void RecordWoundRepairSuccess()
     {
-        if (instance != null && !instance.runEnded)
+        if (!TutorialConfig.IsTutorialModeActive && instance != null && !instance.runEnded)
             instance.run.woundRepairQteSuccesses++;
     }
 
     /// <summary>Records one completed lung repair QTE.</summary>
     public static void RecordLungRepairSuccess()
     {
-        if (instance != null && !instance.runEnded)
+        if (!TutorialConfig.IsTutorialModeActive && instance != null && !instance.runEnded)
             instance.run.lungRepairQteSuccesses++;
     }
     /// <summary>Serializes the telemetry needed to continue calculating the final rating.</summary>
     public string CaptureRunState(RunSaveData save)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return null;
+
         InitializeRunClock();
         RefreshBarrierFractions();
         run.daysSurvived = Mathf.Max(0f, (GetGameTimeMinutes() - runStartGameMinutes) / MinutesPerGameDay);
@@ -410,7 +416,7 @@ public sealed class RunStats : MonoBehaviour
     /// <summary>Restores telemetry and reconnects saved infections to their existing records.</summary>
     public void RestoreRunState(string runJson, RunSaveData save, InfectionSpawner infectionSpawner)
     {
-        if (string.IsNullOrWhiteSpace(runJson))
+        if (TutorialConfig.IsTutorialModeActive || string.IsNullOrWhiteSpace(runJson))
             return;
 
         RunRecord restoredRun = JsonUtility.FromJson<RunRecord>(runJson);
@@ -474,14 +480,14 @@ public sealed class RunStats : MonoBehaviour
     /// <summary>Records the amount actually subtracted from the current supply balance.</summary>
     public static void RecordSupplySpent(float amount)
     {
-        if (instance != null && !instance.runEnded && amount > 0f)
+        if (!TutorialConfig.IsTutorialModeActive && instance != null && !instance.runEnded && amount > 0f)
             instance.run.supplySpent += amount;
     }
 
     /// <summary>Records a deployed unit's lethal damage as a loss for its deployment.</summary>
     public static void RecordUnitLost(Health unit)
     {
-        if (instance == null || unit == null || !instance.lostUnits.Add(unit))
+        if (TutorialConfig.IsTutorialModeActive || instance == null || unit == null || !instance.lostUnits.Add(unit))
             return;
         if (instance.deploymentByUnit.TryGetValue(unit, out DeploymentRecord deployment))
             deployment.unitsLost++;
@@ -506,7 +512,7 @@ public sealed class RunStats : MonoBehaviour
 
     private void HandleHourAdvanced(int day, int hour)
     {
-        if (runEnded || wellnessManager == null)
+        if (TutorialConfig.IsTutorialModeActive || runEnded || wellnessManager == null)
             return;
 
         run.hourlyWellness.Add(new HourlyWellnessSample
@@ -519,7 +525,7 @@ public sealed class RunStats : MonoBehaviour
 
     private void HandleLungRepairStateChanged(LungInfectionResponse response, bool isInProgress)
     {
-        if (response != null && isInProgress && response.HasPendingQte && !runEnded)
+        if (!TutorialConfig.IsTutorialModeActive && response != null && isInProgress && response.HasPendingQte && !runEnded)
             run.lungRepairQteAttempts++;
     }
 
@@ -535,7 +541,7 @@ public sealed class RunStats : MonoBehaviour
 
     private void FinishRun(string outcome)
     {
-        if (runEnded)
+        if (TutorialConfig.IsTutorialModeActive || runEnded)
             return;
 
         InitializeRunClock();

@@ -183,6 +183,9 @@ public class DayCounterUI : MonoBehaviour
     {
         UpdateDayNightIconTransition();
 
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         bool controlHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
         if (controlHeld && Input.GetKeyDown(KeyCode.Q))
             AdvanceDay();
@@ -204,6 +207,9 @@ public class DayCounterUI : MonoBehaviour
     /// (useful for Manual mode, turn-based ticks, or debug skip buttons).</summary>
     public void TickMinutes(int minutes)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         for (int i = 0; i < minutes; i++)
         {
             currentMinute++;
@@ -229,6 +235,9 @@ public class DayCounterUI : MonoBehaviour
     /// Always available for debug/testing.</summary>
     public void AdvanceDay()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         currentDay++;
         OnDayAdvanced?.Invoke(currentDay);
         RefreshDay();
@@ -244,6 +253,9 @@ public class DayCounterUI : MonoBehaviour
     /// <param name="progress01">Completion progress from 0 to 1 (e.g. 0.68 for 68%).</param>
     public void CompleteObjective(float progress01)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (progressionMode != ProgressionMode.ObjectiveBased && progressionMode != ProgressionMode.Hybrid)
             return;
 

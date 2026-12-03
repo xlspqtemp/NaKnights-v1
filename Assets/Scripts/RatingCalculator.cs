@@ -36,6 +36,15 @@ public static class RatingCalculator
     /// <summary>Evaluates a detached run snapshot, also used by the RatingConfig sample menu.</summary>
     public static RatingResult Evaluate(RunStats.RatingSnapshot snapshot, string difficulty, float targetDays, RatingConfig config)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+        {
+            return new RatingResult
+            {
+                Letter = string.Empty,
+                IsTooShortToRate = true
+            };
+        }
+
         if (config == null)
             config = GetDefaultConfig();
 

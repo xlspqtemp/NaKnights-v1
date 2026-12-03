@@ -698,6 +698,9 @@ public sealed class DigestiveSystemController : MonoBehaviour
                 breachGraceRemaining = -1f;
         }
 
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (barrierHealth.CurrentBarrier <= BreachGraceFloor)
         {
             if (breachGraceRemaining < 0f)
@@ -1246,7 +1249,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
         {
             if (FindScheduledMealBatch(day, hour) == null)
             {
-                bool contaminated = day == lastContaminatedFoodEventDay && hour == lastContaminatedFoodEventHour;
+                bool contaminated = !TutorialConfig.IsTutorialModeActive && day == lastContaminatedFoodEventDay && hour == lastContaminatedFoodEventHour;
                 QueueBatch(contaminated ? contaminatedFoodPrefab : foodPrefab, true, false, day, hour);
             }
         }
@@ -1254,7 +1257,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
         {
             if (FindScheduledWaterBatch(day, hour) == null)
             {
-                bool contaminated = day == lastContaminatedWaterEventDay && hour == lastContaminatedWaterEventHour;
+                bool contaminated = !TutorialConfig.IsTutorialModeActive && day == lastContaminatedWaterEventDay && hour == lastContaminatedWaterEventHour;
                 QueueBatch(contaminated ? contaminatedFluidPrefab : fluidPrefab, false, true, day, hour);
             }
         }
@@ -1264,7 +1267,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
 
     private void HandleRandomEventTriggered(RandomEventData eventData)
     {
-        if (eventData == null || IsSleeping)
+        if (eventData == null || IsSleeping || TutorialConfig.IsTutorialModeActive)
             return;
 
         if (eventData.eventName == ExpiredFoodEventName ||
@@ -1281,6 +1284,9 @@ public sealed class DigestiveSystemController : MonoBehaviour
 
     private void HandleContaminatedFoodEvent(RandomEventData eventData)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         ApplyDigestiveBarrierDamage(BarrierDamagePerRandomEvent);
         lastContaminatedFoodEventDay = eventData.day;
         lastContaminatedFoodEventHour = eventData.hour;
@@ -1304,6 +1310,9 @@ public sealed class DigestiveSystemController : MonoBehaviour
 
     private void HandleContaminatedWaterEvent(RandomEventData eventData)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         ApplyDigestiveBarrierDamage(BarrierDamagePerRandomEvent);
         lastContaminatedWaterEventDay = eventData.day;
         lastContaminatedWaterEventHour = eventData.hour;

@@ -38,6 +38,12 @@ public sealed class BacteriaOutbreakController : MonoBehaviour
 
     private void UpdateSpawningState(bool hasActiveBreaches)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+        {
+            StopSpawning();
+            return;
+        }
+
         if (hasActiveBreaches)
         {
             if (spawnRoutine == null && isActiveAndEnabled)
@@ -53,7 +59,7 @@ public sealed class BacteriaOutbreakController : MonoBehaviour
 
     private IEnumerator SpawnAtEveryOpenLane()
     {
-        while (WoundRepairPoint.HasActiveBreaches)
+        while (!TutorialConfig.IsTutorialModeActive && WoundRepairPoint.HasActiveBreaches)
         {
             yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, spawnIntervalSeconds));
             if (WellnessManager.Instance != null && WellnessManager.Instance.HasRunEnded)
@@ -74,6 +80,9 @@ public sealed class BacteriaOutbreakController : MonoBehaviour
 
     private void SpawnAtAllPoints()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (bacteriaPrefab == null || spawnPoints == null || spawnPoints.Length == 0)
         {
             Debug.LogWarning("BacteriaOutbreakController needs a bacteria prefab and at least one spawn point.", this);

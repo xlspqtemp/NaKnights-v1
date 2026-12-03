@@ -576,7 +576,7 @@ public sealed class RespiratorySystemController : MonoBehaviour
 
     private void HandleRandomEventTriggered(RandomEventData eventData)
     {
-        if (eventData == null)
+        if (eventData == null || TutorialConfig.IsTutorialModeActive)
         {
             return;
         }
@@ -626,6 +626,9 @@ public sealed class RespiratorySystemController : MonoBehaviour
             }
         }
 
+        if (TutorialConfig.IsTutorialModeActive)
+            return null;
+
         return contaminationWindows.Count > 0
             ? contaminationWindows[contaminationWindows.Count - 1].eventKey
             : null;
@@ -645,7 +648,7 @@ public sealed class RespiratorySystemController : MonoBehaviour
 
     private void SpawnAir(GameObject prefab, string eventKey)
     {
-        if (prefab == null)
+        if (prefab == null || (TutorialConfig.IsTutorialModeActive && prefab == contaminatedAirPrefab))
         {
             return;
         }
