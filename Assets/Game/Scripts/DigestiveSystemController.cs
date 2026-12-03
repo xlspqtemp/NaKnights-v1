@@ -154,6 +154,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
     private int lastContaminatedWaterEventHour = -1;
     private BarrierHealth barrierHealth;
     private TextMeshProUGUI barrierInstructionLabel;
+    private GameObject barrierInstructionRoot;
     private RectTransform barrierInstructionParentRect;
     private RectTransform wellnessBarRect;
     private readonly Vector3[] wellnessBarWorldCorners = new Vector3[4];
@@ -178,6 +179,13 @@ public sealed class DigestiveSystemController : MonoBehaviour
         RoutineSystem.OnRoutineActivityChanged += HandleRoutineActivityChanged;
         RandomEventSystem.OnRandomEventTriggered += HandleRandomEventTriggered;
         LungInfectionResponse.RepairQTEStateChanged += HandleRespiratoryRepairQteStateChanged;
+        GameplayHints.VisibilityChanged += HandleGameplayHintsVisibilityChanged;
+    }
+
+    private void HandleGameplayHintsVisibilityChanged(bool hintsEnabled)
+    {
+        if (barrierInstructionRoot != null)
+            barrierInstructionRoot.SetActive(hintsEnabled);
     }
 
     private void Start()
@@ -326,9 +334,10 @@ public sealed class DigestiveSystemController : MonoBehaviour
         barrierInstructionLabel.raycastTarget = false;
         barrierInstructionLabel.enabled = true;
         barrierInstructionLabel.gameObject.SetActive(true);
+        barrierInstructionRoot = existingInstruction.gameObject;
         if (legacyLabel != null && legacyLabel != barrierInstructionLabel)
             Destroy(legacyLabel);
-        existingInstruction.gameObject.SetActive(true);
+        barrierInstructionRoot.SetActive(GameplayHints.AreEnabled);
 
         Transform hudCanvas = GameObject.Find("/Event Handlers/HUDCanvas")?.transform;
         wellnessBarRect = hudCanvas != null
@@ -1208,6 +1217,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
         RoutineSystem.OnRoutineActivityChanged -= HandleRoutineActivityChanged;
         RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
         LungInfectionResponse.RepairQTEStateChanged -= HandleRespiratoryRepairQteStateChanged;
+        GameplayHints.VisibilityChanged -= HandleGameplayHintsVisibilityChanged;
         windPointerHeld = false;
         if (barrierWarningAudioSource != null && barrierWarningAudioSource.isPlaying)
             barrierWarningAudioSource.Stop();

@@ -125,16 +125,29 @@ public static class SlideshowManualScreen
         hintLabel.fontSize = 28f;
         hintLabel.fontStyle = FontStyles.Bold;
         hintLabel.alignment = TextAlignmentOptions.Center;
-        hintLabel.color = AccentColor;
+        hintLabel.color = GameplayHints.AreEnabled ? AccentColor : MutedTextColor;
         hintLabel.text = "?";
         hintLabel.raycastTarget = false;
 
         RectTransform canvasRect = canvas as RectTransform;
+        HudHoverTooltip hoverTooltip = null;
         if (canvasRect != null)
         {
-            HudHoverTooltip hoverTooltip = entryObject.AddComponent<HudHoverTooltip>();
-            hoverTooltip.Initialize(canvasRect, entryRect, "Hint (Coming soon)");
+            hoverTooltip = entryObject.AddComponent<HudHoverTooltip>();
+            hoverTooltip.Initialize(canvasRect, entryRect,
+                GameplayHints.AreEnabled ? "Hide gameplay hints" : "Show gameplay hints");
         }
+
+        entryButton.onClick.AddListener(() =>
+        {
+            bool hintsEnabled = GameplayHints.Toggle();
+            hintLabel.color = hintsEnabled ? AccentColor : MutedTextColor;
+            if (hoverTooltip != null && canvasRect != null)
+            {
+                hoverTooltip.Initialize(canvasRect, entryRect,
+                    hintsEnabled ? "Hide gameplay hints" : "Show gameplay hints");
+            }
+        });
     }
 
     /// <summary>

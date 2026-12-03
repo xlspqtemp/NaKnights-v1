@@ -161,6 +161,16 @@ internal static class LayerSelectionHUD
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
+        GameplayHints.VisibilityChanged -= HandleGameplayHintsVisibilityChanged;
+        GameplayHints.VisibilityChanged += HandleGameplayHintsVisibilityChanged;
+    }
+
+    private static void HandleGameplayHintsVisibilityChanged(bool hintsEnabled)
+    {
+        if (respiratoryGuidanceMessage != null)
+            respiratoryGuidanceMessage.SetActive(hintsEnabled && selectedLayer == RespiratoryLayerNumber);
+        if (lymphaticTrainingSpeedMessage != null)
+            lymphaticTrainingSpeedMessage.SetActive(hintsEnabled && selectedLayer == LymphaticLayerNumber);
     }
 
     private static bool IsGameplayScene(Scene scene)
@@ -1835,10 +1845,11 @@ internal static class LayerSelectionHUD
 
         selectedLayer = layerNumber;
         layerDropdownController?.SetExpanded(false);
+        bool hintsEnabled = GameplayHints.AreEnabled;
         if (respiratoryGuidanceMessage != null)
-            respiratoryGuidanceMessage.SetActive(layerNumber == RespiratoryLayerNumber);
+            respiratoryGuidanceMessage.SetActive(hintsEnabled && layerNumber == RespiratoryLayerNumber);
         if (lymphaticTrainingSpeedMessage != null)
-            lymphaticTrainingSpeedMessage.SetActive(layerNumber == LymphaticLayerNumber);
+            lymphaticTrainingSpeedMessage.SetActive(hintsEnabled && layerNumber == LymphaticLayerNumber);
         RefreshCirculatoryBarrierIntegrityMessage();
         if (randomEventIconHistoryUI != null)
             randomEventIconHistoryUI.SetSelectedLayer(layerNumber);
