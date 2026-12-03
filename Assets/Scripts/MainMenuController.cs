@@ -107,6 +107,13 @@ public class MainMenuController : MonoBehaviour
 
         SlideshowManualScreen.ConfigureManual(manualButtonTexture, manualHomeTexture, unitManualSlides,
             mapManualSlides, pathogenManualSlides, gameplayManualSlides);
+        if (menuCanvas != null)
+        {
+            MainMenuAccountUI accountUI = menuCanvas.GetComponent<MainMenuAccountUI>();
+            if (accountUI == null)
+                accountUI = menuCanvas.gameObject.AddComponent<MainMenuAccountUI>();
+            accountUI.Initialize(menuCanvas);
+        }
     }
 
     /// <summary>
