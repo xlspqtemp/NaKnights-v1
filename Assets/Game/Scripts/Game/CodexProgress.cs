@@ -22,6 +22,9 @@ public static class CodexProgress
     /// <summary>Raised when the Phagocytosis card becomes available for collection.</summary>
     public static event Action<Vector3> PhagocytosisConceptCardPending;
 
+    /// <summary>Raised when the Extracellular Pathogens card becomes available for collection.</summary>
+    public static event Action<Vector3> ExtracellularPathogensConceptCardPending;
+
     [Serializable]
     private sealed class SaveData
     {
@@ -36,6 +39,9 @@ public static class CodexProgress
         public bool phagocytosisConceptCardPending;
         public bool phagocytosisConceptCardUnlocked;
         public Vector3 phagocytosisConceptCardWorldPosition;
+        public bool extracellularPathogensConceptCardPending;
+        public bool extracellularPathogensConceptCardUnlocked;
+        public Vector3 extracellularPathogensConceptCardWorldPosition;
     }
 
     private static HashSet<string> unlockedPathogens;
@@ -49,6 +55,9 @@ public static class CodexProgress
     private static bool phagocytosisConceptCardPending;
     private static bool phagocytosisConceptCardUnlocked;
     private static Vector3 phagocytosisConceptCardWorldPosition;
+    private static bool extracellularPathogensConceptCardPending;
+    private static bool extracellularPathogensConceptCardUnlocked;
+    private static Vector3 extracellularPathogensConceptCardWorldPosition;
 
     /// <summary>Returns whether the named pathogen has been cleared in a previous or current run.</summary>
     public static bool IsPathogenUnlocked(string pathogenName)
@@ -137,6 +146,36 @@ public static class CodexProgress
         }
     }
 
+    /// <summary>Returns whether the Extracellular Pathogens card is waiting for collection.</summary>
+    public static bool IsExtracellularPathogensConceptCardPending
+    {
+        get
+        {
+            EnsureLoaded();
+            return extracellularPathogensConceptCardPending;
+        }
+    }
+
+    /// <summary>Returns whether the Extracellular Pathogens card has been collected into the Codex.</summary>
+    public static bool IsExtracellularPathogensConceptCardUnlocked
+    {
+        get
+        {
+            EnsureLoaded();
+            return extracellularPathogensConceptCardUnlocked;
+        }
+    }
+
+    /// <summary>Returns the saved world position where the Extracellular Pathogens card was discovered.</summary>
+    public static Vector3 ExtracellularPathogensConceptCardWorldPosition
+    {
+        get
+        {
+            EnsureLoaded();
+            return extracellularPathogensConceptCardWorldPosition;
+        }
+    }
+
     /// <summary>Returns the saved world position where the Apoptosis card was discovered.</summary>
     public static Vector3 ApoptosisConceptCardWorldPosition
     {
@@ -186,6 +225,31 @@ public static class CodexProgress
         unreadPathogens.Add(pathogenName);
         SaveProgress();
         UnreadPathogenCountChanged?.Invoke(unreadPathogens.Count);
+    }
+
+    /// <summary>Unlocks Extracellular Pathogens after the player opens eligible non-viral infection intel.</summary>
+    public static void RecordExtracellularPathogenIntelOpened(InfectionSpawner.InfectionMarker marker)
+    {
+        if (marker == null || marker.infection == null)
+            return;
+
+        InfectionPathogenType pathogenType = marker.infection.pathogenType;
+        if (pathogenType != InfectionPathogenType.Bacterial &&
+            pathogenType != InfectionPathogenType.Fungal &&
+            pathogenType != InfectionPathogenType.Allergen &&
+            pathogenType != InfectionPathogenType.Parasite)
+        {
+            return;
+        }
+
+        EnsureLoaded();
+        if (extracellularPathogensConceptCardPending || extracellularPathogensConceptCardUnlocked)
+            return;
+
+        extracellularPathogensConceptCardPending = true;
+        extracellularPathogensConceptCardWorldPosition = marker.worldPosition;
+        SaveProgress();
+        ExtracellularPathogensConceptCardPending?.Invoke(extracellularPathogensConceptCardWorldPosition);
     }
 
     /// <summary>Records a valid innate-cell deployment against a compatible pathogen marker.</summary>
@@ -335,6 +399,18 @@ public static class CodexProgress
         SaveProgress();
     }
 
+    /// <summary>Marks the pending Extracellular Pathogens card as collected and available in the Codex.</summary>
+    public static void ClaimExtracellularPathogensConceptCard()
+    {
+        EnsureLoaded();
+        if (!extracellularPathogensConceptCardPending || extracellularPathogensConceptCardUnlocked)
+            return;
+
+        extracellularPathogensConceptCardPending = false;
+        extracellularPathogensConceptCardUnlocked = true;
+        SaveProgress();
+    }
+
     /// <summary>Clears all unread pathogen notices after the player opens the Codex.</summary>
     public static void MarkPathogenDiscoveriesRead()
     {
@@ -437,6 +513,9 @@ public static class CodexProgress
         phagocytosisConceptCardPending = saveData.phagocytosisConceptCardPending;
         phagocytosisConceptCardUnlocked = saveData.phagocytosisConceptCardUnlocked;
         phagocytosisConceptCardWorldPosition = saveData.phagocytosisConceptCardWorldPosition;
+        extracellularPathogensConceptCardPending = saveData.extracellularPathogensConceptCardPending;
+        extracellularPathogensConceptCardUnlocked = saveData.extracellularPathogensConceptCardUnlocked;
+        extracellularPathogensConceptCardWorldPosition = saveData.extracellularPathogensConceptCardWorldPosition;
     }
 
     private static void AddNames(HashSet<string> target, List<string> names)
@@ -466,7 +545,10 @@ public static class CodexProgress
             apoptosisConceptCardWorldPosition = apoptosisConceptCardWorldPosition,
             phagocytosisConceptCardPending = phagocytosisConceptCardPending,
             phagocytosisConceptCardUnlocked = phagocytosisConceptCardUnlocked,
-            phagocytosisConceptCardWorldPosition = phagocytosisConceptCardWorldPosition
+            phagocytosisConceptCardWorldPosition = phagocytosisConceptCardWorldPosition,
+            extracellularPathogensConceptCardPending = extracellularPathogensConceptCardPending,
+            extracellularPathogensConceptCardUnlocked = extracellularPathogensConceptCardUnlocked,
+            extracellularPathogensConceptCardWorldPosition = extracellularPathogensConceptCardWorldPosition
         };
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(saveData));
         PlayerPrefs.Save();

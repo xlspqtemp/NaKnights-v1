@@ -38,12 +38,15 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const string InnateConceptCardId = "InnateImmuneSystem";
     private const string ApoptosisConceptCardId = "Apoptosis";
     private const string PhagocytosisConceptCardId = "Phagocytosis";
+    private const string ExtracellularPathogensConceptCardId = "ExtracellularPathogens";
     private const string InnateConceptCardTitle = "INNATE IMMUNE SYSTEM";
     private const string ApoptosisConceptCardTitle = "APOPTOSIS";
     private const string PhagocytosisConceptCardTitle = "PHAGOCYTOSIS";
+    private const string ExtracellularPathogensConceptCardTitle = "EXTRACELLULAR PATHOGENS";
     private const string InnateConceptCardDescription = "Your body's built-in first line of defense, which responds within minutes to any threat without needing to recognize it first. Cells like neutrophils and macrophages attack anything that doesn't belong, but they aren't specialized to a specific pathogen.\n\nIn the game: This is the <color=#0ACFD9>cells</color> you train and <color=#FF3344>deploy</color> yourself.";
     private const string ApoptosisConceptCardDescription = "Apoptosis is the body's controlled, programmed form of cell death, where a cell safely breaks itself down without spilling harmful contents. It clears out old, damaged, or infected cells, and it's why short-lived fighters like neutrophils disappear after their job is done.\n\nIn the game: Use this for units that expire after a deployment.";
     private const string PhagocytosisConceptCardDescription = "Phagocytosis is the process by which a cell engulfs and digests pathogens and cellular debris. Neutrophils and macrophages use it to capture and destroy invading microbes.\n\nIn the game: Macrophages, neutrophils, and their specialized siblings use this to clear pathogen waves.";
+    private const string ExtracellularPathogensConceptCardDescription = "Extracellular pathogens live and multiply outside your cells, in the blood and the spaces between tissues. Because they're out in the open, immune cells can reach, swallow, and destroy them directly.\n\nIn the game: <color=#FF3344>Bacteria</color>, <color=#55D66B>fungi</color>, and <color=#FFD23F>parasites</color> fall here, which is why neutrophils and macrophages work on them.";
     private static readonly Color ConceptModalBackgroundColor = new Color(0.004f, 0.10f, 0.12f, 0.96f);
     private static readonly Color ConceptModalDimColor = new Color(0f, 0.018f, 0.026f, 0.34f);
     private static readonly Color ConceptModalAccentColor = new Color(0.02f, 0.82f, 0.88f, 1f);
@@ -176,6 +179,8 @@ public sealed class CodexScreenUI : MonoBehaviour
         CodexProgress.ApoptosisConceptCardPending += HandleApoptosisConceptCardPending;
         CodexProgress.PhagocytosisConceptCardPending -= HandlePhagocytosisConceptCardPending;
         CodexProgress.PhagocytosisConceptCardPending += HandlePhagocytosisConceptCardPending;
+        CodexProgress.ExtracellularPathogensConceptCardPending -= HandleExtracellularPathogensConceptCardPending;
+        CodexProgress.ExtracellularPathogensConceptCardPending += HandleExtracellularPathogensConceptCardPending;
         activePage = CodexPage.None;
         UpdateTitleAndTabs();
         if (CodexProgress.IsInnateConceptCardPending)
@@ -184,6 +189,8 @@ public sealed class CodexScreenUI : MonoBehaviour
             ShowPendingConceptCard(ApoptosisConceptCardId, CodexProgress.ApoptosisConceptCardWorldPosition);
         if (CodexProgress.IsPhagocytosisConceptCardPending)
             ShowPendingConceptCard(PhagocytosisConceptCardId, CodexProgress.PhagocytosisConceptCardWorldPosition);
+        if (CodexProgress.IsExtracellularPathogensConceptCardPending)
+            ShowPendingConceptCard(ExtracellularPathogensConceptCardId, CodexProgress.ExtracellularPathogensConceptCardWorldPosition);
     }
 
     private void Update()
@@ -226,7 +233,10 @@ public sealed class CodexScreenUI : MonoBehaviour
             return CodexProgress.IsInnateConceptCardPending;
         if (conceptCardId == ApoptosisConceptCardId)
             return CodexProgress.IsApoptosisConceptCardPending;
-        return conceptCardId == PhagocytosisConceptCardId && CodexProgress.IsPhagocytosisConceptCardPending;
+        if (conceptCardId == PhagocytosisConceptCardId)
+            return CodexProgress.IsPhagocytosisConceptCardPending;
+        return conceptCardId == ExtracellularPathogensConceptCardId &&
+            CodexProgress.IsExtracellularPathogensConceptCardPending;
     }
 
     private bool IsConceptCardUnlocked(string conceptCardId)
@@ -235,7 +245,10 @@ public sealed class CodexScreenUI : MonoBehaviour
             return CodexProgress.IsInnateConceptCardUnlocked;
         if (conceptCardId == ApoptosisConceptCardId)
             return CodexProgress.IsApoptosisConceptCardUnlocked;
-        return conceptCardId == PhagocytosisConceptCardId && CodexProgress.IsPhagocytosisConceptCardUnlocked;
+        if (conceptCardId == PhagocytosisConceptCardId)
+            return CodexProgress.IsPhagocytosisConceptCardUnlocked;
+        return conceptCardId == ExtracellularPathogensConceptCardId &&
+            CodexProgress.IsExtracellularPathogensConceptCardUnlocked;
     }
 
     private string GetConceptCardTitle(string conceptCardId)
@@ -244,6 +257,8 @@ public sealed class CodexScreenUI : MonoBehaviour
             return ApoptosisConceptCardTitle;
         if (conceptCardId == PhagocytosisConceptCardId)
             return PhagocytosisConceptCardTitle;
+        if (conceptCardId == ExtracellularPathogensConceptCardId)
+            return ExtracellularPathogensConceptCardTitle;
         return InnateConceptCardTitle;
     }
 
@@ -253,6 +268,8 @@ public sealed class CodexScreenUI : MonoBehaviour
             return ApoptosisConceptCardDescription;
         if (conceptCardId == PhagocytosisConceptCardId)
             return PhagocytosisConceptCardDescription;
+        if (conceptCardId == ExtracellularPathogensConceptCardId)
+            return ExtracellularPathogensConceptCardDescription;
         return InnateConceptCardDescription;
     }
 
@@ -262,6 +279,8 @@ public sealed class CodexScreenUI : MonoBehaviour
             CodexProgress.ClaimApoptosisConceptCard();
         else if (conceptCardId == PhagocytosisConceptCardId)
             CodexProgress.ClaimPhagocytosisConceptCard();
+        else if (conceptCardId == ExtracellularPathogensConceptCardId)
+            CodexProgress.ClaimExtracellularPathogensConceptCard();
         else
             CodexProgress.ClaimInnateConceptCard();
     }
@@ -279,6 +298,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         CodexProgress.InnateConceptCardPending -= HandleInnateConceptCardPending;
         CodexProgress.ApoptosisConceptCardPending -= HandleApoptosisConceptCardPending;
         CodexProgress.PhagocytosisConceptCardPending -= HandlePhagocytosisConceptCardPending;
+        CodexProgress.ExtracellularPathogensConceptCardPending -= HandleExtracellularPathogensConceptCardPending;
     }
 
     /// <summary>Opens the Codex on its landing view and blocks input to the HUD beneath it.</summary>
@@ -577,6 +597,11 @@ public sealed class CodexScreenUI : MonoBehaviour
     private void HandlePhagocytosisConceptCardPending(Vector3 worldPosition)
     {
         ShowPendingConceptCard(PhagocytosisConceptCardId, worldPosition);
+    }
+
+    private void HandleExtracellularPathogensConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(ExtracellularPathogensConceptCardId, worldPosition);
     }
 
     private void ShowPendingConceptCard(string conceptCardId, Vector3 worldPosition)
@@ -970,7 +995,9 @@ public sealed class CodexScreenUI : MonoBehaviour
                 ? InnateConceptCardId
                 : currentCardIndex == 1
                     ? ApoptosisConceptCardId
-                    : currentCardIndex == 2 ? PhagocytosisConceptCardId : null;
+                    : currentCardIndex == 2
+                        ? PhagocytosisConceptCardId
+                        : currentCardIndex == 3 ? ExtracellularPathogensConceptCardId : null;
             bool isKnownConceptCard = conceptCardId != null;
             bool unlocked = isKnownConceptCard && IsConceptCardUnlocked(conceptCardId);
             string buttonName = unlocked ? GetConceptCardTitle(conceptCardId) : "Locked Concept Card " + (currentCardIndex + 1);
