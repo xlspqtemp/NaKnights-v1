@@ -63,6 +63,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private const float DefaultPromptWellnessGap = 36f;
     private const float DefaultSquadPromptHeight = 58f;
     private const float SquadPromptFadeDuration = 0.4f;
+    private const float PromptNotificationStackGap = 12f;
     private const float InfectionPopupFadeDuration = 0.3f;
     private const string AnimatorMovingParameter = "IsMoving";
     private const string AnimatorIdleStateName = "Idle";
@@ -770,7 +771,8 @@ public sealed class InfectionSpawner : MonoBehaviour
 
     /// <summary>Gets whether the squad destination prompt is currently shown.</summary>
     public static bool IsSquadPromptVisible => activeInstance != null &&
-        activeInstance.promptBannerObject != null && activeInstance.promptBannerObject.activeSelf;
+        activeInstance.promptBannerObject != null && activeInstance.promptBannerObject.activeSelf &&
+        activeInstance.promptBannerCanvasGroup != null && activeInstance.promptBannerCanvasGroup.alpha > 0.05f;
 
     /// <summary>Gets the height of the squad destination prompt for HUD stacking.</summary>
     public static float SquadPromptHeight
@@ -2004,6 +2006,8 @@ public sealed class InfectionSpawner : MonoBehaviour
         float yFromCanvasTop = verticalGap;
         if (!float.IsPositiveInfinity(wellnessBottomLocalY))
             yFromCanvasTop = wellnessBottomLocalY - canvasRect.rect.yMax - verticalGap;
+        if (AdaptiveResponsePopup.IsPopupVisible)
+            yFromCanvasTop -= AdaptiveResponsePopup.PopupHeight + PromptNotificationStackGap;
 
         RectTransform bannerRect = promptBannerObject.transform as RectTransform;
         if (bannerRect != null)
@@ -2034,6 +2038,9 @@ public sealed class InfectionSpawner : MonoBehaviour
     {
         if (promptBannerObject == null || promptBannerCanvasGroup == null || !promptBannerObject.activeSelf)
             return;
+
+        if (hudCanvas != null && hudCanvas.transform is RectTransform canvasRect)
+            PositionPromptBelowWellnessBar(canvasRect);
 
         if (awaitingInfectionTargetSelection && !awaitingSquadDestination)
             awaitingInfectionTargetSelection = false;
@@ -3838,7 +3845,7 @@ public sealed class InfectionSpawner : MonoBehaviour
 
             if (livingPathogens.Count == 0)
             {
-                if (TryProgressInfectionWave(marker))
+                if (TryProgressInfectionWave(marker, NeutrophilDisplayName, string.Empty))
                     continue;
 
                 if (!squad.resolutionTriggered)
@@ -3993,7 +4000,7 @@ public sealed class InfectionSpawner : MonoBehaviour
 
             if (usesCombatClear && activeBatchPathogens.Count == 0)
             {
-                if (TryProgressInfectionWave(marker))
+                if (TryProgressInfectionWave(marker, batch.UnitType, batch.InnateCellVariant))
                     continue;
 
                 BeginInfectionResolution(marker, batch);
@@ -4671,7 +4678,12 @@ public sealed class InfectionSpawner : MonoBehaviour
             return;
 
         DispatchedWbcSquad squad = dispatchedWbcSquads[squadIndex];
-        foreach (GameObject unit in squad.units)
+        InfectionMarker targetMarker = squad.infectionTarget;
+        GameObject[] squadUnits = squad.units;
+        if (targetMarker != null && targetMarker.allWavesCleared && targetMarker.resolutionPending && !targetMarker.isContained)
+            StartCoroutine(RecordWbcUnitVanishAfterClear(targetMarker, squadUnits));
+
+        foreach (GameObject unit in squadUnits)
         {
             if (unit == null)
                 continue;
@@ -4684,6 +4696,36 @@ public sealed class InfectionSpawner : MonoBehaviour
         }
         dispatchedWbcSquads.RemoveAt(squadIndex);
         LogSquadSlotFreed();
+    }
+
+    private IEnumerator RecordWbcUnitVanishAfterClear(InfectionMarker marker, GameObject[] units)
+    {
+        while (true)
+        {
+            bool hasLivingUnitObject = false;
+            if (units != null)
+            {
+                foreach (GameObject unit in units)
+                {
+                    if (unit != null && unit.activeInHierarchy)
+                    {
+                        hasLivingUnitObject = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!hasLivingUnitObject)
+                break;
+
+            yield return null;
+        }
+
+        if (marker != null)
+        {
+            CodexProgress.RecordCellUnitsVanishedAfterPathogenClear(marker, NeutrophilDisplayName, string.Empty);
+            CodexProgress.ForgetInnateDeployment(marker);
+        }
     }
 
 
@@ -5214,7 +5256,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private static void RecordCodexPathogenClear(InfectionMarker marker)
     {
         if (marker != null && marker.infection != null)
-            CodexProgress.RecordPathogenClear(marker.infection);
+            CodexProgress.RecordPathogenClear(marker);
     }
 
     private void BeginRemovingInfectionMarker(InfectionMarker marker)
@@ -5236,7 +5278,11 @@ public sealed class InfectionSpawner : MonoBehaviour
             {
                 DispatchedWbcSquad squad = dispatchedWbcSquads[squadIndex];
                 if (squad != null && squad.infectionTarget == marker)
+                {
                     DespawnWbcSquad(squadIndex);
+                    if (marker.resolutionPending && !marker.isContained)
+                        CodexProgress.RecordCellUnitsVanishedAfterPathogenClear(marker, NeutrophilDisplayName, string.Empty);
+                }
             }
 
             if (lymphaticBatchSpawner == null)
@@ -5250,11 +5296,17 @@ public sealed class InfectionSpawner : MonoBehaviour
                     if (batch == null || batch.TargetInfection != marker)
                         continue;
 
+                    string deployedUnitType = batch.UnitType;
+                    string deployedInnateVariant = batch.InnateCellVariant;
                     lymphaticBatchSpawner.DestroyBatch(batch.BatchId);
+                    if (marker.resolutionPending && !marker.isContained)
+                        CodexProgress.RecordCellUnitsVanishedAfterPathogenClear(
+                            marker, deployedUnitType, deployedInnateVariant);
                 }
             }
         }
 
+        CodexProgress.ForgetInnateDeployment(marker);
         DespawnDendriticCellsForInfection(marker);
         if (marker.waveIndicatorCanvas != null)
         {
@@ -5938,7 +5990,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         return livingCount;
     }
 
-    private bool TryProgressInfectionWave(InfectionMarker marker)
+    private bool TryProgressInfectionWave(InfectionMarker marker, string clearingUnitType, string innateCellVariant)
     {
         if (!IsWaveBasedInfection(marker) || marker.isRemoving || marker.allWavesCleared)
             return false;
@@ -5960,6 +6012,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             return true;
         }
 
+        CodexProgress.RecordPathogenWaveCleared(marker, clearingUnitType, innateCellVariant);
         if (marker.currentWaveNumber < NonViralPathogenWaveSizes.Length)
         {
             marker.currentWaveNumber++;

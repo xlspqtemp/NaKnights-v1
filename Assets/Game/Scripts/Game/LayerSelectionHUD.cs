@@ -881,14 +881,40 @@ internal static class LayerSelectionHUD
                 new Vector2(CirculatoryBarrierIntegrityMessageWidth, messageHeight);
         }
 
-        bool shouldShow = selectedLayer == 2 && alertCount > 0;
+        bool shouldShow = ShouldShowCirculatoryBarrierIntegrityMessage(alertCount);
         if (circulatoryBarrierIntegrityMessage.activeSelf != shouldShow)
             circulatoryBarrierIntegrityMessage.SetActive(shouldShow);
     }
 
+
+    private static bool ShouldShowCirculatoryBarrierIntegrityMessage(int alertCount)
+    {
+        if (selectedLayer != 2 || alertCount <= 0)
+            return false;
+
+        int visibleMessageCount = AdaptiveResponsePopup.VisibleMessageCount;
+        if (circulatoryNoUnitsMessage != null && circulatoryNoUnitsMessage.activeSelf)
+            visibleMessageCount++;
+        if (InfectionSpawner.IsSquadPromptVisible)
+            visibleMessageCount++;
+
+        return visibleMessageCount < 2;
+    }
+
     private static void UpdateCirculatoryBarrierIntegrityMessagePosition()
     {
-        if (circulatoryBarrierIntegrityMessageRect == null || circulatoryHudCanvasRect == null)
+        if (circulatoryBarrierIntegrityMessageRect == null || circulatoryHudCanvasRect == null ||
+            circulatoryBarrierIntegrityMessage == null)
+        {
+            return;
+        }
+
+        int alertCount = (digestiveBarrierAlertSeverity > 0 ? 1 : 0) +
+            (respiratoryBarrierAlertSeverity > 0 ? 1 : 0);
+        bool shouldShow = ShouldShowCirculatoryBarrierIntegrityMessage(alertCount);
+        if (circulatoryBarrierIntegrityMessage.activeSelf != shouldShow)
+            circulatoryBarrierIntegrityMessage.SetActive(shouldShow);
+        if (!shouldShow)
             return;
 
         float wellnessBottomLocalY = float.PositiveInfinity;

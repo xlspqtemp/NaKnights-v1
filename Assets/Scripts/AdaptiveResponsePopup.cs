@@ -37,6 +37,10 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
     /// <summary>Gets the total height occupied by the currently visible notification stack.</summary>
     public static float PopupHeight { get; private set; }
 
+
+    /// <summary>Gets the number of messages currently occupying the shared notification stack.</summary>
+    public static int VisibleMessageCount { get; private set; }
+
     /// <summary>Gets whether a pathogen-appearance message is currently displayed.</summary>
     public static bool IsPathogenAppearanceVisible { get; private set; }
 
@@ -198,6 +202,7 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
         }
 
         bool hasVisibleMessages = visibleMessages.Count > 0;
+        VisibleMessageCount = visibleMessages.Count;
         IsPopupVisible = hasVisibleMessages;
         PopupHeight = hasVisibleMessages ? GetStackHeight() : 0f;
 
@@ -240,6 +245,7 @@ public sealed class AdaptiveResponsePopup : MonoBehaviour
     private void OnDisable()
     {
         IsPopupVisible = false;
+        VisibleMessageCount = 0;
         PopupHeight = 0f;
         SetPathogenAppearanceVisible(false);
     }

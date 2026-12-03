@@ -21,6 +21,32 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const float OpenBlinkDuration = 0.045f;
     private const float OpenBlinkSettleDuration = 0.035f;
     private const float SidebarWidthRatio = 0.19f;
+    private const float ConceptDiscoveryIconSize = 96f;
+    private const float ConceptDiscoveryPulseSpeed = 4f;
+    private const float ConceptDiscoveryPulseAmount = 0.12f;
+    private const float ConceptCardFlightDuration = 0.72f;
+    private const int CirculatoryLayerNumber = 2;
+    private const float InnateConceptPanelWidthRatio = 0.88f;
+    private const float InnateConceptPanelHeightRatio = 0.84f;
+    private const float InnateConceptPanelEdgePadding = 36f;
+    private const float InnateConceptPanelMaxWidth = 1120f;
+    private const float InnateConceptPanelMaxHeight = 680f;
+    private const float InnateConceptDescriptionFontSize = 24f;
+    private const float ConceptCardGlowSizeMultiplier = 1.8f;
+    private const float ConceptCardGlowPulseAmount = 0.22f;
+    private const float ConceptCardGlowAlpha = 0.42f;
+    private const string InnateConceptCardId = "InnateImmuneSystem";
+    private const string ApoptosisConceptCardId = "Apoptosis";
+    private const string PhagocytosisConceptCardId = "Phagocytosis";
+    private const string InnateConceptCardTitle = "INNATE IMMUNE SYSTEM";
+    private const string ApoptosisConceptCardTitle = "APOPTOSIS";
+    private const string PhagocytosisConceptCardTitle = "PHAGOCYTOSIS";
+    private const string InnateConceptCardDescription = "Your body's built-in first line of defense, which responds within minutes to any threat without needing to recognize it first. Cells like neutrophils and macrophages attack anything that doesn't belong, but they aren't specialized to a specific pathogen.\n\nIn the game: This is the <color=#0ACFD9>cells</color> you train and <color=#FF3344>deploy</color> yourself.";
+    private const string ApoptosisConceptCardDescription = "Apoptosis is the body's controlled, programmed form of cell death, where a cell safely breaks itself down without spilling harmful contents. It clears out old, damaged, or infected cells, and it's why short-lived fighters like neutrophils disappear after their job is done.\n\nIn the game: Use this for units that expire after a deployment.";
+    private const string PhagocytosisConceptCardDescription = "Phagocytosis is the process by which a cell engulfs and digests pathogens and cellular debris. Neutrophils and macrophages use it to capture and destroy invading microbes.\n\nIn the game: Macrophages, neutrophils, and their specialized siblings use this to clear pathogen waves.";
+    private static readonly Color ConceptModalBackgroundColor = new Color(0.004f, 0.10f, 0.12f, 0.96f);
+    private static readonly Color ConceptModalDimColor = new Color(0f, 0.018f, 0.026f, 0.34f);
+    private static readonly Color ConceptModalAccentColor = new Color(0.02f, 0.82f, 0.88f, 1f);
     private static readonly Color ScreenBackgroundColor = new Color(0.004f, 0.105f, 0.105f, 0.985f);
     private static readonly Color SidebarBackgroundColor = new Color(0.005f, 0.075f, 0.078f, 0.98f);
     private static readonly Color DividerColor = new Color(0.015f, 0.31f, 0.30f, 0.55f);
@@ -31,6 +57,7 @@ public sealed class CodexScreenUI : MonoBehaviour
     private static readonly Color AccentColor = new Color(0.02f, 0.82f, 0.88f, 1f);
     private static readonly Color CloseButtonColor = new Color(0.91f, 0.035f, 0.09f, 1f);
     private static readonly Dictionary<string, Sprite> LoadedSprites = new Dictionary<string, Sprite>();
+    private static Sprite conceptCardGlowSprite;
     private static readonly CategoryDefinition[] Categories =
     {
         new CategoryDefinition(InfectionPathogenType.Allergen, "ALLERGEN", "UI/Allergen icon"),
@@ -62,6 +89,15 @@ public sealed class CodexScreenUI : MonoBehaviour
         }
     }
 
+    private sealed class FloatingConceptCard
+    {
+        public RectTransform IconRect;
+        public Image IconImage;
+        public RectTransform GlowRect;
+        public Image GlowImage;
+        public Vector3 WorldPosition;
+    }
+
     private RectTransform canvasRect;
     private GameObject rootObject;
     private GameObject openBlinkObject;
@@ -87,6 +123,15 @@ public sealed class CodexScreenUI : MonoBehaviour
     private float canvasHeight;
     private float sidebarWidth;
     private TMP_FontAsset codexFont;
+    private RectTransform conceptModalRoot;
+    private TextMeshProUGUI conceptModalTitleLabel;
+    private TextMeshProUGUI conceptModalDescriptionLabel;
+    private TextMeshProUGUI conceptModalActionLabel;
+    private readonly Dictionary<string, FloatingConceptCard> floatingConceptCards = new Dictionary<string, FloatingConceptCard>();
+    private string activeConceptCardId;
+    private bool conceptModalIsCollectMode;
+    private bool conceptCardFlightInProgress;
+    private CameraScript cameraController;
 
     /// <summary>Creates the full-screen Codex UI under the gameplay HUD canvas.</summary>
     public void Initialize(RectTransform targetCanvas)
@@ -120,12 +165,120 @@ public sealed class CodexScreenUI : MonoBehaviour
         CreateNavigationButtons(rootRect);
         CreateMainCloseButton(rootRect);
         CreateLockedMessageModal(rootRect);
+        CreateInnateConceptModal(canvasRect);
         DrawSubtleBackgroundMarks(rootRect);
 
         rootObject.SetActive(false);
         CreateOpenBlinkOverlay();
+        CodexProgress.InnateConceptCardPending -= HandleInnateConceptCardPending;
+        CodexProgress.InnateConceptCardPending += HandleInnateConceptCardPending;
+        CodexProgress.ApoptosisConceptCardPending -= HandleApoptosisConceptCardPending;
+        CodexProgress.ApoptosisConceptCardPending += HandleApoptosisConceptCardPending;
+        CodexProgress.PhagocytosisConceptCardPending -= HandlePhagocytosisConceptCardPending;
+        CodexProgress.PhagocytosisConceptCardPending += HandlePhagocytosisConceptCardPending;
         activePage = CodexPage.None;
         UpdateTitleAndTabs();
+        if (CodexProgress.IsInnateConceptCardPending)
+            ShowPendingConceptCard(InnateConceptCardId, CodexProgress.InnateConceptCardWorldPosition);
+        if (CodexProgress.IsApoptosisConceptCardPending)
+            ShowPendingConceptCard(ApoptosisConceptCardId, CodexProgress.ApoptosisConceptCardWorldPosition);
+        if (CodexProgress.IsPhagocytosisConceptCardPending)
+            ShowPendingConceptCard(PhagocytosisConceptCardId, CodexProgress.PhagocytosisConceptCardWorldPosition);
+    }
+
+    private void Update()
+    {
+        if (conceptCardFlightInProgress)
+            return;
+
+        bool isConceptModalOpen = conceptModalRoot != null && conceptModalRoot.gameObject.activeSelf;
+        bool canShowFloatingCards = IsCirculatoryLayerSelected() && !isConceptModalOpen;
+        foreach (KeyValuePair<string, FloatingConceptCard> entry in floatingConceptCards)
+        {
+            FloatingConceptCard card = entry.Value;
+            bool isPending = IsConceptCardPending(entry.Key);
+            bool shouldShow = isPending && canShowFloatingCards;
+            if (card.IconRect.gameObject.activeSelf != shouldShow)
+            {
+                card.IconRect.gameObject.SetActive(shouldShow);
+                card.GlowRect.gameObject.SetActive(shouldShow);
+            }
+            if (!shouldShow)
+                continue;
+
+            UpdateFloatingConceptCardPosition(card);
+            float pulse = 1f + Mathf.Sin(Time.unscaledTime * ConceptDiscoveryPulseSpeed) * ConceptDiscoveryPulseAmount;
+            card.IconRect.localScale = Vector3.one * pulse;
+            float glowPulse = 1f + Mathf.Sin(Time.unscaledTime * ConceptDiscoveryPulseSpeed) * ConceptCardGlowPulseAmount;
+            card.GlowRect.localScale = Vector3.one * glowPulse;
+            Color glowColor = card.GlowImage.color;
+            glowColor.a = ConceptCardGlowAlpha * (0.65f + 0.35f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * ConceptDiscoveryPulseSpeed)));
+            card.GlowImage.color = glowColor;
+            Color iconColor = card.IconImage.color;
+            iconColor.a = 0.82f + 0.18f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * ConceptDiscoveryPulseSpeed));
+            card.IconImage.color = iconColor;
+        }
+    }
+
+    private bool IsConceptCardPending(string conceptCardId)
+    {
+        if (conceptCardId == InnateConceptCardId)
+            return CodexProgress.IsInnateConceptCardPending;
+        if (conceptCardId == ApoptosisConceptCardId)
+            return CodexProgress.IsApoptosisConceptCardPending;
+        return conceptCardId == PhagocytosisConceptCardId && CodexProgress.IsPhagocytosisConceptCardPending;
+    }
+
+    private bool IsConceptCardUnlocked(string conceptCardId)
+    {
+        if (conceptCardId == InnateConceptCardId)
+            return CodexProgress.IsInnateConceptCardUnlocked;
+        if (conceptCardId == ApoptosisConceptCardId)
+            return CodexProgress.IsApoptosisConceptCardUnlocked;
+        return conceptCardId == PhagocytosisConceptCardId && CodexProgress.IsPhagocytosisConceptCardUnlocked;
+    }
+
+    private string GetConceptCardTitle(string conceptCardId)
+    {
+        if (conceptCardId == ApoptosisConceptCardId)
+            return ApoptosisConceptCardTitle;
+        if (conceptCardId == PhagocytosisConceptCardId)
+            return PhagocytosisConceptCardTitle;
+        return InnateConceptCardTitle;
+    }
+
+    private string GetConceptCardDescription(string conceptCardId)
+    {
+        if (conceptCardId == ApoptosisConceptCardId)
+            return ApoptosisConceptCardDescription;
+        if (conceptCardId == PhagocytosisConceptCardId)
+            return PhagocytosisConceptCardDescription;
+        return InnateConceptCardDescription;
+    }
+
+    private void ClaimConceptCard(string conceptCardId)
+    {
+        if (conceptCardId == ApoptosisConceptCardId)
+            CodexProgress.ClaimApoptosisConceptCard();
+        else if (conceptCardId == PhagocytosisConceptCardId)
+            CodexProgress.ClaimPhagocytosisConceptCard();
+        else
+            CodexProgress.ClaimInnateConceptCard();
+    }
+
+    private bool IsCirculatoryLayerSelected()
+    {
+        if (cameraController == null)
+            cameraController = FindFirstObjectByType<CameraScript>();
+
+        return cameraController != null && cameraController.SelectedLayer == CirculatoryLayerNumber;
+    }
+
+    private void OnDestroy()
+    {
+        CodexProgress.InnateConceptCardPending -= HandleInnateConceptCardPending;
+        CodexProgress.ApoptosisConceptCardPending -= HandleApoptosisConceptCardPending;
+        CodexProgress.PhagocytosisConceptCardPending -= HandlePhagocytosisConceptCardPending;
     }
 
     /// <summary>Opens the Codex on its landing view and blocks input to the HUD beneath it.</summary>
@@ -353,6 +506,372 @@ public sealed class CodexScreenUI : MonoBehaviour
         modalRoot.gameObject.SetActive(false);
     }
 
+    private void CreateInnateConceptModal(RectTransform parent)
+    {
+        GameObject modalObject = CreateImageObject("Innate Concept Card Detail", parent);
+        conceptModalRoot = modalObject.GetComponent<RectTransform>();
+        SetFullRect(conceptModalRoot);
+        Image dimmer = modalObject.GetComponent<Image>();
+        dimmer.color = ConceptModalDimColor;
+        dimmer.raycastTarget = true;
+
+        float panelWidth = Mathf.Min(InnateConceptPanelMaxWidth,
+            canvasWidth - InnateConceptPanelEdgePadding * 2f,
+            canvasWidth * InnateConceptPanelWidthRatio);
+        float panelHeight = Mathf.Min(InnateConceptPanelMaxHeight,
+            canvasHeight - InnateConceptPanelEdgePadding * 2f,
+            canvasHeight * InnateConceptPanelHeightRatio);
+        float panelX = (canvasWidth - panelWidth) * 0.5f;
+        float panelY = (canvasHeight - panelHeight) * 0.5f;
+        GameObject panelObject = CreateImageObject("Innate Concept Card Panel", conceptModalRoot);
+        RectTransform panelRect = panelObject.GetComponent<RectTransform>();
+        SetTopLeftRect(panelRect, panelX, panelY, panelWidth, panelHeight);
+        Image panelImage = panelObject.GetComponent<Image>();
+        panelImage.color = ConceptModalBackgroundColor;
+        panelImage.raycastTarget = true;
+
+        float contentPadding = Mathf.Clamp(panelWidth * 0.035f, 28f, 44f);
+        Image cardIcon = CreateChildImage(panelRect, "Innate Concept Card Icon", ConceptCardIconResourcePath);
+        SetTopLeftRect(cardIcon.rectTransform, (panelWidth - 90f) * 0.5f, 18f, 90f, 90f);
+        cardIcon.preserveAspect = true;
+
+        conceptModalTitleLabel = CreateText("Innate Concept Card Title", panelRect, InnateConceptCardTitle,
+            38f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 1.8f);
+        SetTopLeftRect(conceptModalTitleLabel.rectTransform, 0f, 112f, panelWidth, 56f);
+
+        GameObject accentObject = CreateImageObject("Innate Concept Card Accent", panelRect);
+        SetTopLeftRect(accentObject.GetComponent<RectTransform>(), contentPadding, 180f, panelWidth - contentPadding * 2f, 3f);
+        accentObject.GetComponent<Image>().color = ConceptModalAccentColor;
+
+        conceptModalDescriptionLabel = CreateText("Innate Concept Card Description", panelRect,
+            InnateConceptCardDescription, InnateConceptDescriptionFontSize, AvailableTextColor, TextAlignmentOptions.TopLeft,
+            FontStyles.Normal, 0.7f);
+        SetTopLeftRect(conceptModalDescriptionLabel.rectTransform, contentPadding, 204f,
+            panelWidth - contentPadding * 2f, panelHeight - 292f);
+        conceptModalDescriptionLabel.alignment = TextAlignmentOptions.Top;
+        conceptModalDescriptionLabel.richText = true;
+        conceptModalDescriptionLabel.lineSpacing = 6f;
+
+        float actionWidth = Mathf.Clamp(panelWidth * 0.20f, 180f, 230f);
+        float actionHeight = Mathf.Clamp(canvasHeight * 0.09f, 64f, 82f);
+        Button actionButton = CreateButton(panelRect, "Innate Concept Card Action",
+            (panelWidth - actionWidth) * 0.5f, panelHeight - actionHeight - 18f,
+            actionWidth, actionHeight, new Color(0.015f, 0.40f, 0.41f, 1f), null,
+            HandleConceptModalAction, Color.white, FontStyles.Bold, 0.9f);
+        conceptModalActionLabel = CreateText("Innate Concept Card Action Label", actionButton.transform,
+            "COLLECT", 23f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.9f);
+        SetFullRect(conceptModalActionLabel.rectTransform);
+        conceptModalRoot.gameObject.SetActive(false);
+    }
+
+    private void HandleInnateConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(InnateConceptCardId, worldPosition);
+    }
+
+    private void HandleApoptosisConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(ApoptosisConceptCardId, worldPosition);
+    }
+
+    private void HandlePhagocytosisConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(PhagocytosisConceptCardId, worldPosition);
+    }
+
+    private void ShowPendingConceptCard(string conceptCardId, Vector3 worldPosition)
+    {
+        FloatingConceptCard card = GetOrCreateFloatingConceptCard(conceptCardId);
+        card.WorldPosition = worldPosition;
+        if (conceptCardFlightInProgress)
+            return;
+
+        bool shouldShow = IsCirculatoryLayerSelected() &&
+            (conceptModalRoot == null || !conceptModalRoot.gameObject.activeSelf);
+        card.IconRect.gameObject.SetActive(shouldShow);
+        card.GlowRect.gameObject.SetActive(shouldShow);
+        if (shouldShow)
+            UpdateFloatingConceptCardPosition(card);
+    }
+
+    private FloatingConceptCard GetOrCreateFloatingConceptCard(string conceptCardId)
+    {
+        if (floatingConceptCards.TryGetValue(conceptCardId, out FloatingConceptCard existingCard))
+            return existingCard;
+
+        GameObject glowObject = new GameObject(GetConceptCardTitle(conceptCardId) + " Glow",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        glowObject.transform.SetParent(canvasRect, false);
+        RectTransform glowRect = glowObject.GetComponent<RectTransform>();
+        SetCenteredRect(glowRect, new Vector2(ConceptDiscoveryIconSize, ConceptDiscoveryIconSize) * ConceptCardGlowSizeMultiplier);
+        Image glowImage = glowObject.GetComponent<Image>();
+        glowImage.sprite = GetConceptCardGlowSprite();
+        glowImage.color = new Color(0.04f, 0.88f, 0.96f, ConceptCardGlowAlpha);
+        glowImage.raycastTarget = false;
+        glowObject.SetActive(false);
+
+        GameObject iconObject = new GameObject("Floating " + GetConceptCardTitle(conceptCardId),
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        iconObject.transform.SetParent(canvasRect, false);
+        RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+        SetCenteredRect(iconRect, new Vector2(ConceptDiscoveryIconSize, ConceptDiscoveryIconSize));
+        Image iconImage = iconObject.GetComponent<Image>();
+        iconImage.sprite = LoadIconSprite(ConceptCardIconResourcePath);
+        iconImage.preserveAspect = true;
+        iconImage.raycastTarget = true;
+        Button discoveryButton = iconObject.GetComponent<Button>();
+        discoveryButton.targetGraphic = iconImage;
+        discoveryButton.transition = Selectable.Transition.None;
+        discoveryButton.onClick.AddListener(() => HandlePendingConceptCardClicked(conceptCardId));
+        iconObject.SetActive(false);
+
+        FloatingConceptCard card = new FloatingConceptCard
+        {
+            IconRect = iconRect,
+            IconImage = iconImage,
+            GlowRect = glowRect,
+            GlowImage = glowImage
+        };
+        floatingConceptCards.Add(conceptCardId, card);
+        return card;
+    }
+
+    private static void SetCenteredRect(RectTransform rect, Vector2 size)
+    {
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = size;
+    }
+
+    private void HandlePendingConceptCardClicked(string conceptCardId)
+    {
+        if (!IsConceptCardPending(conceptCardId) || !IsCirculatoryLayerSelected())
+            return;
+
+        ShowConceptCardModal(conceptCardId, true);
+    }
+
+    private void UpdateFloatingConceptCardPosition(FloatingConceptCard card)
+    {
+        if (card == null || card.IconRect == null || card.GlowRect == null || canvasRect == null)
+            return;
+
+        Camera targetCamera = Camera.main;
+        if (targetCamera == null)
+        {
+            card.IconRect.anchoredPosition = Vector2.zero;
+            card.GlowRect.anchoredPosition = Vector2.zero;
+            return;
+        }
+
+        Vector3 screenPosition = targetCamera.WorldToScreenPoint(card.WorldPosition);
+        if (screenPosition.z <= 0f)
+            return;
+
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                canvasRect, screenPosition, null, out Vector2 localPosition))
+        {
+            localPosition.x += GetConceptCardHorizontalOffset(conceptCardIdFor(card));
+            card.IconRect.anchoredPosition = localPosition;
+            card.GlowRect.anchoredPosition = localPosition;
+            card.GlowRect.SetAsLastSibling();
+            card.IconRect.SetAsLastSibling();
+        }
+    }
+
+    private string conceptCardIdFor(FloatingConceptCard targetCard)
+    {
+        foreach (KeyValuePair<string, FloatingConceptCard> entry in floatingConceptCards)
+        {
+            if (entry.Value == targetCard)
+                return entry.Key;
+        }
+
+        return string.Empty;
+    }
+
+    private float GetConceptCardHorizontalOffset(string conceptCardId)
+    {
+        int pendingCardCount = 0;
+        int pendingCardIndex = -1;
+        if (CodexProgress.IsInnateConceptCardPending)
+        {
+            if (conceptCardId == InnateConceptCardId)
+                pendingCardIndex = pendingCardCount;
+            pendingCardCount++;
+        }
+        if (CodexProgress.IsApoptosisConceptCardPending)
+        {
+            if (conceptCardId == ApoptosisConceptCardId)
+                pendingCardIndex = pendingCardCount;
+            pendingCardCount++;
+        }
+        if (CodexProgress.IsPhagocytosisConceptCardPending)
+        {
+            if (conceptCardId == PhagocytosisConceptCardId)
+                pendingCardIndex = pendingCardCount;
+            pendingCardCount++;
+        }
+
+        if (pendingCardCount < 2 || pendingCardIndex < 0)
+            return 0f;
+
+        float centeredIndex = pendingCardIndex - (pendingCardCount - 1) * 0.5f;
+        return centeredIndex * ConceptDiscoveryIconSize * 0.92f;
+    }
+
+    private static Sprite GetConceptCardGlowSprite()
+    {
+        if (conceptCardGlowSprite != null)
+            return conceptCardGlowSprite;
+
+        const int textureSize = 64;
+        Texture2D glowTexture = new Texture2D(textureSize, textureSize, TextureFormat.RGBA32, false)
+        {
+            name = "ConceptCardSoftGlow",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        Color32[] pixels = new Color32[textureSize * textureSize];
+        for (int y = 0; y < textureSize; y++)
+        {
+            for (int x = 0; x < textureSize; x++)
+            {
+                float normalizedX = (x + 0.5f) / textureSize * 2f - 1f;
+                float normalizedY = (y + 0.5f) / textureSize * 2f - 1f;
+                float radiusSquared = normalizedX * normalizedX + normalizedY * normalizedY;
+                byte alpha = (byte)(Mathf.Clamp01(Mathf.Exp(-radiusSquared * 3.8f) * 255f));
+                pixels[y * textureSize + x] = new Color32(255, 255, 255, alpha);
+            }
+        }
+
+        glowTexture.SetPixels32(pixels);
+        glowTexture.Apply(false, true);
+        conceptCardGlowSprite = Sprite.Create(glowTexture, new Rect(0f, 0f, textureSize, textureSize),
+            new Vector2(0.5f, 0.5f), textureSize);
+        conceptCardGlowSprite.name = "ConceptCardSoftGlow";
+        return conceptCardGlowSprite;
+    }
+
+    private void ShowConceptCardModal(string conceptCardId, bool collectMode)
+    {
+        if (conceptModalRoot == null)
+            return;
+
+        activeConceptCardId = conceptCardId;
+        conceptModalIsCollectMode = collectMode;
+        conceptModalTitleLabel.text = GetConceptCardTitle(conceptCardId);
+        conceptModalDescriptionLabel.text = GetConceptCardDescription(conceptCardId);
+        conceptModalActionLabel.text = collectMode ? "COLLECT" : "CLOSE";
+        Image actionBackground = conceptModalActionLabel.transform.parent.GetComponent<Image>();
+        if (actionBackground != null)
+            actionBackground.color = collectMode ? new Color(0.015f, 0.40f, 0.41f, 1f) : CloseButtonColor;
+        conceptModalRoot.gameObject.SetActive(true);
+        conceptModalRoot.SetAsLastSibling();
+        FloatingConceptCard card;
+        if (floatingConceptCards.TryGetValue(conceptCardId, out card))
+        {
+            card.IconRect.gameObject.SetActive(false);
+            card.GlowRect.gameObject.SetActive(false);
+        }
+    }
+
+    private void HandleConceptModalAction()
+    {
+        if (conceptModalIsCollectMode)
+        {
+            StartCoroutine(AnimateConceptCardIntoCodex(activeConceptCardId));
+            return;
+        }
+
+        HideConceptCardModal();
+    }
+
+    private void HideConceptCardModal()
+    {
+        if (conceptModalRoot != null)
+            conceptModalRoot.gameObject.SetActive(false);
+        foreach (KeyValuePair<string, FloatingConceptCard> entry in floatingConceptCards)
+        {
+            bool shouldShow = IsConceptCardPending(entry.Key) && IsCirculatoryLayerSelected();
+            entry.Value.IconRect.gameObject.SetActive(shouldShow);
+            entry.Value.GlowRect.gameObject.SetActive(shouldShow);
+            if (shouldShow)
+                UpdateFloatingConceptCardPosition(entry.Value);
+        }
+    }
+
+    private IEnumerator AnimateConceptCardIntoCodex(string conceptCardId)
+    {
+        if (!floatingConceptCards.TryGetValue(conceptCardId, out FloatingConceptCard card) || conceptTabButton == null)
+        {
+            ClaimConceptCard(conceptCardId);
+            HideConceptCardModal();
+            BuildConceptCards();
+            yield break;
+        }
+
+        if (conceptModalRoot != null)
+            conceptModalRoot.gameObject.SetActive(false);
+        card.IconRect.gameObject.SetActive(true);
+        card.GlowRect.gameObject.SetActive(true);
+        card.IconRect.SetAsLastSibling();
+        conceptCardFlightInProgress = true;
+
+        Vector2 startPosition = card.IconRect.anchoredPosition;
+        Transform codexIconTransform = canvasRect.Find("CodexIcon");
+        if (codexIconTransform == null && conceptTabButton != null)
+            codexIconTransform = conceptTabButton.transform;
+        Vector2 targetPosition = startPosition;
+        if (codexIconTransform is RectTransform targetRect)
+        {
+            Vector3 targetWorldCenter = targetRect.TransformPoint(targetRect.rect.center);
+            Vector2 targetScreenPosition = RectTransformUtility.WorldToScreenPoint(null, targetWorldCenter);
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, targetScreenPosition, null,
+                    out Vector2 convertedTargetPosition))
+            {
+                targetPosition = convertedTargetPosition;
+            }
+        }
+
+        float elapsed = 0f;
+        while (elapsed < ConceptCardFlightDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float normalizedTime = Mathf.Clamp01(elapsed / ConceptCardFlightDuration);
+            float easedTime = 1f - Mathf.Pow(1f - normalizedTime, 3f);
+            Vector2 currentPosition = Vector2.LerpUnclamped(startPosition, targetPosition, easedTime);
+            card.IconRect.anchoredPosition = currentPosition;
+            card.GlowRect.anchoredPosition = currentPosition;
+            float iconScale = Mathf.Lerp(1f, 0.22f, easedTime);
+            card.IconRect.localScale = Vector3.one * iconScale;
+            card.GlowRect.localScale = Vector3.one * iconScale;
+            Color iconColor = card.IconImage.color;
+            iconColor.a = 1f - easedTime * 0.25f;
+            card.IconImage.color = iconColor;
+            Color glowColor = card.GlowImage.color;
+            glowColor.a = ConceptCardGlowAlpha * (1f - easedTime);
+            card.GlowImage.color = glowColor;
+            yield return null;
+        }
+
+        ClaimConceptCard(conceptCardId);
+        conceptCardFlightInProgress = false;
+        card.IconRect.gameObject.SetActive(false);
+        card.GlowRect.gameObject.SetActive(false);
+        card.IconRect.localScale = Vector3.one;
+        card.GlowRect.localScale = Vector3.one;
+        Color restoredIconColor = card.IconImage.color;
+        restoredIconColor.a = 1f;
+        card.IconImage.color = restoredIconColor;
+        Color restoredGlowColor = card.GlowImage.color;
+        restoredGlowColor.a = ConceptCardGlowAlpha;
+        card.GlowImage.color = restoredGlowColor;
+        BuildConceptCards();
+    }
+
+
     private void DrawSubtleBackgroundMarks(RectTransform parent)
     {
         float[] xPositions = { canvasWidth * 0.35f, canvasWidth * 0.58f, canvasWidth * 0.82f };
@@ -442,14 +961,38 @@ public sealed class CodexScreenUI : MonoBehaviour
 
         for (int cardIndex = 0; cardIndex < ConceptCardCount; cardIndex++)
         {
-            int row = cardIndex / 4;
-            int column = cardIndex % 4;
+            int currentCardIndex = cardIndex;
+            int row = currentCardIndex / 4;
+            int column = currentCardIndex % 4;
             float x = contentLeft + column * columnWidth + (columnWidth - iconSize) * 0.5f;
             float y = firstRowY + row * rowStep;
-            Button cardButton = CreateButton(conceptPageRoot, "Locked Concept Card " + (cardIndex + 1),
+            string conceptCardId = currentCardIndex == 0
+                ? InnateConceptCardId
+                : currentCardIndex == 1
+                    ? ApoptosisConceptCardId
+                    : currentCardIndex == 2 ? PhagocytosisConceptCardId : null;
+            bool isKnownConceptCard = conceptCardId != null;
+            bool unlocked = isKnownConceptCard && IsConceptCardUnlocked(conceptCardId);
+            string buttonName = unlocked ? GetConceptCardTitle(conceptCardId) : "Locked Concept Card " + (currentCardIndex + 1);
+            UnityEngine.Events.UnityAction onClick = unlocked
+                ? (UnityEngine.Events.UnityAction)(() => ShowConceptCardModal(conceptCardId, false))
+                : () => ShowLockedMessage(ConceptLockedMessage);
+            Button cardButton = CreateButton(conceptPageRoot, buttonName,
                 x, y, iconSize, iconSize, Color.clear, ConceptCardIconResourcePath,
-                () => ShowLockedMessage(ConceptLockedMessage), LockedIconColor, FontStyles.Normal, 0f);
+                onClick, unlocked ? Color.white : LockedIconColor, FontStyles.Normal, 0f);
             cardButton.transition = Selectable.Transition.None;
+
+            if (unlocked)
+            {
+                string cardTitle = GetConceptCardTitle(conceptCardId);
+                TextMeshProUGUI cardLabel = CreateText(cardTitle + " Label", conceptPageRoot,
+                    cardTitle, 15f, AvailableTextColor, TextAlignmentOptions.Center,
+                    FontStyles.Bold, 0.45f);
+                SetTopLeftRect(cardLabel.rectTransform, x - 20f, y + iconSize + 2f, iconSize + 40f, 28f);
+                cardLabel.enableAutoSizing = true;
+                cardLabel.fontSizeMin = 10f;
+                cardLabel.fontSizeMax = 15f;
+            }
         }
     }
 

@@ -312,6 +312,7 @@ public sealed class RunStats : MonoBehaviour
     /// <summary>Records a successful unit deployment and associates its living units with the deployment.</summary>
     public static void RecordDeployment(string unitType, InfectionSpawner.InfectionMarker marker, IEnumerable<GameObject> units)
     {
+        CodexProgress.RecordSuccessfulCellDeployment(unitType, marker);
         if (instance == null)
             return;
 
