@@ -6,7 +6,7 @@ using UnityEngine;
 /// <summary>Persists Codex discoveries, pending concept cards, and unread notifications.</summary>
 public static class CodexProgress
 {
-    private const string SaveKey = "NaKnights.Codex.UnlockedPathogens.v1";
+    private const string SaveKeyPrefix = "NaKnights.Codex.Progress.v2.";
     private const string KillerTCellUnitName = "T Cell";
     private const string BCellUnitName = "B Cell";
     private const string NeutrophilUnitName = "Neutrophil";
@@ -101,6 +101,7 @@ public static class CodexProgress
     private static HashSet<string> unlockedPathogens;
     private static HashSet<string> unreadPathogens;
     private static Dictionary<string, string> pathogenAcquisitionDates;
+    private static string loadedSaveKey;
     private static bool innateConceptCardPending;
     private static bool innateConceptCardUnlocked;
     private static Vector3 innateConceptCardWorldPosition;
@@ -993,19 +994,29 @@ public static class CodexProgress
 
     private static void EnsureLoaded()
     {
-        if (unlockedPathogens != null)
+        string activeSaveKey = SaveKeyPrefix + LeaderboardManager.GetActiveCodexProgressIdentity();
+        if (unlockedPathogens != null &&
+            string.Equals(activeSaveKey, loadedSaveKey, StringComparison.Ordinal))
+        {
             return;
+        }
 
-        unlockedPathogens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        unreadPathogens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        pathogenAcquisitionDates = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        string savedJson = PlayerPrefs.GetString(SaveKey, string.Empty);
+        ResetProgressState();
+        loadedSaveKey = activeSaveKey;
+        string savedJson = PlayerPrefs.GetString(activeSaveKey, string.Empty);
         if (string.IsNullOrWhiteSpace(savedJson))
+        {
+            UnreadPathogenCountChanged?.Invoke(0);
             return;
+        }
 
         SaveData saveData = JsonUtility.FromJson<SaveData>(savedJson);
         if (saveData == null)
+        {
+            Debug.LogWarning("Codex progress could not be loaded for the active player; starting with a clean profile.");
+            UnreadPathogenCountChanged?.Invoke(0);
             return;
+        }
 
         AddNames(unlockedPathogens, saveData.unlockedPathogens);
         AddNames(unreadPathogens, saveData.unreadPathogens);
@@ -1017,7 +1028,8 @@ public static class CodexProgress
                     !string.IsNullOrWhiteSpace(pathogenAcquisitionDate.pathogenName) &&
                     !string.IsNullOrWhiteSpace(pathogenAcquisitionDate.acquisitionDate))
                 {
-                    pathogenAcquisitionDates[pathogenAcquisitionDate.pathogenName.Trim()] = pathogenAcquisitionDate.acquisitionDate.Trim();
+                    pathogenAcquisitionDates[pathogenAcquisitionDate.pathogenName.Trim()] =
+                        pathogenAcquisitionDate.acquisitionDate.Trim();
                 }
             }
         }
@@ -1053,6 +1065,48 @@ public static class CodexProgress
         physicalBarriersConceptCardUnlocked = saveData.physicalBarriersConceptCardUnlocked;
         physicalBarriersConceptCardWorldPosition = saveData.physicalBarriersConceptCardWorldPosition;
         physicalBarriersConceptCardLayerNumber = saveData.physicalBarriersConceptCardLayerNumber;
+        UnreadPathogenCountChanged?.Invoke(unreadPathogens.Count);
+    }
+
+    private static void ResetProgressState()
+    {
+        unlockedPathogens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        unreadPathogens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        pathogenAcquisitionDates = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        SuccessfullyDeployedInnateTargets.Clear();
+        ClearedInnateTargetsAwaitingUnitRemoval.Clear();
+        VanishedInnateTargetsAwaitingPathogenClear.Clear();
+        innateConceptCardPending = false;
+        innateConceptCardUnlocked = false;
+        innateConceptCardWorldPosition = Vector3.zero;
+        apoptosisConceptCardPending = false;
+        apoptosisConceptCardUnlocked = false;
+        apoptosisConceptCardWorldPosition = Vector3.zero;
+        phagocytosisConceptCardPending = false;
+        phagocytosisConceptCardUnlocked = false;
+        phagocytosisConceptCardWorldPosition = Vector3.zero;
+        extracellularPathogensConceptCardPending = false;
+        extracellularPathogensConceptCardUnlocked = false;
+        extracellularPathogensConceptCardWorldPosition = Vector3.zero;
+        intracellularPathogensConceptCardPending = false;
+        intracellularPathogensConceptCardUnlocked = false;
+        intracellularPathogensConceptCardWorldPosition = Vector3.zero;
+        dendriticResearchConceptCardPending = false;
+        dendriticResearchConceptCardUnlocked = false;
+        dendriticResearchConceptCardWorldPosition = Vector3.zero;
+        adaptiveImmuneSystemConceptCardPending = false;
+        adaptiveImmuneSystemConceptCardUnlocked = false;
+        adaptiveImmuneSystemConceptCardWorldPosition = Vector3.zero;
+        opsonizationConceptCardPending = false;
+        opsonizationConceptCardUnlocked = false;
+        opsonizationConceptCardWorldPosition = Vector3.zero;
+        hemostasisConceptCardPending = false;
+        hemostasisConceptCardUnlocked = false;
+        hemostasisConceptCardWorldPosition = Vector3.zero;
+        physicalBarriersConceptCardPending = false;
+        physicalBarriersConceptCardUnlocked = false;
+        physicalBarriersConceptCardWorldPosition = Vector3.zero;
+        physicalBarriersConceptCardLayerNumber = 0;
     }
 
     private static void AddNames(HashSet<string> target, List<string> names)
@@ -1115,7 +1169,7 @@ public static class CodexProgress
                 acquisitionDate = pathogenAcquisitionDate.Value
             });
         }
-        PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(saveData));
+        PlayerPrefs.SetString(loadedSaveKey, JsonUtility.ToJson(saveData));
         PlayerPrefs.Save();
     }
 }

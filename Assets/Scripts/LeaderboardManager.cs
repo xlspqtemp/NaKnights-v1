@@ -371,6 +371,17 @@ public class LeaderboardManager : MonoBehaviour
             : "guest";
     }
 
+    /// <summary>Returns the stable local Codex profile identity for the active player or local-only guest.</summary>
+    public static string GetActiveCodexProgressIdentity()
+    {
+        if (IsLocalGuestSession())
+            return "local_guest";
+
+        return TryGetActivePlayer(out string playerUlid, out _)
+            ? playerUlid
+            : "local_guest";
+    }
+
     /// <summary>Returns whether the active account has completed its tutorial.</summary>
     public static bool HasSeenTutorialForActiveSession()
     {
