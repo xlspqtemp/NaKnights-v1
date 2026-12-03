@@ -407,6 +407,8 @@ public sealed class InfectionSpawner : MonoBehaviour
                 wasBarrierMutated = marker.wasBarrierMutated,
                 isContained = marker.isContained,
                 dendriticResearchCardEligible = marker.dendriticResearchCardEligible,
+                adaptiveImmuneSystemCardEligible = marker.adaptiveImmuneSystemCardEligible,
+                opsonizationCardEligible = marker.opsonizationCardEligible,
                 containedResolveDay = marker.containedResolveDay,
                 containedStartDay = marker.containedStartDay,
                 containedDurationDays = marker.containedDurationDays,
@@ -528,6 +530,8 @@ public sealed class InfectionSpawner : MonoBehaviour
             marker.vesselSpawnPointIndex = savedMarker.vesselSpawnPointIndex;
             marker.isContained = savedMarker.isContained;
             marker.dendriticResearchCardEligible = savedMarker.dendriticResearchCardEligible;
+            marker.adaptiveImmuneSystemCardEligible = savedMarker.adaptiveImmuneSystemCardEligible;
+            marker.opsonizationCardEligible = savedMarker.opsonizationCardEligible;
             marker.containedResolveDay = savedMarker.containedResolveDay;
             marker.containedStartDay = savedMarker.containedStartDay;
             marker.containedDurationDays = savedMarker.containedDurationDays;
@@ -1333,6 +1337,8 @@ public sealed class InfectionSpawner : MonoBehaviour
         public bool isRemoving;
         public bool isContained;
         public bool dendriticResearchCardEligible;
+        public bool adaptiveImmuneSystemCardEligible;
+        public bool opsonizationCardEligible;
         public bool isTutorialMarker;
         public bool tutorialAntigenCollectionAttempted;
         public bool tutorialAntigenCollected;
@@ -4218,6 +4224,7 @@ public sealed class InfectionSpawner : MonoBehaviour
 
             marker.bCellTagInProgress = false;
             marker.isTagged = true;
+            CodexProgress.RecordSuccessfulBCellBacterialTag(marker);
             LymphaticBatchGroup taggedBatch = tagger.GetComponent<LymphaticBatchGroup>();
             taggedBatch?.GroupLeader.GetComponent<BCellVoiceLines>()?.PlayPathogenTagged();
             ApplyTaggedPathogenVisuals(marker);

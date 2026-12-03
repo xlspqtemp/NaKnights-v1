@@ -1082,7 +1082,10 @@ public sealed class WoundRepairPoint : MonoBehaviour
 
         QTETracker.Unregister(QTETracker.CirculatoryLayerIndex, wellnessEventKey);
         if (breachTriggersQte)
+        {
             RunStats.RecordWoundRepairSuccess();
+            CodexProgress.RecordWoundRepairQteCompleted(transform.position);
+        }
         NotifySkinBreachStateChanged();
     }
 

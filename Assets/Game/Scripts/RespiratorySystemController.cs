@@ -11,6 +11,7 @@ public sealed class RespiratorySystemController : MonoBehaviour
     private const float SpawnIntervalSeconds = 1f;
     private const float ContaminatedAirDurationSeconds = 5f;
     private const float CoughCooldownSeconds = 5f;
+    private const int RespiratoryLayerNumber = 4;
     private const string InhaledDustOrAllergenEventName = "Inhaled dust/allergen";
     private const string ColdFromSickPersonEventName = "Caught a cold from a sick classmate/coworker";
     private const string ContactWithSickPersonEventName = "Came Into Contact With Someone Who Was Sick";
@@ -724,6 +725,9 @@ public sealed class RespiratorySystemController : MonoBehaviour
         }
 
         coughCooldownRemaining = CoughCooldownSeconds;
+        Transform selectedLung = Random.Range(0, 2) == 0 ? leftLung : rightLung;
+        Vector3 conceptCardPosition = selectedLung != null ? selectedLung.position + Vector3.up * 2f : transform.position;
+        CodexProgress.RecordPhysicalBarriersAction(RespiratoryLayerNumber, conceptCardPosition);
         barrierHealth?.RestoreBarrier(BarrierRestorePerAction);
         isBarrierRepairing = barrierHealth != null && barrierHealth.CurrentBarrier > 0f && barrierHealth.CurrentBarrier < BarrierMaximum;
         RefreshBreachVisuals();

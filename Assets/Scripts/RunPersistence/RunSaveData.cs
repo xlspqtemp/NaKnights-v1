@@ -68,6 +68,8 @@ public sealed class InfectionSaveData
     public bool wasBarrierMutated;
     public bool isContained;
     public bool dendriticResearchCardEligible;
+    public bool adaptiveImmuneSystemCardEligible;
+    public bool opsonizationCardEligible;
     public int containedResolveDay;
     public int containedStartDay;
     public int containedDurationDays;

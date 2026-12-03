@@ -15,6 +15,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
     private const int ItemsPerBatch = 5;
     private const float SpawnIntervalSeconds = 0.5f;
     private const float ManualCooldownSeconds = 5f;
+    private const int DigestiveLayerNumber = 3;
     private const float DefaultTransitSpeed = 20f;
     private const string OrdersContainerPath = "/Event Handlers/HUDCanvas/DigestiveOrdersContainer";
     private const string SpoiledFoodQTEId = "Ate expired/spoiled food";
@@ -1349,6 +1350,18 @@ public sealed class DigestiveSystemController : MonoBehaviour
             return;
 
         vomitCooldownRemaining = ManualCooldownSeconds;
+        Vector3 barrierCardPosition = transform.position;
+        if (pathwayWaypoints != null && pathwayWaypoints.Length > 7 &&
+            pathwayWaypoints[6] != null && pathwayWaypoints[7] != null)
+        {
+            barrierCardPosition = Vector3.Lerp(pathwayWaypoints[6].position, pathwayWaypoints[7].position, 0.5f);
+        }
+        else if (pathwayWaypoints != null && pathwayWaypoints.Length > 6 && pathwayWaypoints[6] != null)
+        {
+            barrierCardPosition = pathwayWaypoints[6].position;
+        }
+        CodexProgress.RecordPhysicalBarriersAction(DigestiveLayerNumber,
+            barrierCardPosition + Vector3.up * 2f);
         if (useLegacyDigestiveAssist)
             barrierHealth?.RestoreBarrier(BarrierRestorePerAction);
         isBarrierRepairing = barrierHealth != null && barrierHealth.CurrentBarrier > 0f && barrierHealth.CurrentBarrier < BarrierMaximum;

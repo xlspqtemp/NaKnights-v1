@@ -26,6 +26,8 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const float ConceptDiscoveryPulseAmount = 0.12f;
     private const float ConceptCardFlightDuration = 0.72f;
     private const int CirculatoryLayerNumber = 2;
+    private const int DigestiveBarrierLayerNumber = 3;
+    private const int RespiratoryBarrierLayerNumber = 4;
     private const float InnateConceptPanelWidthRatio = 0.88f;
     private const float InnateConceptPanelHeightRatio = 0.84f;
     private const float InnateConceptPanelEdgePadding = 36f;
@@ -41,18 +43,30 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const string ExtracellularPathogensConceptCardId = "ExtracellularPathogens";
     private const string IntracellularPathogensConceptCardId = "IntracellularPathogens";
     private const string DendriticResearchConceptCardId = "DendriticResearchAntigenPresentation";
+    private const string AdaptiveImmuneSystemConceptCardId = "AdaptiveImmuneSystem";
+    private const string OpsonizationConceptCardId = "Opsonization";
+    private const string HemostasisConceptCardId = "Hemostasis";
+    private const string PhysicalBarriersConceptCardId = "PhysicalChemicalBarriers";
     private const string InnateConceptCardTitle = "INNATE IMMUNE SYSTEM";
     private const string ApoptosisConceptCardTitle = "APOPTOSIS";
     private const string PhagocytosisConceptCardTitle = "PHAGOCYTOSIS";
     private const string ExtracellularPathogensConceptCardTitle = "EXTRACELLULAR PATHOGENS";
     private const string IntracellularPathogensConceptCardTitle = "INTRACELLULAR PATHOGENS";
     private const string DendriticResearchConceptCardTitle = "DENDRITIC RESEARCH & ANTIGEN PRESENTATION";
+    private const string AdaptiveImmuneSystemConceptCardTitle = "SPECIFIC (ADAPTIVE) IMMUNE SYSTEM";
+    private const string OpsonizationConceptCardTitle = "OPSONIZATION";
+    private const string HemostasisConceptCardTitle = "HEMOSTASIS";
+    private const string PhysicalBarriersConceptCardTitle = "PHYSICAL & CHEMICAL BARRIERS";
     private const string InnateConceptCardDescription = "Your body's built-in first line of defense, which responds within minutes to any threat without needing to recognize it first. Cells like neutrophils and macrophages attack anything that doesn't belong, but they aren't specialized to a specific pathogen.\n\nIn the game: This is the <color=#0ACFD9>cells</color> you train and <color=#FF3344>deploy</color> yourself.";
     private const string ApoptosisConceptCardDescription = "Apoptosis is the body's controlled, programmed form of cell death, where a cell safely breaks itself down without spilling harmful contents. It clears out old, damaged, or infected cells, and it's why short-lived fighters like neutrophils disappear after their job is done.\n\nIn the game: Use this for units that expire after a deployment.";
     private const string PhagocytosisConceptCardDescription = "Phagocytosis is the process by which a cell engulfs and digests pathogens and cellular debris. Neutrophils and macrophages use it to capture and destroy invading microbes.\n\nIn the game: Macrophages, neutrophils, and their specialized siblings use this to clear pathogen waves.";
     private const string ExtracellularPathogensConceptCardDescription = "Extracellular pathogens live and multiply outside your cells, in the blood and the spaces between tissues. Because they're out in the open, immune cells can reach, swallow, and destroy them directly.\n\nIn the game: <color=#FF3344>Bacteria</color>, <color=#55D66B>fungi</color>, and <color=#FFD23F>parasites</color> fall here, which is why neutrophils and macrophages work on them.";
     private const string IntracellularPathogensConceptCardDescription = "Intracellular pathogens hide and multiply inside your own cells, where eating cells and antibodies can't reach them. <color=#00E5FF>Viruses</color> are the classic example, and to stop them the body has to destroy or contain the infected cell itself.\n\nIn the game: This is why viruses can only be contained at first, not cleared.";
     private const string DendriticResearchConceptCardDescription = "Dendritic cells collect pieces of a pathogen, called antigens, and carry them to the lymph nodes to show them to T cells. This is the bridge between the fast, general response and the slow, specific one, because it tells the T cells exactly what to hunt.\n\nIn the game: This is the 2-3 day \"research\" after a viral containment that rewards you with an antigen.";
+    private const string AdaptiveImmuneSystemConceptCardDescription = "The specific immune system targets one particular pathogen with highly specialized cells, and it remembers it for next time. It takes days to build, but once ready, it's far more precise and powerful than the innate response.\n\nIn the game: A killer T cell trained from an antigen works only on its matching virus, like a key fitting one lock.";
+    private const string OpsonizationConceptCardDescription = "Opsonization is the process where antibodies from B cells coat a pathogen, tagging it so phagocytes can find and destroy it more easily. Think of it as painting a target on the invader.\n\nIn the game: This is what your B cells do when deployed against <color=#FF3344>bacteria</color>.";
+    private const string HemostasisConceptCardDescription = "Hemostasis is your body's way of stopping bleeding after an injury. Platelets rush to the wound, stick together to form a plug, and trigger clotting, sealing the break before pathogens can get in.\n\nIn the game: This is the platelet drones that deploy to the wound repair QTE.";
+    private const string PhysicalBarriersConceptCardDescription = "Barriers are your body's outermost defenses, physical ones like skin and mucus, and chemical ones like stomach acid and enzymes. They block or destroy most pathogens before the immune cells ever need to act.\n\nIn the game: The <color=#00E5FF>Respiratory</color> cough and <color=#FF9B42>Digestive</color> vomit gauges are these barriers, and a breach lets stronger pathogens through.";
     private static readonly Color ConceptModalBackgroundColor = new Color(0.004f, 0.10f, 0.12f, 0.96f);
     private static readonly Color ConceptModalDimColor = new Color(0f, 0.018f, 0.026f, 0.34f);
     private static readonly Color ConceptModalAccentColor = new Color(0.02f, 0.82f, 0.88f, 1f);
@@ -191,6 +205,14 @@ public sealed class CodexScreenUI : MonoBehaviour
         CodexProgress.IntracellularPathogensConceptCardPending += HandleIntracellularPathogensConceptCardPending;
         CodexProgress.DendriticResearchConceptCardPending -= HandleDendriticResearchConceptCardPending;
         CodexProgress.DendriticResearchConceptCardPending += HandleDendriticResearchConceptCardPending;
+        CodexProgress.AdaptiveImmuneSystemConceptCardPending -= HandleAdaptiveImmuneSystemConceptCardPending;
+        CodexProgress.AdaptiveImmuneSystemConceptCardPending += HandleAdaptiveImmuneSystemConceptCardPending;
+        CodexProgress.OpsonizationConceptCardPending -= HandleOpsonizationConceptCardPending;
+        CodexProgress.OpsonizationConceptCardPending += HandleOpsonizationConceptCardPending;
+        CodexProgress.HemostasisConceptCardPending -= HandleHemostasisConceptCardPending;
+        CodexProgress.HemostasisConceptCardPending += HandleHemostasisConceptCardPending;
+        CodexProgress.PhysicalBarriersConceptCardPending -= HandlePhysicalBarriersConceptCardPending;
+        CodexProgress.PhysicalBarriersConceptCardPending += HandlePhysicalBarriersConceptCardPending;
         activePage = CodexPage.None;
         UpdateTitleAndTabs();
         if (CodexProgress.IsInnateConceptCardPending)
@@ -205,6 +227,14 @@ public sealed class CodexScreenUI : MonoBehaviour
             ShowPendingConceptCard(IntracellularPathogensConceptCardId, CodexProgress.IntracellularPathogensConceptCardWorldPosition);
         if (CodexProgress.IsDendriticResearchConceptCardPending)
             ShowPendingConceptCard(DendriticResearchConceptCardId, CodexProgress.DendriticResearchConceptCardWorldPosition);
+        if (CodexProgress.IsAdaptiveImmuneSystemConceptCardPending)
+            ShowPendingConceptCard(AdaptiveImmuneSystemConceptCardId, CodexProgress.AdaptiveImmuneSystemConceptCardWorldPosition);
+        if (CodexProgress.IsOpsonizationConceptCardPending)
+            ShowPendingConceptCard(OpsonizationConceptCardId, CodexProgress.OpsonizationConceptCardWorldPosition);
+        if (CodexProgress.IsHemostasisConceptCardPending)
+            ShowPendingConceptCard(HemostasisConceptCardId, CodexProgress.HemostasisConceptCardWorldPosition);
+        if (CodexProgress.IsPhysicalBarriersConceptCardPending)
+            ShowPendingConceptCard(PhysicalBarriersConceptCardId, CodexProgress.PhysicalBarriersConceptCardWorldPosition);
     }
 
     private void Update()
@@ -213,12 +243,11 @@ public sealed class CodexScreenUI : MonoBehaviour
             return;
 
         bool isConceptModalOpen = conceptModalRoot != null && conceptModalRoot.gameObject.activeSelf;
-        bool canShowFloatingCards = IsCirculatoryLayerSelected() && !isConceptModalOpen;
         foreach (KeyValuePair<string, FloatingConceptCard> entry in floatingConceptCards)
         {
             FloatingConceptCard card = entry.Value;
             bool isPending = IsConceptCardPending(entry.Key);
-            bool shouldShow = isPending && canShowFloatingCards;
+            bool shouldShow = isPending && !isConceptModalOpen && IsConceptCardLayerSelected(entry.Key);
             if (card.IconRect.gameObject.activeSelf != shouldShow)
             {
                 card.IconRect.gameObject.SetActive(shouldShow);
@@ -253,8 +282,16 @@ public sealed class CodexScreenUI : MonoBehaviour
             return CodexProgress.IsExtracellularPathogensConceptCardPending;
         if (conceptCardId == IntracellularPathogensConceptCardId)
             return CodexProgress.IsIntracellularPathogensConceptCardPending;
-        return conceptCardId == DendriticResearchConceptCardId &&
-            CodexProgress.IsDendriticResearchConceptCardPending;
+        if (conceptCardId == DendriticResearchConceptCardId)
+            return CodexProgress.IsDendriticResearchConceptCardPending;
+        if (conceptCardId == AdaptiveImmuneSystemConceptCardId)
+            return CodexProgress.IsAdaptiveImmuneSystemConceptCardPending;
+        if (conceptCardId == OpsonizationConceptCardId)
+            return CodexProgress.IsOpsonizationConceptCardPending;
+        if (conceptCardId == HemostasisConceptCardId)
+            return CodexProgress.IsHemostasisConceptCardPending;
+        return conceptCardId == PhysicalBarriersConceptCardId &&
+            CodexProgress.IsPhysicalBarriersConceptCardPending;
     }
 
     private bool IsConceptCardUnlocked(string conceptCardId)
@@ -269,8 +306,16 @@ public sealed class CodexScreenUI : MonoBehaviour
             return CodexProgress.IsExtracellularPathogensConceptCardUnlocked;
         if (conceptCardId == IntracellularPathogensConceptCardId)
             return CodexProgress.IsIntracellularPathogensConceptCardUnlocked;
-        return conceptCardId == DendriticResearchConceptCardId &&
-            CodexProgress.IsDendriticResearchConceptCardUnlocked;
+        if (conceptCardId == DendriticResearchConceptCardId)
+            return CodexProgress.IsDendriticResearchConceptCardUnlocked;
+        if (conceptCardId == AdaptiveImmuneSystemConceptCardId)
+            return CodexProgress.IsAdaptiveImmuneSystemConceptCardUnlocked;
+        if (conceptCardId == OpsonizationConceptCardId)
+            return CodexProgress.IsOpsonizationConceptCardUnlocked;
+        if (conceptCardId == HemostasisConceptCardId)
+            return CodexProgress.IsHemostasisConceptCardUnlocked;
+        return conceptCardId == PhysicalBarriersConceptCardId &&
+            CodexProgress.IsPhysicalBarriersConceptCardUnlocked;
     }
 
     private string GetConceptCardTitle(string conceptCardId)
@@ -285,6 +330,14 @@ public sealed class CodexScreenUI : MonoBehaviour
             return IntracellularPathogensConceptCardTitle;
         if (conceptCardId == DendriticResearchConceptCardId)
             return DendriticResearchConceptCardTitle;
+        if (conceptCardId == AdaptiveImmuneSystemConceptCardId)
+            return AdaptiveImmuneSystemConceptCardTitle;
+        if (conceptCardId == OpsonizationConceptCardId)
+            return OpsonizationConceptCardTitle;
+        if (conceptCardId == HemostasisConceptCardId)
+            return HemostasisConceptCardTitle;
+        if (conceptCardId == PhysicalBarriersConceptCardId)
+            return PhysicalBarriersConceptCardTitle;
         return InnateConceptCardTitle;
     }
 
@@ -300,6 +353,14 @@ public sealed class CodexScreenUI : MonoBehaviour
             return IntracellularPathogensConceptCardDescription;
         if (conceptCardId == DendriticResearchConceptCardId)
             return DendriticResearchConceptCardDescription;
+        if (conceptCardId == AdaptiveImmuneSystemConceptCardId)
+            return AdaptiveImmuneSystemConceptCardDescription;
+        if (conceptCardId == OpsonizationConceptCardId)
+            return OpsonizationConceptCardDescription;
+        if (conceptCardId == HemostasisConceptCardId)
+            return HemostasisConceptCardDescription;
+        if (conceptCardId == PhysicalBarriersConceptCardId)
+            return PhysicalBarriersConceptCardDescription;
         return InnateConceptCardDescription;
     }
 
@@ -315,6 +376,14 @@ public sealed class CodexScreenUI : MonoBehaviour
             CodexProgress.ClaimIntracellularPathogensConceptCard();
         else if (conceptCardId == DendriticResearchConceptCardId)
             CodexProgress.ClaimDendriticResearchConceptCard();
+        else if (conceptCardId == AdaptiveImmuneSystemConceptCardId)
+            CodexProgress.ClaimAdaptiveImmuneSystemConceptCard();
+        else if (conceptCardId == OpsonizationConceptCardId)
+            CodexProgress.ClaimOpsonizationConceptCard();
+        else if (conceptCardId == HemostasisConceptCardId)
+            CodexProgress.ClaimHemostasisConceptCard();
+        else if (conceptCardId == PhysicalBarriersConceptCardId)
+            CodexProgress.ClaimPhysicalBarriersConceptCard();
         else
             CodexProgress.ClaimInnateConceptCard();
     }
@@ -327,6 +396,21 @@ public sealed class CodexScreenUI : MonoBehaviour
         return cameraController != null && cameraController.SelectedLayer == CirculatoryLayerNumber;
     }
 
+    private bool IsConceptCardLayerSelected(string conceptCardId)
+    {
+        if (conceptCardId != PhysicalBarriersConceptCardId)
+            return IsCirculatoryLayerSelected();
+
+        if (cameraController == null)
+            cameraController = FindFirstObjectByType<CameraScript>();
+        if (cameraController == null)
+            return false;
+
+        int cardLayer = CodexProgress.PhysicalBarriersConceptCardLayerNumber;
+        return (cardLayer == DigestiveBarrierLayerNumber || cardLayer == RespiratoryBarrierLayerNumber) &&
+            cameraController.SelectedLayer == cardLayer;
+    }
+
     private void OnDestroy()
     {
         CodexProgress.InnateConceptCardPending -= HandleInnateConceptCardPending;
@@ -335,6 +419,10 @@ public sealed class CodexScreenUI : MonoBehaviour
         CodexProgress.ExtracellularPathogensConceptCardPending -= HandleExtracellularPathogensConceptCardPending;
         CodexProgress.IntracellularPathogensConceptCardPending -= HandleIntracellularPathogensConceptCardPending;
         CodexProgress.DendriticResearchConceptCardPending -= HandleDendriticResearchConceptCardPending;
+        CodexProgress.AdaptiveImmuneSystemConceptCardPending -= HandleAdaptiveImmuneSystemConceptCardPending;
+        CodexProgress.OpsonizationConceptCardPending -= HandleOpsonizationConceptCardPending;
+        CodexProgress.HemostasisConceptCardPending -= HandleHemostasisConceptCardPending;
+        CodexProgress.PhysicalBarriersConceptCardPending -= HandlePhysicalBarriersConceptCardPending;
     }
 
     /// <summary>Opens the Codex on its landing view and blocks input to the HUD beneath it.</summary>
@@ -594,6 +682,9 @@ public sealed class CodexScreenUI : MonoBehaviour
         conceptModalTitleLabel = CreateText("Innate Concept Card Title", panelRect, InnateConceptCardTitle,
             38f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 1.8f);
         SetTopLeftRect(conceptModalTitleLabel.rectTransform, 0f, 112f, panelWidth, 56f);
+        conceptModalTitleLabel.enableAutoSizing = true;
+        conceptModalTitleLabel.fontSizeMin = 24f;
+        conceptModalTitleLabel.fontSizeMax = 38f;
 
         GameObject accentObject = CreateImageObject("Innate Concept Card Accent", panelRect);
         SetTopLeftRect(accentObject.GetComponent<RectTransform>(), contentPadding, 180f, panelWidth - contentPadding * 2f, 3f);
@@ -650,6 +741,26 @@ public sealed class CodexScreenUI : MonoBehaviour
         ShowPendingConceptCard(DendriticResearchConceptCardId, worldPosition);
     }
 
+    private void HandleAdaptiveImmuneSystemConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(AdaptiveImmuneSystemConceptCardId, worldPosition);
+    }
+
+    private void HandleOpsonizationConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(OpsonizationConceptCardId, worldPosition);
+    }
+
+    private void HandleHemostasisConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(HemostasisConceptCardId, worldPosition);
+    }
+
+    private void HandlePhysicalBarriersConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(PhysicalBarriersConceptCardId, worldPosition);
+    }
+
     private void ShowPendingConceptCard(string conceptCardId, Vector3 worldPosition)
     {
         FloatingConceptCard card = GetOrCreateFloatingConceptCard(conceptCardId);
@@ -657,7 +768,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         if (conceptCardFlightInProgress)
             return;
 
-        bool shouldShow = IsCirculatoryLayerSelected() &&
+        bool shouldShow = IsConceptCardLayerSelected(conceptCardId) &&
             (conceptModalRoot == null || !conceptModalRoot.gameObject.activeSelf);
         card.IconRect.gameObject.SetActive(shouldShow);
         card.GlowRect.gameObject.SetActive(shouldShow);
@@ -717,7 +828,7 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private void HandlePendingConceptCardClicked(string conceptCardId)
     {
-        if (!IsConceptCardPending(conceptCardId) || !IsCirculatoryLayerSelected())
+        if (!IsConceptCardPending(conceptCardId) || !IsConceptCardLayerSelected(conceptCardId))
             return;
 
         ShowConceptCardModal(conceptCardId, true);
@@ -865,7 +976,7 @@ public sealed class CodexScreenUI : MonoBehaviour
             conceptModalRoot.gameObject.SetActive(false);
         foreach (KeyValuePair<string, FloatingConceptCard> entry in floatingConceptCards)
         {
-            bool shouldShow = IsConceptCardPending(entry.Key) && IsCirculatoryLayerSelected();
+            bool shouldShow = IsConceptCardPending(entry.Key) && IsConceptCardLayerSelected(entry.Key);
             entry.Value.IconRect.gameObject.SetActive(shouldShow);
             entry.Value.GlowRect.gameObject.SetActive(shouldShow);
             if (shouldShow)
@@ -1047,7 +1158,15 @@ public sealed class CodexScreenUI : MonoBehaviour
                             ? ExtracellularPathogensConceptCardId
                             : currentCardIndex == 4
                                 ? IntracellularPathogensConceptCardId
-                                : currentCardIndex == 5 ? DendriticResearchConceptCardId : null;
+                                : currentCardIndex == 5
+                                    ? DendriticResearchConceptCardId
+                                    : currentCardIndex == 6
+                                        ? AdaptiveImmuneSystemConceptCardId
+                                        : currentCardIndex == 7
+                                            ? OpsonizationConceptCardId
+                                            : currentCardIndex == 8
+                                                ? HemostasisConceptCardId
+                                                : currentCardIndex == 9 ? PhysicalBarriersConceptCardId : null;
             bool isKnownConceptCard = conceptCardId != null;
             bool unlocked = isKnownConceptCard && IsConceptCardUnlocked(conceptCardId);
             string buttonName = unlocked ? GetConceptCardTitle(conceptCardId) : "Locked Concept Card " + (currentCardIndex + 1);

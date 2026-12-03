@@ -6,6 +6,14 @@ using UnityEngine;
 public static class CodexProgress
 {
     private const string SaveKey = "NaKnights.Codex.UnlockedPathogens.v1";
+    private const string KillerTCellUnitName = "T Cell";
+    private const string BCellUnitName = "B Cell";
+    private const string NeutrophilUnitName = "Neutrophil";
+    private const string WbcUnitName = "WBC";
+    private const string MacrophageUnitName = "Macrophage";
+    private const string StandardNeutrophilVariantName = "NEUTROPHIL";
+    private const int DigestiveBarrierLayerNumber = 3;
+    private const int RespiratoryBarrierLayerNumber = 4;
     private static readonly HashSet<string> SuccessfullyDeployedInnateTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> ClearedInnateTargetsAwaitingUnitRemoval = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> VanishedInnateTargetsAwaitingPathogenClear = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -28,8 +36,20 @@ public static class CodexProgress
     /// <summary>Raised when the Intracellular Pathogens card becomes available for collection.</summary>
     public static event Action<Vector3> IntracellularPathogensConceptCardPending;
 
-    /// <summary>Raised when the Dendritic Research and Antigen Presentation card becomes available for collection.</summary>
+    /// <summary>Raised when the Dendritic Research and Antigen Presentation card becomes available.</summary>
     public static event Action<Vector3> DendriticResearchConceptCardPending;
+
+    /// <summary>Raised when the Specific (Adaptive) Immune System card becomes available.</summary>
+    public static event Action<Vector3> AdaptiveImmuneSystemConceptCardPending;
+
+    /// <summary>Raised when the Opsonization card becomes available.</summary>
+    public static event Action<Vector3> OpsonizationConceptCardPending;
+
+    /// <summary>Raised when the Hemostasis card becomes available.</summary>
+    public static event Action<Vector3> HemostasisConceptCardPending;
+
+    /// <summary>Raised when the Physical and Chemical Barriers card becomes available.</summary>
+    public static event Action<Vector3> PhysicalBarriersConceptCardPending;
 
     [Serializable]
     private sealed class SaveData
@@ -54,6 +74,19 @@ public static class CodexProgress
         public bool dendriticResearchConceptCardPending;
         public bool dendriticResearchConceptCardUnlocked;
         public Vector3 dendriticResearchConceptCardWorldPosition;
+        public bool adaptiveImmuneSystemConceptCardPending;
+        public bool adaptiveImmuneSystemConceptCardUnlocked;
+        public Vector3 adaptiveImmuneSystemConceptCardWorldPosition;
+        public bool opsonizationConceptCardPending;
+        public bool opsonizationConceptCardUnlocked;
+        public Vector3 opsonizationConceptCardWorldPosition;
+        public bool hemostasisConceptCardPending;
+        public bool hemostasisConceptCardUnlocked;
+        public Vector3 hemostasisConceptCardWorldPosition;
+        public bool physicalBarriersConceptCardPending;
+        public bool physicalBarriersConceptCardUnlocked;
+        public Vector3 physicalBarriersConceptCardWorldPosition;
+        public int physicalBarriersConceptCardLayerNumber;
     }
 
     private static HashSet<string> unlockedPathogens;
@@ -76,6 +109,19 @@ public static class CodexProgress
     private static bool dendriticResearchConceptCardPending;
     private static bool dendriticResearchConceptCardUnlocked;
     private static Vector3 dendriticResearchConceptCardWorldPosition;
+    private static bool adaptiveImmuneSystemConceptCardPending;
+    private static bool adaptiveImmuneSystemConceptCardUnlocked;
+    private static Vector3 adaptiveImmuneSystemConceptCardWorldPosition;
+    private static bool opsonizationConceptCardPending;
+    private static bool opsonizationConceptCardUnlocked;
+    private static Vector3 opsonizationConceptCardWorldPosition;
+    private static bool hemostasisConceptCardPending;
+    private static bool hemostasisConceptCardUnlocked;
+    private static Vector3 hemostasisConceptCardWorldPosition;
+    private static bool physicalBarriersConceptCardPending;
+    private static bool physicalBarriersConceptCardUnlocked;
+    private static Vector3 physicalBarriersConceptCardWorldPosition;
+    private static int physicalBarriersConceptCardLayerNumber;
 
     /// <summary>Returns whether the named pathogen has been cleared in a previous or current run.</summary>
     public static bool IsPathogenUnlocked(string pathogenName)
@@ -254,6 +300,136 @@ public static class CodexProgress
         }
     }
 
+    /// <summary>Returns whether the Specific Adaptive Immune System card is waiting for collection.</summary>
+    public static bool IsAdaptiveImmuneSystemConceptCardPending
+    {
+        get
+        {
+            EnsureLoaded();
+            return adaptiveImmuneSystemConceptCardPending;
+        }
+    }
+
+    /// <summary>Returns whether the Specific Adaptive Immune System card is in the Codex.</summary>
+    public static bool IsAdaptiveImmuneSystemConceptCardUnlocked
+    {
+        get
+        {
+            EnsureLoaded();
+            return adaptiveImmuneSystemConceptCardUnlocked;
+        }
+    }
+
+    /// <summary>Returns the saved world position where the Adaptive Immune System card was discovered.</summary>
+    public static Vector3 AdaptiveImmuneSystemConceptCardWorldPosition
+    {
+        get
+        {
+            EnsureLoaded();
+            return adaptiveImmuneSystemConceptCardWorldPosition;
+        }
+    }
+
+    /// <summary>Returns whether Opsonization is waiting for collection.</summary>
+    public static bool IsOpsonizationConceptCardPending
+    {
+        get
+        {
+            EnsureLoaded();
+            return opsonizationConceptCardPending;
+        }
+    }
+
+    /// <summary>Returns whether Opsonization is in the Codex.</summary>
+    public static bool IsOpsonizationConceptCardUnlocked
+    {
+        get
+        {
+            EnsureLoaded();
+            return opsonizationConceptCardUnlocked;
+        }
+    }
+
+    /// <summary>Returns the saved world position where Opsonization was discovered.</summary>
+    public static Vector3 OpsonizationConceptCardWorldPosition
+    {
+        get
+        {
+            EnsureLoaded();
+            return opsonizationConceptCardWorldPosition;
+        }
+    }
+
+    /// <summary>Returns whether Hemostasis is waiting for collection.</summary>
+    public static bool IsHemostasisConceptCardPending
+    {
+        get
+        {
+            EnsureLoaded();
+            return hemostasisConceptCardPending;
+        }
+    }
+
+    /// <summary>Returns whether Hemostasis is in the Codex.</summary>
+    public static bool IsHemostasisConceptCardUnlocked
+    {
+        get
+        {
+            EnsureLoaded();
+            return hemostasisConceptCardUnlocked;
+        }
+    }
+
+    /// <summary>Returns the saved world position where Hemostasis was discovered.</summary>
+    public static Vector3 HemostasisConceptCardWorldPosition
+    {
+        get
+        {
+            EnsureLoaded();
+            return hemostasisConceptCardWorldPosition;
+        }
+    }
+
+    /// <summary>Returns whether Physical and Chemical Barriers is waiting for collection.</summary>
+    public static bool IsPhysicalBarriersConceptCardPending
+    {
+        get
+        {
+            EnsureLoaded();
+            return physicalBarriersConceptCardPending;
+        }
+    }
+
+    /// <summary>Returns whether Physical and Chemical Barriers is in the Codex.</summary>
+    public static bool IsPhysicalBarriersConceptCardUnlocked
+    {
+        get
+        {
+            EnsureLoaded();
+            return physicalBarriersConceptCardUnlocked;
+        }
+    }
+
+    /// <summary>Returns the saved world position where Physical and Chemical Barriers was discovered.</summary>
+    public static Vector3 PhysicalBarriersConceptCardWorldPosition
+    {
+        get
+        {
+            EnsureLoaded();
+            return physicalBarriersConceptCardWorldPosition;
+        }
+    }
+
+    /// <summary>Returns the layer number where the Physical and Chemical Barriers card was discovered.</summary>
+    public static int PhysicalBarriersConceptCardLayerNumber
+    {
+        get
+        {
+            EnsureLoaded();
+            return physicalBarriersConceptCardLayerNumber;
+        }
+    }
+
     /// <summary>Returns the saved world position where the Apoptosis card was discovered.</summary>
     public static Vector3 ApoptosisConceptCardWorldPosition
     {
@@ -385,29 +561,92 @@ public static class CodexProgress
 
     private static bool IsEligibleDendriticResearchResponder(string unitType, string innateCellVariant)
     {
-        if (string.Equals(unitType, "Macrophage", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(unitType, MacrophageUnitName, StringComparison.OrdinalIgnoreCase))
             return true;
 
-        bool isNeutrophil = string.Equals(unitType, "Neutrophil", StringComparison.OrdinalIgnoreCase) ||
-            (string.Equals(unitType, "WBC", StringComparison.OrdinalIgnoreCase) &&
-             string.Equals(innateCellVariant, "NEUTROPHIL", StringComparison.OrdinalIgnoreCase));
+        bool isNeutrophil = string.Equals(unitType, NeutrophilUnitName, StringComparison.OrdinalIgnoreCase) ||
+            (string.Equals(unitType, WbcUnitName, StringComparison.OrdinalIgnoreCase) &&
+             string.Equals(innateCellVariant, StandardNeutrophilVariantName, StringComparison.OrdinalIgnoreCase));
         if (!isNeutrophil)
             return false;
 
         return string.IsNullOrWhiteSpace(innateCellVariant) ||
-            string.Equals(innateCellVariant, "NEUTROPHIL", StringComparison.OrdinalIgnoreCase);
+            string.Equals(innateCellVariant, StandardNeutrophilVariantName, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Records a valid innate-cell deployment against a compatible pathogen marker.</summary>
+    /// <summary>Records a successfully dispatched cell batch against its selected infection.</summary>
     public static void RecordSuccessfulCellDeployment(string unitType, InfectionSpawner.InfectionMarker marker)
     {
-        if (marker == null || marker.infection == null || !IsInnateResponderMatch(unitType, marker.infection.correctResponder))
+        if (marker == null || marker.infection == null)
             return;
 
-        if (string.IsNullOrWhiteSpace(marker.stableId))
+        if (IsInnateResponderMatch(unitType, marker.infection.correctResponder) &&
+            !string.IsNullOrWhiteSpace(marker.stableId))
+        {
+            SuccessfullyDeployedInnateTargets.Add(marker.stableId);
+        }
+
+        if (marker.infection.pathogenType == InfectionPathogenType.Viral &&
+            string.Equals(unitType, KillerTCellUnitName, StringComparison.OrdinalIgnoreCase))
+        {
+            marker.adaptiveImmuneSystemCardEligible = true;
+        }
+
+        if (marker.infection.pathogenType == InfectionPathogenType.Bacterial &&
+            string.Equals(unitType, BCellUnitName, StringComparison.OrdinalIgnoreCase))
+        {
+            marker.opsonizationCardEligible = true;
+        }
+    }
+
+    /// <summary>Unlocks Opsonization after a successfully deployed B cell tags its bacterial target.</summary>
+    public static void RecordSuccessfulBCellBacterialTag(InfectionSpawner.InfectionMarker marker)
+    {
+        if (marker == null || marker.infection == null ||
+            marker.infection.pathogenType != InfectionPathogenType.Bacterial ||
+            !marker.opsonizationCardEligible)
+        {
+            return;
+        }
+
+        EnsureLoaded();
+        if (opsonizationConceptCardPending || opsonizationConceptCardUnlocked)
             return;
 
-        SuccessfullyDeployedInnateTargets.Add(marker.stableId);
+        opsonizationConceptCardPending = true;
+        opsonizationConceptCardWorldPosition = marker.worldPosition;
+        SaveProgress();
+        OpsonizationConceptCardPending?.Invoke(opsonizationConceptCardWorldPosition);
+    }
+
+    /// <summary>Unlocks Hemostasis when a wound-repair QTE is completed successfully.</summary>
+    public static void RecordWoundRepairQteCompleted(Vector3 worldPosition)
+    {
+        EnsureLoaded();
+        if (hemostasisConceptCardPending || hemostasisConceptCardUnlocked)
+            return;
+
+        hemostasisConceptCardPending = true;
+        hemostasisConceptCardWorldPosition = worldPosition;
+        SaveProgress();
+        HemostasisConceptCardPending?.Invoke(hemostasisConceptCardWorldPosition);
+    }
+
+    /// <summary>Unlocks Physical and Chemical Barriers after a valid cough or vomit action.</summary>
+    public static void RecordPhysicalBarriersAction(int layerNumber, Vector3 worldPosition)
+    {
+        if (layerNumber != RespiratoryBarrierLayerNumber && layerNumber != DigestiveBarrierLayerNumber)
+            return;
+
+        EnsureLoaded();
+        if (physicalBarriersConceptCardPending || physicalBarriersConceptCardUnlocked)
+            return;
+
+        physicalBarriersConceptCardPending = true;
+        physicalBarriersConceptCardWorldPosition = worldPosition;
+        physicalBarriersConceptCardLayerNumber = layerNumber;
+        SaveProgress();
+        PhysicalBarriersConceptCardPending?.Invoke(physicalBarriersConceptCardWorldPosition);
     }
 
     /// <summary>Records a cleared marker and exposes Innate only after a qualifying successful deployment.</summary>
@@ -418,6 +657,16 @@ public static class CodexProgress
 
         RecordPathogenClear(marker.infection);
         EnsureLoaded();
+        if (marker.infection.pathogenType == InfectionPathogenType.Viral &&
+            marker.adaptiveImmuneSystemCardEligible &&
+            !adaptiveImmuneSystemConceptCardPending && !adaptiveImmuneSystemConceptCardUnlocked)
+        {
+            adaptiveImmuneSystemConceptCardPending = true;
+            adaptiveImmuneSystemConceptCardWorldPosition = marker.worldPosition;
+            SaveProgress();
+            AdaptiveImmuneSystemConceptCardPending?.Invoke(adaptiveImmuneSystemConceptCardWorldPosition);
+        }
+
         if (string.IsNullOrWhiteSpace(marker.stableId) ||
             !SuccessfullyDeployedInnateTargets.Contains(marker.stableId))
         {
@@ -581,6 +830,54 @@ public static class CodexProgress
         SaveProgress();
     }
 
+    /// <summary>Marks the adaptive immune system card as collected and available in the Codex.</summary>
+    public static void ClaimAdaptiveImmuneSystemConceptCard()
+    {
+        EnsureLoaded();
+        if (!adaptiveImmuneSystemConceptCardPending || adaptiveImmuneSystemConceptCardUnlocked)
+            return;
+
+        adaptiveImmuneSystemConceptCardPending = false;
+        adaptiveImmuneSystemConceptCardUnlocked = true;
+        SaveProgress();
+    }
+
+    /// <summary>Marks Opsonization as collected and available in the Codex.</summary>
+    public static void ClaimOpsonizationConceptCard()
+    {
+        EnsureLoaded();
+        if (!opsonizationConceptCardPending || opsonizationConceptCardUnlocked)
+            return;
+
+        opsonizationConceptCardPending = false;
+        opsonizationConceptCardUnlocked = true;
+        SaveProgress();
+    }
+
+    /// <summary>Marks Hemostasis as collected and available in the Codex.</summary>
+    public static void ClaimHemostasisConceptCard()
+    {
+        EnsureLoaded();
+        if (!hemostasisConceptCardPending || hemostasisConceptCardUnlocked)
+            return;
+
+        hemostasisConceptCardPending = false;
+        hemostasisConceptCardUnlocked = true;
+        SaveProgress();
+    }
+
+    /// <summary>Marks Physical and Chemical Barriers as collected and available in the Codex.</summary>
+    public static void ClaimPhysicalBarriersConceptCard()
+    {
+        EnsureLoaded();
+        if (!physicalBarriersConceptCardPending || physicalBarriersConceptCardUnlocked)
+            return;
+
+        physicalBarriersConceptCardPending = false;
+        physicalBarriersConceptCardUnlocked = true;
+        SaveProgress();
+    }
+
     /// <summary>Clears all unread pathogen notices after the player opens the Codex.</summary>
     public static void MarkPathogenDiscoveriesRead()
     {
@@ -692,6 +989,19 @@ public static class CodexProgress
         dendriticResearchConceptCardPending = saveData.dendriticResearchConceptCardPending;
         dendriticResearchConceptCardUnlocked = saveData.dendriticResearchConceptCardUnlocked;
         dendriticResearchConceptCardWorldPosition = saveData.dendriticResearchConceptCardWorldPosition;
+        adaptiveImmuneSystemConceptCardPending = saveData.adaptiveImmuneSystemConceptCardPending;
+        adaptiveImmuneSystemConceptCardUnlocked = saveData.adaptiveImmuneSystemConceptCardUnlocked;
+        adaptiveImmuneSystemConceptCardWorldPosition = saveData.adaptiveImmuneSystemConceptCardWorldPosition;
+        opsonizationConceptCardPending = saveData.opsonizationConceptCardPending;
+        opsonizationConceptCardUnlocked = saveData.opsonizationConceptCardUnlocked;
+        opsonizationConceptCardWorldPosition = saveData.opsonizationConceptCardWorldPosition;
+        hemostasisConceptCardPending = saveData.hemostasisConceptCardPending;
+        hemostasisConceptCardUnlocked = saveData.hemostasisConceptCardUnlocked;
+        hemostasisConceptCardWorldPosition = saveData.hemostasisConceptCardWorldPosition;
+        physicalBarriersConceptCardPending = saveData.physicalBarriersConceptCardPending;
+        physicalBarriersConceptCardUnlocked = saveData.physicalBarriersConceptCardUnlocked;
+        physicalBarriersConceptCardWorldPosition = saveData.physicalBarriersConceptCardWorldPosition;
+        physicalBarriersConceptCardLayerNumber = saveData.physicalBarriersConceptCardLayerNumber;
     }
 
     private static void AddNames(HashSet<string> target, List<string> names)
@@ -730,7 +1040,20 @@ public static class CodexProgress
             intracellularPathogensConceptCardWorldPosition = intracellularPathogensConceptCardWorldPosition,
             dendriticResearchConceptCardPending = dendriticResearchConceptCardPending,
             dendriticResearchConceptCardUnlocked = dendriticResearchConceptCardUnlocked,
-            dendriticResearchConceptCardWorldPosition = dendriticResearchConceptCardWorldPosition
+            dendriticResearchConceptCardWorldPosition = dendriticResearchConceptCardWorldPosition,
+            adaptiveImmuneSystemConceptCardPending = adaptiveImmuneSystemConceptCardPending,
+            adaptiveImmuneSystemConceptCardUnlocked = adaptiveImmuneSystemConceptCardUnlocked,
+            adaptiveImmuneSystemConceptCardWorldPosition = adaptiveImmuneSystemConceptCardWorldPosition,
+            opsonizationConceptCardPending = opsonizationConceptCardPending,
+            opsonizationConceptCardUnlocked = opsonizationConceptCardUnlocked,
+            opsonizationConceptCardWorldPosition = opsonizationConceptCardWorldPosition,
+            hemostasisConceptCardPending = hemostasisConceptCardPending,
+            hemostasisConceptCardUnlocked = hemostasisConceptCardUnlocked,
+            hemostasisConceptCardWorldPosition = hemostasisConceptCardWorldPosition,
+            physicalBarriersConceptCardPending = physicalBarriersConceptCardPending,
+            physicalBarriersConceptCardUnlocked = physicalBarriersConceptCardUnlocked,
+            physicalBarriersConceptCardWorldPosition = physicalBarriersConceptCardWorldPosition,
+            physicalBarriersConceptCardLayerNumber = physicalBarriersConceptCardLayerNumber
         };
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(saveData));
         PlayerPrefs.Save();
