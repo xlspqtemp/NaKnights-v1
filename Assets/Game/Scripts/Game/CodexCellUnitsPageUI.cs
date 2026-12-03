@@ -157,7 +157,7 @@ public sealed class CodexCellUnitsPageUI : MonoBehaviour
         float maxCellWidthByWidth = Mathf.Max(1f, contentWidth / 2.5f);
         float cellWidth = Mathf.Min(desiredCellWidth, maxCellWidthByHeight, maxCellWidthByWidth);
         float cellHeight = cellWidth * cellHeightRatio;
-        float startX = contentLeft + (contentWidth - cellWidth * 2.5f) * 0.5f;
+        float startX = contentLeft + (contentWidth - cellWidth * 2.5f) * 0.5f - cellWidth * 0.25f;
         float gridHeight = cellHeight * 3f;
         float startY = Mathf.Max(GridTopClearance, (canvasHeight - gridHeight) * 0.5f);
         Vector2[] offsets =

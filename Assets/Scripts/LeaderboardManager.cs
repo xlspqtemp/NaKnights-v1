@@ -15,7 +15,9 @@ public class LeaderboardManager : MonoBehaviour
     private const string RatingConfigResourceName = "RatingConfig";
     private const int LeaderboardEntryCount = 20;
     private const int LeaderboardStartOffset = 0;
-    private const string OfflineMessage = "Leaderboards need an internet connection.";
+    private const string OfflineMessage = "No internet connection is available.";
+    private const string LocalGuestLeaderboardMessage = "Cloud leaderboards are unavailable in local-only guest mode.";
+    private const string MissingSessionMessage = "No active LootLocker session. Sign in or start an online guest session.";
     private const string SaveFailureMessage = "Couldn't save your score. Check your connection.";
     private const string GuestWinMessage = "Log in with an account to save your score.";
     private const string SavingScoreMessage = "Saving score...";
@@ -88,13 +90,23 @@ public class LeaderboardManager : MonoBehaviour
         }
 
         ClearRows();
-        if (Application.internetReachability == NetworkReachability.NotReachable ||
-            !TryGetActivePlayer(out currentPlayerUlid, out LootLockerPlayerData currentPlayerData))
+        if (Application.internetReachability == NetworkReachability.NotReachable)
         {
+            Debug.LogWarning("[LEADERBOARD] Score list was not requested because Unity reports no network reachability.");
             currentPlayerPublicUid = string.Empty;
             ShowStatus(OfflineMessage, true);
             return;
         }
+
+        if (!TryGetActivePlayer(out currentPlayerUlid, out LootLockerPlayerData currentPlayerData))
+        {
+            bool isLocalGuest = IsLocalGuestSession();
+            Debug.LogWarning($"[LEADERBOARD] Score list was not requested because there is no active LootLocker player session. localGuest={isLocalGuest}.");
+            currentPlayerPublicUid = string.Empty;
+            ShowStatus(isLocalGuest ? LocalGuestLeaderboardMessage : MissingSessionMessage, true);
+            return;
+        }
+
         currentPlayerPublicUid = currentPlayerData.PublicUID;
 
         requestInProgress = true;
@@ -137,7 +149,7 @@ public class LeaderboardManager : MonoBehaviour
             if (response == null || !response.success)
             {
                 ClearRows();
-                ShowStatus(OfflineMessage, true);
+                ShowStatus(GetLoadFailureMessage(response), true);
                 return;
             }
 
@@ -709,6 +721,25 @@ public class LeaderboardManager : MonoBehaviour
             {
                 rowBackgrounds[i].gameObject.SetActive(false);
             }
+        }
+    }
+
+    private static string GetLoadFailureMessage(LootLockerGetScoreListResponse response)
+    {
+        if (response == null || response.statusCode <= 0)
+        {
+            return "Couldn't reach LootLocker. Check the network or service.";
+        }
+
+        switch (response.statusCode)
+        {
+            case 401:
+            case 403:
+                return "LootLocker rejected the active session. Sign in again and retry.";
+            case 404:
+                return $"LootLocker leaderboard '{LeaderboardKey}' was not found. Check the environment/key.";
+            default:
+                return $"LootLocker request failed (HTTP {response.statusCode}). See the Unity Console for details.";
         }
     }
 
