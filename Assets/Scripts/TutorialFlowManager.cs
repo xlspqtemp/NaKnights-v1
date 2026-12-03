@@ -36,6 +36,19 @@ public sealed class TutorialFlowManager : MonoBehaviour
         PlayFromChapter(0);
     }
 
+    /// <summary>Adds a chapter at runtime and returns its index.</summary>
+    public int AddChapter(TutorialFlowChapter chapter)
+    {
+        if (chapter == null)
+            throw new ArgumentNullException(nameof(chapter));
+
+        if (chapters == null)
+            chapters = new List<TutorialFlowChapter>();
+
+        chapters.Add(chapter);
+        return chapters.Count - 1;
+    }
+
     private void OnDestroy()
     {
         ExitCurrentStep();
