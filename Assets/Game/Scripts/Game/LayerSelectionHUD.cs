@@ -14,6 +14,7 @@ using Object = UnityEngine.Object;
 internal static class LayerSelectionHUD
 {
     private const string GameSceneName = "Game";
+    private const string TutorialSceneName = "TutorialScene";
     private const string HudCanvasName = "HUDCanvas";
     private const string SelectorObjectName = "LayerSelectionButton";
     private const string ControlsObjectName = "SystemLayerButtons";
@@ -162,6 +163,11 @@ internal static class LayerSelectionHUD
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
+    private static bool IsGameplayScene(Scene scene)
+    {
+        return scene.name == GameSceneName || scene.name == TutorialSceneName;
+    }
+
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
@@ -219,7 +225,7 @@ internal static class LayerSelectionHUD
         layerRowsLastAdjustedWidth = 0f;
         hasLayerRowsAdjustedWidth = false;
         randomEventIconHistoryUI = null;
-        if (scene.name != GameSceneName)
+        if (!IsGameplayScene(scene))
             return;
 
         AdaptiveResponsePopup.PathogenAppearanceVisibilityChanged += HandlePathogenAppearanceVisibilityChanged;
