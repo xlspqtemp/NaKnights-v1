@@ -39,14 +39,20 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const string ApoptosisConceptCardId = "Apoptosis";
     private const string PhagocytosisConceptCardId = "Phagocytosis";
     private const string ExtracellularPathogensConceptCardId = "ExtracellularPathogens";
+    private const string IntracellularPathogensConceptCardId = "IntracellularPathogens";
+    private const string DendriticResearchConceptCardId = "DendriticResearchAntigenPresentation";
     private const string InnateConceptCardTitle = "INNATE IMMUNE SYSTEM";
     private const string ApoptosisConceptCardTitle = "APOPTOSIS";
     private const string PhagocytosisConceptCardTitle = "PHAGOCYTOSIS";
     private const string ExtracellularPathogensConceptCardTitle = "EXTRACELLULAR PATHOGENS";
+    private const string IntracellularPathogensConceptCardTitle = "INTRACELLULAR PATHOGENS";
+    private const string DendriticResearchConceptCardTitle = "DENDRITIC RESEARCH & ANTIGEN PRESENTATION";
     private const string InnateConceptCardDescription = "Your body's built-in first line of defense, which responds within minutes to any threat without needing to recognize it first. Cells like neutrophils and macrophages attack anything that doesn't belong, but they aren't specialized to a specific pathogen.\n\nIn the game: This is the <color=#0ACFD9>cells</color> you train and <color=#FF3344>deploy</color> yourself.";
     private const string ApoptosisConceptCardDescription = "Apoptosis is the body's controlled, programmed form of cell death, where a cell safely breaks itself down without spilling harmful contents. It clears out old, damaged, or infected cells, and it's why short-lived fighters like neutrophils disappear after their job is done.\n\nIn the game: Use this for units that expire after a deployment.";
     private const string PhagocytosisConceptCardDescription = "Phagocytosis is the process by which a cell engulfs and digests pathogens and cellular debris. Neutrophils and macrophages use it to capture and destroy invading microbes.\n\nIn the game: Macrophages, neutrophils, and their specialized siblings use this to clear pathogen waves.";
     private const string ExtracellularPathogensConceptCardDescription = "Extracellular pathogens live and multiply outside your cells, in the blood and the spaces between tissues. Because they're out in the open, immune cells can reach, swallow, and destroy them directly.\n\nIn the game: <color=#FF3344>Bacteria</color>, <color=#55D66B>fungi</color>, and <color=#FFD23F>parasites</color> fall here, which is why neutrophils and macrophages work on them.";
+    private const string IntracellularPathogensConceptCardDescription = "Intracellular pathogens hide and multiply inside your own cells, where eating cells and antibodies can't reach them. <color=#00E5FF>Viruses</color> are the classic example, and to stop them the body has to destroy or contain the infected cell itself.\n\nIn the game: This is why viruses can only be contained at first, not cleared.";
+    private const string DendriticResearchConceptCardDescription = "Dendritic cells collect pieces of a pathogen, called antigens, and carry them to the lymph nodes to show them to T cells. This is the bridge between the fast, general response and the slow, specific one, because it tells the T cells exactly what to hunt.\n\nIn the game: This is the 2-3 day \"research\" after a viral containment that rewards you with an antigen.";
     private static readonly Color ConceptModalBackgroundColor = new Color(0.004f, 0.10f, 0.12f, 0.96f);
     private static readonly Color ConceptModalDimColor = new Color(0f, 0.018f, 0.026f, 0.34f);
     private static readonly Color ConceptModalAccentColor = new Color(0.02f, 0.82f, 0.88f, 1f);
@@ -181,6 +187,10 @@ public sealed class CodexScreenUI : MonoBehaviour
         CodexProgress.PhagocytosisConceptCardPending += HandlePhagocytosisConceptCardPending;
         CodexProgress.ExtracellularPathogensConceptCardPending -= HandleExtracellularPathogensConceptCardPending;
         CodexProgress.ExtracellularPathogensConceptCardPending += HandleExtracellularPathogensConceptCardPending;
+        CodexProgress.IntracellularPathogensConceptCardPending -= HandleIntracellularPathogensConceptCardPending;
+        CodexProgress.IntracellularPathogensConceptCardPending += HandleIntracellularPathogensConceptCardPending;
+        CodexProgress.DendriticResearchConceptCardPending -= HandleDendriticResearchConceptCardPending;
+        CodexProgress.DendriticResearchConceptCardPending += HandleDendriticResearchConceptCardPending;
         activePage = CodexPage.None;
         UpdateTitleAndTabs();
         if (CodexProgress.IsInnateConceptCardPending)
@@ -191,6 +201,10 @@ public sealed class CodexScreenUI : MonoBehaviour
             ShowPendingConceptCard(PhagocytosisConceptCardId, CodexProgress.PhagocytosisConceptCardWorldPosition);
         if (CodexProgress.IsExtracellularPathogensConceptCardPending)
             ShowPendingConceptCard(ExtracellularPathogensConceptCardId, CodexProgress.ExtracellularPathogensConceptCardWorldPosition);
+        if (CodexProgress.IsIntracellularPathogensConceptCardPending)
+            ShowPendingConceptCard(IntracellularPathogensConceptCardId, CodexProgress.IntracellularPathogensConceptCardWorldPosition);
+        if (CodexProgress.IsDendriticResearchConceptCardPending)
+            ShowPendingConceptCard(DendriticResearchConceptCardId, CodexProgress.DendriticResearchConceptCardWorldPosition);
     }
 
     private void Update()
@@ -235,8 +249,12 @@ public sealed class CodexScreenUI : MonoBehaviour
             return CodexProgress.IsApoptosisConceptCardPending;
         if (conceptCardId == PhagocytosisConceptCardId)
             return CodexProgress.IsPhagocytosisConceptCardPending;
-        return conceptCardId == ExtracellularPathogensConceptCardId &&
-            CodexProgress.IsExtracellularPathogensConceptCardPending;
+        if (conceptCardId == ExtracellularPathogensConceptCardId)
+            return CodexProgress.IsExtracellularPathogensConceptCardPending;
+        if (conceptCardId == IntracellularPathogensConceptCardId)
+            return CodexProgress.IsIntracellularPathogensConceptCardPending;
+        return conceptCardId == DendriticResearchConceptCardId &&
+            CodexProgress.IsDendriticResearchConceptCardPending;
     }
 
     private bool IsConceptCardUnlocked(string conceptCardId)
@@ -247,8 +265,12 @@ public sealed class CodexScreenUI : MonoBehaviour
             return CodexProgress.IsApoptosisConceptCardUnlocked;
         if (conceptCardId == PhagocytosisConceptCardId)
             return CodexProgress.IsPhagocytosisConceptCardUnlocked;
-        return conceptCardId == ExtracellularPathogensConceptCardId &&
-            CodexProgress.IsExtracellularPathogensConceptCardUnlocked;
+        if (conceptCardId == ExtracellularPathogensConceptCardId)
+            return CodexProgress.IsExtracellularPathogensConceptCardUnlocked;
+        if (conceptCardId == IntracellularPathogensConceptCardId)
+            return CodexProgress.IsIntracellularPathogensConceptCardUnlocked;
+        return conceptCardId == DendriticResearchConceptCardId &&
+            CodexProgress.IsDendriticResearchConceptCardUnlocked;
     }
 
     private string GetConceptCardTitle(string conceptCardId)
@@ -259,6 +281,10 @@ public sealed class CodexScreenUI : MonoBehaviour
             return PhagocytosisConceptCardTitle;
         if (conceptCardId == ExtracellularPathogensConceptCardId)
             return ExtracellularPathogensConceptCardTitle;
+        if (conceptCardId == IntracellularPathogensConceptCardId)
+            return IntracellularPathogensConceptCardTitle;
+        if (conceptCardId == DendriticResearchConceptCardId)
+            return DendriticResearchConceptCardTitle;
         return InnateConceptCardTitle;
     }
 
@@ -270,6 +296,10 @@ public sealed class CodexScreenUI : MonoBehaviour
             return PhagocytosisConceptCardDescription;
         if (conceptCardId == ExtracellularPathogensConceptCardId)
             return ExtracellularPathogensConceptCardDescription;
+        if (conceptCardId == IntracellularPathogensConceptCardId)
+            return IntracellularPathogensConceptCardDescription;
+        if (conceptCardId == DendriticResearchConceptCardId)
+            return DendriticResearchConceptCardDescription;
         return InnateConceptCardDescription;
     }
 
@@ -281,6 +311,10 @@ public sealed class CodexScreenUI : MonoBehaviour
             CodexProgress.ClaimPhagocytosisConceptCard();
         else if (conceptCardId == ExtracellularPathogensConceptCardId)
             CodexProgress.ClaimExtracellularPathogensConceptCard();
+        else if (conceptCardId == IntracellularPathogensConceptCardId)
+            CodexProgress.ClaimIntracellularPathogensConceptCard();
+        else if (conceptCardId == DendriticResearchConceptCardId)
+            CodexProgress.ClaimDendriticResearchConceptCard();
         else
             CodexProgress.ClaimInnateConceptCard();
     }
@@ -299,6 +333,8 @@ public sealed class CodexScreenUI : MonoBehaviour
         CodexProgress.ApoptosisConceptCardPending -= HandleApoptosisConceptCardPending;
         CodexProgress.PhagocytosisConceptCardPending -= HandlePhagocytosisConceptCardPending;
         CodexProgress.ExtracellularPathogensConceptCardPending -= HandleExtracellularPathogensConceptCardPending;
+        CodexProgress.IntracellularPathogensConceptCardPending -= HandleIntracellularPathogensConceptCardPending;
+        CodexProgress.DendriticResearchConceptCardPending -= HandleDendriticResearchConceptCardPending;
     }
 
     /// <summary>Opens the Codex on its landing view and blocks input to the HUD beneath it.</summary>
@@ -602,6 +638,16 @@ public sealed class CodexScreenUI : MonoBehaviour
     private void HandleExtracellularPathogensConceptCardPending(Vector3 worldPosition)
     {
         ShowPendingConceptCard(ExtracellularPathogensConceptCardId, worldPosition);
+    }
+
+    private void HandleIntracellularPathogensConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(IntracellularPathogensConceptCardId, worldPosition);
+    }
+
+    private void HandleDendriticResearchConceptCardPending(Vector3 worldPosition)
+    {
+        ShowPendingConceptCard(DendriticResearchConceptCardId, worldPosition);
     }
 
     private void ShowPendingConceptCard(string conceptCardId, Vector3 worldPosition)
@@ -997,7 +1043,11 @@ public sealed class CodexScreenUI : MonoBehaviour
                     ? ApoptosisConceptCardId
                     : currentCardIndex == 2
                         ? PhagocytosisConceptCardId
-                        : currentCardIndex == 3 ? ExtracellularPathogensConceptCardId : null;
+                        : currentCardIndex == 3
+                            ? ExtracellularPathogensConceptCardId
+                            : currentCardIndex == 4
+                                ? IntracellularPathogensConceptCardId
+                                : currentCardIndex == 5 ? DendriticResearchConceptCardId : null;
             bool isKnownConceptCard = conceptCardId != null;
             bool unlocked = isKnownConceptCard && IsConceptCardUnlocked(conceptCardId);
             string buttonName = unlocked ? GetConceptCardTitle(conceptCardId) : "Locked Concept Card " + (currentCardIndex + 1);

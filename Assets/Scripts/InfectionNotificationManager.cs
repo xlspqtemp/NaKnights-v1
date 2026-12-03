@@ -616,6 +616,7 @@ public sealed class InfectionNotificationManager : MonoBehaviour
         EnsureIntelPopup();
         infectionIntelPopup.Show(nearestNotification.marker, infectionSpawner);
         CodexProgress.RecordExtracellularPathogenIntelOpened(nearestNotification.marker);
+        CodexProgress.RecordIntracellularPathogenIntelOpened(nearestNotification.marker);
         OnIntelOpened?.Invoke(nearestNotification.marker);
     }
 

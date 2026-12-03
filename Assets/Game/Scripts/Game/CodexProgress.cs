@@ -25,6 +25,12 @@ public static class CodexProgress
     /// <summary>Raised when the Extracellular Pathogens card becomes available for collection.</summary>
     public static event Action<Vector3> ExtracellularPathogensConceptCardPending;
 
+    /// <summary>Raised when the Intracellular Pathogens card becomes available for collection.</summary>
+    public static event Action<Vector3> IntracellularPathogensConceptCardPending;
+
+    /// <summary>Raised when the Dendritic Research and Antigen Presentation card becomes available for collection.</summary>
+    public static event Action<Vector3> DendriticResearchConceptCardPending;
+
     [Serializable]
     private sealed class SaveData
     {
@@ -42,6 +48,12 @@ public static class CodexProgress
         public bool extracellularPathogensConceptCardPending;
         public bool extracellularPathogensConceptCardUnlocked;
         public Vector3 extracellularPathogensConceptCardWorldPosition;
+        public bool intracellularPathogensConceptCardPending;
+        public bool intracellularPathogensConceptCardUnlocked;
+        public Vector3 intracellularPathogensConceptCardWorldPosition;
+        public bool dendriticResearchConceptCardPending;
+        public bool dendriticResearchConceptCardUnlocked;
+        public Vector3 dendriticResearchConceptCardWorldPosition;
     }
 
     private static HashSet<string> unlockedPathogens;
@@ -58,6 +70,12 @@ public static class CodexProgress
     private static bool extracellularPathogensConceptCardPending;
     private static bool extracellularPathogensConceptCardUnlocked;
     private static Vector3 extracellularPathogensConceptCardWorldPosition;
+    private static bool intracellularPathogensConceptCardPending;
+    private static bool intracellularPathogensConceptCardUnlocked;
+    private static Vector3 intracellularPathogensConceptCardWorldPosition;
+    private static bool dendriticResearchConceptCardPending;
+    private static bool dendriticResearchConceptCardUnlocked;
+    private static Vector3 dendriticResearchConceptCardWorldPosition;
 
     /// <summary>Returns whether the named pathogen has been cleared in a previous or current run.</summary>
     public static bool IsPathogenUnlocked(string pathogenName)
@@ -176,6 +194,66 @@ public static class CodexProgress
         }
     }
 
+    /// <summary>Returns whether the Intracellular Pathogens card is waiting for collection.</summary>
+    public static bool IsIntracellularPathogensConceptCardPending
+    {
+        get
+        {
+            EnsureLoaded();
+            return intracellularPathogensConceptCardPending;
+        }
+    }
+
+    /// <summary>Returns whether the Intracellular Pathogens card has been collected into the Codex.</summary>
+    public static bool IsIntracellularPathogensConceptCardUnlocked
+    {
+        get
+        {
+            EnsureLoaded();
+            return intracellularPathogensConceptCardUnlocked;
+        }
+    }
+
+    /// <summary>Returns the saved world position where the Intracellular Pathogens card was discovered.</summary>
+    public static Vector3 IntracellularPathogensConceptCardWorldPosition
+    {
+        get
+        {
+            EnsureLoaded();
+            return intracellularPathogensConceptCardWorldPosition;
+        }
+    }
+
+    /// <summary>Returns whether Dendritic Research is waiting for collection.</summary>
+    public static bool IsDendriticResearchConceptCardPending
+    {
+        get
+        {
+            EnsureLoaded();
+            return dendriticResearchConceptCardPending;
+        }
+    }
+
+    /// <summary>Returns whether Dendritic Research has been collected into the Codex.</summary>
+    public static bool IsDendriticResearchConceptCardUnlocked
+    {
+        get
+        {
+            EnsureLoaded();
+            return dendriticResearchConceptCardUnlocked;
+        }
+    }
+
+    /// <summary>Returns the saved world position where Dendritic Research was discovered.</summary>
+    public static Vector3 DendriticResearchConceptCardWorldPosition
+    {
+        get
+        {
+            EnsureLoaded();
+            return dendriticResearchConceptCardWorldPosition;
+        }
+    }
+
     /// <summary>Returns the saved world position where the Apoptosis card was discovered.</summary>
     public static Vector3 ApoptosisConceptCardWorldPosition
     {
@@ -250,6 +328,74 @@ public static class CodexProgress
         extracellularPathogensConceptCardWorldPosition = marker.worldPosition;
         SaveProgress();
         ExtracellularPathogensConceptCardPending?.Invoke(extracellularPathogensConceptCardWorldPosition);
+    }
+
+    /// <summary>Unlocks Intracellular Pathogens only after the player opens viral infection intel.</summary>
+    public static void RecordIntracellularPathogenIntelOpened(InfectionSpawner.InfectionMarker marker)
+    {
+        if (marker == null || marker.infection == null ||
+            marker.infection.pathogenType != InfectionPathogenType.Viral)
+        {
+            return;
+        }
+
+        EnsureLoaded();
+        if (intracellularPathogensConceptCardPending || intracellularPathogensConceptCardUnlocked)
+            return;
+
+        intracellularPathogensConceptCardPending = true;
+        intracellularPathogensConceptCardWorldPosition = marker.worldPosition;
+        SaveProgress();
+        IntracellularPathogensConceptCardPending?.Invoke(intracellularPathogensConceptCardWorldPosition);
+    }
+
+    /// <summary>Marks viral containments by Neutrophils or Macrophages for antigen research progression.</summary>
+    public static void RecordQualifyingViralContainment(InfectionSpawner.InfectionMarker marker,
+        string unitType, string innateCellVariant)
+    {
+        if (marker == null || marker.infection == null ||
+            marker.infection.pathogenType != InfectionPathogenType.Viral ||
+            !IsEligibleDendriticResearchResponder(unitType, innateCellVariant))
+        {
+            return;
+        }
+
+        marker.dendriticResearchCardEligible = true;
+    }
+
+    /// <summary>Unlocks Dendritic Research when the player collects antigen from a qualifying viral containment.</summary>
+    public static void RecordQualifyingViralAntigenCollected(InfectionSpawner.InfectionMarker marker)
+    {
+        if (marker == null || marker.infection == null ||
+            marker.infection.pathogenType != InfectionPathogenType.Viral ||
+            !marker.dendriticResearchCardEligible)
+        {
+            return;
+        }
+
+        EnsureLoaded();
+        if (dendriticResearchConceptCardPending || dendriticResearchConceptCardUnlocked)
+            return;
+
+        dendriticResearchConceptCardPending = true;
+        dendriticResearchConceptCardWorldPosition = marker.worldPosition;
+        SaveProgress();
+        DendriticResearchConceptCardPending?.Invoke(dendriticResearchConceptCardWorldPosition);
+    }
+
+    private static bool IsEligibleDendriticResearchResponder(string unitType, string innateCellVariant)
+    {
+        if (string.Equals(unitType, "Macrophage", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        bool isNeutrophil = string.Equals(unitType, "Neutrophil", StringComparison.OrdinalIgnoreCase) ||
+            (string.Equals(unitType, "WBC", StringComparison.OrdinalIgnoreCase) &&
+             string.Equals(innateCellVariant, "NEUTROPHIL", StringComparison.OrdinalIgnoreCase));
+        if (!isNeutrophil)
+            return false;
+
+        return string.IsNullOrWhiteSpace(innateCellVariant) ||
+            string.Equals(innateCellVariant, "NEUTROPHIL", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Records a valid innate-cell deployment against a compatible pathogen marker.</summary>
@@ -411,6 +557,30 @@ public static class CodexProgress
         SaveProgress();
     }
 
+    /// <summary>Marks the pending Intracellular Pathogens card as collected and available in the Codex.</summary>
+    public static void ClaimIntracellularPathogensConceptCard()
+    {
+        EnsureLoaded();
+        if (!intracellularPathogensConceptCardPending || intracellularPathogensConceptCardUnlocked)
+            return;
+
+        intracellularPathogensConceptCardPending = false;
+        intracellularPathogensConceptCardUnlocked = true;
+        SaveProgress();
+    }
+
+    /// <summary>Marks Dendritic Research as collected and available in the Codex.</summary>
+    public static void ClaimDendriticResearchConceptCard()
+    {
+        EnsureLoaded();
+        if (!dendriticResearchConceptCardPending || dendriticResearchConceptCardUnlocked)
+            return;
+
+        dendriticResearchConceptCardPending = false;
+        dendriticResearchConceptCardUnlocked = true;
+        SaveProgress();
+    }
+
     /// <summary>Clears all unread pathogen notices after the player opens the Codex.</summary>
     public static void MarkPathogenDiscoveriesRead()
     {
@@ -516,6 +686,12 @@ public static class CodexProgress
         extracellularPathogensConceptCardPending = saveData.extracellularPathogensConceptCardPending;
         extracellularPathogensConceptCardUnlocked = saveData.extracellularPathogensConceptCardUnlocked;
         extracellularPathogensConceptCardWorldPosition = saveData.extracellularPathogensConceptCardWorldPosition;
+        intracellularPathogensConceptCardPending = saveData.intracellularPathogensConceptCardPending;
+        intracellularPathogensConceptCardUnlocked = saveData.intracellularPathogensConceptCardUnlocked;
+        intracellularPathogensConceptCardWorldPosition = saveData.intracellularPathogensConceptCardWorldPosition;
+        dendriticResearchConceptCardPending = saveData.dendriticResearchConceptCardPending;
+        dendriticResearchConceptCardUnlocked = saveData.dendriticResearchConceptCardUnlocked;
+        dendriticResearchConceptCardWorldPosition = saveData.dendriticResearchConceptCardWorldPosition;
     }
 
     private static void AddNames(HashSet<string> target, List<string> names)
@@ -548,7 +724,13 @@ public static class CodexProgress
             phagocytosisConceptCardWorldPosition = phagocytosisConceptCardWorldPosition,
             extracellularPathogensConceptCardPending = extracellularPathogensConceptCardPending,
             extracellularPathogensConceptCardUnlocked = extracellularPathogensConceptCardUnlocked,
-            extracellularPathogensConceptCardWorldPosition = extracellularPathogensConceptCardWorldPosition
+            extracellularPathogensConceptCardWorldPosition = extracellularPathogensConceptCardWorldPosition,
+            intracellularPathogensConceptCardPending = intracellularPathogensConceptCardPending,
+            intracellularPathogensConceptCardUnlocked = intracellularPathogensConceptCardUnlocked,
+            intracellularPathogensConceptCardWorldPosition = intracellularPathogensConceptCardWorldPosition,
+            dendriticResearchConceptCardPending = dendriticResearchConceptCardPending,
+            dendriticResearchConceptCardUnlocked = dendriticResearchConceptCardUnlocked,
+            dendriticResearchConceptCardWorldPosition = dendriticResearchConceptCardWorldPosition
         };
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(saveData));
         PlayerPrefs.Save();

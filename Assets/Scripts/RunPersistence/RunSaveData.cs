@@ -67,6 +67,7 @@ public sealed class InfectionSaveData
     public int unresolvedDays;
     public bool wasBarrierMutated;
     public bool isContained;
+    public bool dendriticResearchCardEligible;
     public int containedResolveDay;
     public int containedStartDay;
     public int containedDurationDays;

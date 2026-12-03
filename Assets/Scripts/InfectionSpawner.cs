@@ -406,6 +406,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                 unresolvedDays = marker.unresolvedDays,
                 wasBarrierMutated = marker.wasBarrierMutated,
                 isContained = marker.isContained,
+                dendriticResearchCardEligible = marker.dendriticResearchCardEligible,
                 containedResolveDay = marker.containedResolveDay,
                 containedStartDay = marker.containedStartDay,
                 containedDurationDays = marker.containedDurationDays,
@@ -526,6 +527,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             marker.bodyPartName = savedMarker.bodyPartName;
             marker.vesselSpawnPointIndex = savedMarker.vesselSpawnPointIndex;
             marker.isContained = savedMarker.isContained;
+            marker.dendriticResearchCardEligible = savedMarker.dendriticResearchCardEligible;
             marker.containedResolveDay = savedMarker.containedResolveDay;
             marker.containedStartDay = savedMarker.containedStartDay;
             marker.containedDurationDays = savedMarker.containedDurationDays;
@@ -1330,6 +1332,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         public float animationElapsed;
         public bool isRemoving;
         public bool isContained;
+        public bool dendriticResearchCardEligible;
         public bool isTutorialMarker;
         public bool tutorialAntigenCollectionAttempted;
         public bool tutorialAntigenCollected;
@@ -3601,6 +3604,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         bool antigenAlreadyUnlocked = IsAntigenUnlocked(collection.antigenName);
         if (!antigenAlreadyUnlocked)
             Databank.AddAntigen(collection.antigenName);
+        CodexProgress.RecordQualifyingViralAntigenCollected(collection.infectionMarker);
         ShowAntigenPopup(collection.antigenName,
             collection.infectionMarker != null && collection.infectionMarker.infection != null
                 ? collection.infectionMarker.infection.pathogenType
@@ -4788,6 +4792,11 @@ public sealed class InfectionSpawner : MonoBehaviour
             (int)marker.infection.severityStage - containedSeverityDropSteps);
         marker.infection.severityStage = (InfectionSeverityStage)reducedSeverity;
         marker.isContained = true;
+        if (sourceBatch != null)
+        {
+            CodexProgress.RecordQualifyingViralContainment(marker, sourceBatch.UnitType,
+                sourceBatch.InnateCellVariant);
+        }
         VoiceLineAudioPlayer.Play(dendriticViralContainedVoiceLine);
         int minimumContainmentDays = Mathf.Clamp(containedSelfResolveDays,
             MinimumViralContainmentDays, MaximumViralContainmentDays);
