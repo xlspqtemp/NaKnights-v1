@@ -65,6 +65,7 @@ public sealed class MapLegendUI : MonoBehaviour
             new LegendEntry("Layer Selection", "UI/Layer selection icon"),
             new LegendEntry("Human Snapshot", "UI/Human snapshot icon button"),
             new LegendEntry("Console Command", "UI/Console icon"),
+            new LegendEntry("Codex", "UI/Codex button icon"),
             new LegendEntry("Cough Button", "UI/Cough icon final"),
             new LegendEntry("Vomit Wind-up", "UI/Vomit icon final"),
             new LegendEntry("Follow Unit", "UI/Follow command icon White"),
