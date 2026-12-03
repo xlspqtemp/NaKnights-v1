@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 /// <summary>Persists Codex discoveries, pending concept cards, and unread notifications.</summary>
@@ -52,10 +53,18 @@ public static class CodexProgress
     public static event Action<Vector3> PhysicalBarriersConceptCardPending;
 
     [Serializable]
+    private sealed class PathogenAcquisitionDate
+    {
+        public string pathogenName;
+        public string acquisitionDate;
+    }
+
+    [Serializable]
     private sealed class SaveData
     {
         public List<string> unlockedPathogens = new List<string>();
         public List<string> unreadPathogens = new List<string>();
+        public List<PathogenAcquisitionDate> pathogenAcquisitionDates = new List<PathogenAcquisitionDate>();
         public bool innateConceptCardPending;
         public bool innateConceptCardUnlocked;
         public Vector3 innateConceptCardWorldPosition;
@@ -91,6 +100,7 @@ public static class CodexProgress
 
     private static HashSet<string> unlockedPathogens;
     private static HashSet<string> unreadPathogens;
+    private static Dictionary<string, string> pathogenAcquisitionDates;
     private static bool innateConceptCardPending;
     private static bool innateConceptCardUnlocked;
     private static Vector3 innateConceptCardWorldPosition;
@@ -128,6 +138,26 @@ public static class CodexProgress
     {
         EnsureLoaded();
         return !string.IsNullOrWhiteSpace(pathogenName) && unlockedPathogens.Contains(pathogenName.Trim());
+    }
+
+    /// <summary>Returns the saved acquisition date, or "Previously discovered" for legacy unlocks without a date.</summary>
+    public static string GetPathogenAcquisitionDate(string pathogenName)
+    {
+        EnsureLoaded();
+        if (string.IsNullOrWhiteSpace(pathogenName))
+            return string.Empty;
+
+        string normalizedPathogenName = pathogenName.Trim();
+        if (!unlockedPathogens.Contains(normalizedPathogenName))
+            return string.Empty;
+
+        if (pathogenAcquisitionDates.TryGetValue(normalizedPathogenName, out string acquisitionDate) &&
+            !string.IsNullOrWhiteSpace(acquisitionDate))
+        {
+            return acquisitionDate;
+        }
+
+        return "Previously discovered";
     }
 
     /// <summary>Returns whether the innate concept card is waiting for the player to collect it.</summary>
@@ -477,6 +507,7 @@ public static class CodexProgress
             return;
 
         unreadPathogens.Add(pathogenName);
+        pathogenAcquisitionDates[pathogenName] = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         SaveProgress();
         UnreadPathogenCountChanged?.Invoke(unreadPathogens.Count);
     }
@@ -967,6 +998,7 @@ public static class CodexProgress
 
         unlockedPathogens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         unreadPathogens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        pathogenAcquisitionDates = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string savedJson = PlayerPrefs.GetString(SaveKey, string.Empty);
         if (string.IsNullOrWhiteSpace(savedJson))
             return;
@@ -977,6 +1009,19 @@ public static class CodexProgress
 
         AddNames(unlockedPathogens, saveData.unlockedPathogens);
         AddNames(unreadPathogens, saveData.unreadPathogens);
+        if (saveData.pathogenAcquisitionDates != null)
+        {
+            foreach (PathogenAcquisitionDate pathogenAcquisitionDate in saveData.pathogenAcquisitionDates)
+            {
+                if (pathogenAcquisitionDate != null &&
+                    !string.IsNullOrWhiteSpace(pathogenAcquisitionDate.pathogenName) &&
+                    !string.IsNullOrWhiteSpace(pathogenAcquisitionDate.acquisitionDate))
+                {
+                    pathogenAcquisitionDates[pathogenAcquisitionDate.pathogenName.Trim()] = pathogenAcquisitionDate.acquisitionDate.Trim();
+                }
+            }
+        }
+
         innateConceptCardPending = saveData.innateConceptCardPending;
         innateConceptCardUnlocked = saveData.innateConceptCardUnlocked;
         innateConceptCardWorldPosition = saveData.innateConceptCardWorldPosition;
@@ -1029,6 +1074,7 @@ public static class CodexProgress
         {
             unlockedPathogens = new List<string>(unlockedPathogens),
             unreadPathogens = new List<string>(unreadPathogens),
+            pathogenAcquisitionDates = new List<PathogenAcquisitionDate>(),
             innateConceptCardPending = innateConceptCardPending,
             innateConceptCardUnlocked = innateConceptCardUnlocked,
             innateConceptCardWorldPosition = innateConceptCardWorldPosition,
@@ -1061,6 +1107,14 @@ public static class CodexProgress
             physicalBarriersConceptCardWorldPosition = physicalBarriersConceptCardWorldPosition,
             physicalBarriersConceptCardLayerNumber = physicalBarriersConceptCardLayerNumber
         };
+        foreach (KeyValuePair<string, string> pathogenAcquisitionDate in pathogenAcquisitionDates)
+        {
+            saveData.pathogenAcquisitionDates.Add(new PathogenAcquisitionDate
+            {
+                pathogenName = pathogenAcquisitionDate.Key,
+                acquisitionDate = pathogenAcquisitionDate.Value
+            });
+        }
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(saveData));
         PlayerPrefs.Save();
     }

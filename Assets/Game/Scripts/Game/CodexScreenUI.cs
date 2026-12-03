@@ -89,6 +89,52 @@ public sealed class CodexScreenUI : MonoBehaviour
         new CategoryDefinition(InfectionPathogenType.Viral, "VIRAL", "UI/Blue virus icon"),
         new CategoryDefinition(InfectionPathogenType.Fungal, "FUNGAL", "UI/Neon_Circuit_Mushroom_Emblem-removebg-preview")
     };
+    private const string NeutrophilRecommendationIconPath = "UI/WBC HEADSHOT ICON";
+    private const string MacrophageRecommendationIconPath = "UI/Macrophage Headshot icon";
+    private const string KillerTRecommendationIconPath = "UI/Killet t cell headshot icon";
+    private static readonly Color DetailPanelColor = new Color(0.015f, 0.40f, 0.36f, 0.98f);
+    private static readonly Color DetailPanelInsetColor = new Color(0.005f, 0.31f, 0.33f, 0.94f);
+    private static readonly Color DetailPlaceholderColor = new Color(0.01f, 0.34f, 0.36f, 0.68f);
+    private static readonly Color DetailMetaLabelColor = new Color(0.88f, 0.98f, 0.97f, 0.84f);
+    private static readonly Color BasophilRecommendationTint = new Color(0.48f, 0.32f, 1f, 1f);
+    private static readonly Color EosinophilRecommendationTint = new Color(1f, 0.28f, 0.14f, 1f);
+    private static readonly Dictionary<string, string> PathogenDescriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "Staph", "Round bacteria that live on the skin and in the noses of many healthy people but can cause boils, wound infections, and worse once they get inside the body. Some strains, like MRSA, resist common antibiotics." },
+        { "Strep", "The bacteria behind strep throat and skin infections like impetigo, spread through coughs, sneezes, and close contact. Left untreated, it can lead to complications such as rheumatic fever." },
+        { "E. coli", "Most strains live harmlessly in your gut, but some produce toxins that cause bloody diarrhea and cramps. You usually catch the harmful ones from undercooked beef or contaminated water and produce." },
+        { "Salmonella", "A common cause of food poisoning, bringing diarrhea, fever, and stomach cramps within hours to days. It spreads through undercooked poultry, raw eggs, and unwashed produce." },
+        { "Listeria", "Bacteria found in soil and foods like deli meats and unpasteurized cheese, and they can keep growing even in the fridge. They are most dangerous to pregnant people, newborns, and older adults." },
+        { "Bordetella", "Bordetella pertussis causes whooping cough, with violent coughing fits that can leave you gasping for air. It spreads through airborne droplets and is prevented by the DTaP/Tdap vaccine." },
+        { "Pneumococcus", "Streptococcus pneumoniae is a leading cause of pneumonia, ear infections, and meningitis. Many people carry it in the throat without symptoms, and vaccines protect against its most dangerous strains." },
+        { "Clostridium", "Spore-forming bacteria that thrive without oxygen, such as in deep wounds or the gut. Depending on the species, they cause tetanus, botulism, or severe diarrhea after antibiotics disrupt your gut bacteria." },
+        { "Common Cold", "Caused by many different viruses, most often rhinoviruses, which infect the nose and throat and cause sneezing, a runny nose, and a sore throat. It usually clears up in about a week, and antibiotics do nothing against it." },
+        { "Stomach Flu", "Usually caused by norovirus or rotavirus, which inflame the gut and cause vomiting and diarrhea. It spreads easily through contaminated food, surfaces, and close contact, and it isn't related to influenza." },
+        { "Hand, Foot, Mouth", "A virus (often coxsackievirus) that causes fever, mouth sores, and a blistering rash on the hands and feet, mostly in young children. It spreads through saliva, blister fluid, and stool." },
+        { "Influenza (Flu)", "A respiratory virus that causes sudden fever, body aches, cough, and exhaustion. It mutates constantly, which is why a new flu vaccine is made every year." },
+        { "Chickenpox", "Caused by the varicella-zoster virus, it brings an itchy blister rash and is highly contagious. The virus stays dormant in your nerves afterward and can return years later as shingles." },
+        { "Measles", "One of the most contagious viruses known, spreading through the air and causing fever, cough, and a full-body rash. It can lead to serious complications like pneumonia, and the MMR vaccine prevents it." },
+        { "COVID-19", "Caused by the SARS-CoV-2 virus, which spreads through respiratory droplets and tiny airborne particles. Symptoms range from mild cold-like illness to severe pneumonia, and vaccines reduce the risk of serious disease." },
+        { "Dengue", "A virus spread by the bite of Aedes mosquitoes, causing high fever and intense joint and muscle pain. It is common in tropical regions, including the Philippines, and the best prevention is avoiding mosquito bites and standing water." },
+        { "Ringworm", "Despite the name, it's a skin fungus, not a worm, and it makes a circular, red, itchy rash. It spreads through contact with infected people, pets, or surfaces." },
+        { "Athlete's Foot", "A fungus that thrives in warm, damp places like sweaty shoes and causes itchy, peeling skin between the toes. Keeping your feet dry and changing socks often helps prevent it." },
+        { "Candida", "A yeast that normally lives harmlessly in your mouth, gut, and skin. It can overgrow and cause infections like thrush when antibiotics or a weakened immune system upset the balance." },
+        { "Aspergillus", "A common mold found in soil and decaying plants, whose spores most people breathe in every day without harm. In people with weakened immunity or lung disease, it can cause serious lung infections." },
+        { "Histoplasmosis", "A fungus that grows in soil enriched by bird or bat droppings, and people get sick by inhaling its spores. Many cases are mild and flu-like, but it can become severe in people with weak immune systems." },
+        { "Sporotrichosis", "Nicknamed 'rose gardener's disease,' it's caused by a fungus in soil and plants that enters through a cut or thorn prick. It causes slow-growing bumps and sores on the skin." },
+        { "Cryptococcus", "A fungus found in soil and bird droppings that is inhaled and usually causes no problems in healthy people. In people with weakened immunity, it can spread to the brain and cause meningitis." },
+        { "Mucormycosis", "A rare but dangerous infection caused by molds, mostly affecting people with diabetes or weakened immune systems. It can spread rapidly through the sinuses to the brain, so it needs urgent treatment." },
+        { "Pinworm", "Tiny worms that live in the intestines and lay eggs around the anus at night, causing itching. They spread when eggs are swallowed from hands or surfaces, which is why handwashing matters." },
+        { "Giardia", "A microscopic parasite found in contaminated water that causes diarrhea, cramps, and greasy stools. It is a common risk for hikers who drink untreated stream water." },
+        { "Tapeworm", "A long, flat worm that lives in the intestines, usually after eating undercooked beef, pork, or fish containing its larvae. It often causes mild symptoms, though some types can spread into other tissues." },
+        { "Ascaris", "A large roundworm whose eggs spread through soil contaminated with feces. Its larvae travel through the lungs before settling in the intestines, and it is one of the most common human worm infections worldwide." },
+        { "Malaria", "Caused by Plasmodium, a single-celled parasite spread by Anopheles mosquitoes. It invades the liver and red blood cells, causing cycles of fever and chills, and can be fatal without treatment." },
+        { "Pollen", "A fine powder released by plants that is harmless in itself, but some immune systems mistake it for a threat. The result is sneezing, itchy eyes, and a runny nose, known as hay fever." },
+        { "Dust Mites", "Microscopic creatures that live in bedding, carpets, and upholstery. It's their droppings, not the mites themselves, that trigger allergies and asthma." },
+        { "Pet Dander", "Tiny flakes of skin, along with proteins from saliva and urine, shed by animals like cats and dogs. They float in the air and cling to fabric, triggering sneezing and itchy eyes in sensitive people." },
+        { "Mold Spores", "Tiny airborne particles released by mold growing in damp places. Breathing them in can set off allergy and asthma symptoms in sensitive people." },
+        { "Peanut", "Peanut proteins are harmless to most people, but in an allergic person, the immune system reacts as if they were dangerous. This can cause hives, swelling, or a life-threatening reaction called anaphylaxis." }
+    };
 
     private enum CodexPage
     {
@@ -141,6 +187,7 @@ public sealed class CodexScreenUI : MonoBehaviour
     private Image cellUnitsTabBackground;
     private TextMeshProUGUI pathogenProgressLabel;
     private CodexPage activePage;
+    private InfectionPathogenType activePathogenCategoryType;
     private bool transitionInProgress;
     private float canvasWidth;
     private float canvasHeight;
@@ -607,8 +654,8 @@ public sealed class CodexScreenUI : MonoBehaviour
     {
         float buttonWidth = Mathf.Clamp(canvasWidth * 0.14f, 176f, 264f);
         float buttonHeight = Mathf.Clamp(canvasHeight * 0.06f, 52f, 72f);
-        float x = canvasWidth - buttonWidth - 22f;
-        float y = canvasHeight - buttonHeight - 16f;
+        float x = canvasWidth - buttonWidth - 40f;
+        float y = canvasHeight - buttonHeight - 32f;
         Button closeButton = CreateButton(parent, "Codex Close Button", x, y, buttonWidth, buttonHeight,
             CloseButtonColor, null, Close, Color.white, FontStyles.Bold, 1.2f);
         SetButtonLabel(closeButton, "CLOSE", 19f, Color.white);
@@ -1278,6 +1325,219 @@ public sealed class CodexScreenUI : MonoBehaviour
         }
     }
 
+    private void ShowPathogenDetails(InfectionData infection)
+    {
+        if (infection == null)
+            return;
+
+        string pathogenName = GetPathogenName(infection);
+        if (!CodexProgress.IsPathogenUnlocked(pathogenName))
+            return;
+
+        ClearChildren(pathogenPageRoot);
+        BuildPathogenDetailsView(infection, pathogenName);
+    }
+
+    private void BuildPathogenDetailsView(InfectionData infection, string pathogenName)
+    {
+        float panelTop = canvasHeight * 0.10f;
+        float panelX = sidebarWidth + Mathf.Clamp(canvasWidth * 0.125f, 105f, 240f);
+        float panelWidth = canvasWidth - panelX - 24f;
+        float panelHeight = canvasHeight - panelTop - 14f;
+        activePathogenCategoryType = infection.pathogenType;
+        BuildPathogenDetailCategoryRail(panelX, panelTop, panelHeight);
+
+        GameObject panelObject = CreateImageObject("Pathogen Details Panel", pathogenPageRoot);
+        RectTransform panelRect = panelObject.GetComponent<RectTransform>();
+        SetTopLeftRect(panelRect, panelX, panelTop, panelWidth, panelHeight);
+        Image panelImage = panelObject.GetComponent<Image>();
+        panelImage.color = DetailPanelColor;
+        panelImage.raycastTarget = false;
+        Outline panelOutline = panelObject.AddComponent<Outline>();
+        panelOutline.effectColor = new Color(0.02f, 0.8f, 0.76f, 0.55f);
+        panelOutline.effectDistance = new Vector2(2f, -2f);
+        panelOutline.useGraphicAlpha = true;
+
+        float metadataWidth = (panelWidth - 48f) / 3f;
+        CreatePathogenMetadata(panelRect, "NAME OF PATHOGEN", pathogenName, 18f, metadataWidth);
+        CreatePathogenMetadata(panelRect, "DATE OBTAINED", CodexProgress.GetPathogenAcquisitionDate(pathogenName),
+            24f + metadataWidth, metadataWidth);
+        CreatePathogenMetadata(panelRect, "TYPE OF PATHOGEN", GetCategoryName(infection.pathogenType).ToUpperInvariant(),
+            30f + metadataWidth * 2f, metadataWidth - 6f);
+
+        float imageColumnWidth = panelWidth * 0.30f;
+        float imageX = 20f;
+        float imageY = 100f;
+        float imageWidth = imageColumnWidth - 38f;
+        float imageHeight = Mathf.Min(panelHeight * 0.43f, imageWidth * 1.04f);
+        GameObject imageContainer = CreateImageObject("Empty Pathogen Image Container", panelRect);
+        RectTransform imageRect = imageContainer.GetComponent<RectTransform>();
+        SetTopLeftRect(imageRect, imageX, imageY, imageWidth, imageHeight);
+        Image imageBackground = imageContainer.GetComponent<Image>();
+        imageBackground.color = DetailPlaceholderColor;
+        imageBackground.raycastTarget = false;
+        Outline imageOutline = imageContainer.AddComponent<Outline>();
+        imageOutline.effectColor = new Color(0.45f, 0.93f, 0.92f, 0.85f);
+        imageOutline.effectDistance = new Vector2(2f, -2f);
+        imageOutline.useGraphicAlpha = true;
+
+        TextMeshProUGUI imageCaption = CreateText("Pathogen Image Caption", panelRect, "PATHOGEN IMAGE", 18f,
+            AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.6f);
+        SetTopLeftRect(imageCaption.rectTransform, imageX, imageY + imageHeight + 8f, imageWidth, 30f);
+
+        float detailsX = imageColumnWidth + 16f;
+        float detailsWidth = panelWidth - detailsX - 18f;
+        float recommendationY = 84f;
+        float recommendationHeight = Mathf.Clamp(panelHeight * 0.30f, 144f, 260f);
+        CreateRecommendedUnitPanel(panelRect, infection.pathogenType, detailsX, recommendationY,
+            detailsWidth, recommendationHeight);
+
+        float descriptionHeaderY = recommendationY + recommendationHeight + 14f;
+        TextMeshProUGUI descriptionHeader = CreateText("Pathogen Description Header", panelRect, "DESCRIPTION", 18f,
+            DetailMetaLabelColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.7f);
+        SetTopLeftRect(descriptionHeader.rectTransform, detailsX, descriptionHeaderY, detailsWidth, 28f);
+
+        TextMeshProUGUI descriptionLabel = CreateText("Pathogen Description", panelRect,
+            GetPathogenDescription(pathogenName), 22f, AvailableTextColor,
+            TextAlignmentOptions.TopLeft, FontStyles.Normal, 0.35f);
+        SetTopLeftRect(descriptionLabel.rectTransform, detailsX, descriptionHeaderY + 32f,
+            detailsWidth, panelHeight - descriptionHeaderY - 50f);
+        descriptionLabel.textWrappingMode = TextWrappingModes.Normal;
+        descriptionLabel.lineSpacing = 5f;
+        descriptionLabel.richText = true;
+        descriptionLabel.enableAutoSizing = true;
+        descriptionLabel.fontSizeMin = 14f;
+        descriptionLabel.fontSizeMax = 22f;
+
+        float backX = sidebarWidth + 12f;
+        float backWidth = Mathf.Max(84f, panelX - sidebarWidth - 24f);
+        Button backButton = CreateButton(pathogenPageRoot, "Back To Pathogen List Button", backX,
+            canvasHeight - 66f, backWidth, 44f, new Color(0.005f, 0.30f, 0.33f, 0.96f), null,
+            BuildPathogenRows, Color.white, FontStyles.Bold, 0.3f);
+        SetButtonLabel(backButton, "BACK", 16f, AvailableTextColor);
+    }
+
+    private void BuildPathogenDetailCategoryRail(float panelX, float panelTop, float panelHeight)
+    {
+        float railX = sidebarWidth + 12f;
+        float railWidth = panelX - railX - 12f;
+        float rowHeight = Mathf.Max(58f, (panelHeight - 104f) / Categories.Length);
+        float iconSize = Mathf.Min(76f, railWidth * 0.62f, rowHeight * 0.66f);
+
+        for (int index = 0; index < Categories.Length; index++)
+        {
+            CategoryDefinition category = Categories[index];
+            float rowY = panelTop + 8f + index * rowHeight;
+            Image categoryIcon = CreateChildImage(pathogenPageRoot, category.Label + " Detail Category Icon",
+                category.IconResourcePath);
+            SetTopLeftRect(categoryIcon.rectTransform, railX + (railWidth - iconSize) * 0.5f,
+                rowY, iconSize, iconSize);
+            categoryIcon.preserveAspect = true;
+            categoryIcon.color = category.Type == activePathogenCategoryType
+                ? Color.white : new Color(0.82f, 0.92f, 0.92f, 0.82f);
+
+            TextMeshProUGUI categoryLabel = CreateText(category.Label + " Detail Category Label", pathogenPageRoot,
+                category.Label, 13f, category.Type == activePathogenCategoryType ? AccentColor : AvailableTextColor,
+                TextAlignmentOptions.Center, FontStyles.Bold, 0.45f);
+            SetTopLeftRect(categoryLabel.rectTransform, railX, rowY + iconSize, railWidth, 22f);
+        }
+    }
+
+
+    private void CreatePathogenMetadata(RectTransform parent, string label, string value, float x, float width)
+    {
+        TextMeshProUGUI metadataLabel = CreateText(label + " Label", parent, label, 14f,
+            DetailMetaLabelColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.35f);
+        SetTopLeftRect(metadataLabel.rectTransform, x, 14f, width, 20f);
+
+        TextMeshProUGUI metadataValue = CreateText(label + " Value", parent, value, 18f,
+            AvailableTextColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.2f);
+        SetTopLeftRect(metadataValue.rectTransform, x, 36f, width, 30f);
+        metadataValue.enableAutoSizing = true;
+        metadataValue.fontSizeMin = 12f;
+        metadataValue.fontSizeMax = 18f;
+    }
+
+    private void CreateRecommendedUnitPanel(RectTransform parent, InfectionPathogenType pathogenType,
+        float x, float y, float width, float height)
+    {
+        GameObject recommendationObject = CreateImageObject("Recommended Unit Panel", parent);
+        RectTransform recommendationRect = recommendationObject.GetComponent<RectTransform>();
+        SetTopLeftRect(recommendationRect, x, y, width, height);
+        Image recommendationBackground = recommendationObject.GetComponent<Image>();
+        recommendationBackground.color = DetailPanelInsetColor;
+        recommendationBackground.raycastTarget = false;
+
+        TextMeshProUGUI recommendationTitle = CreateText("Recommended Unit Title", recommendationRect,
+            "RECOMMENDED UNIT", 18f, AvailableTextColor, TextAlignmentOptions.Center,
+            FontStyles.Bold, 0.45f);
+        SetTopLeftRect(recommendationTitle.rectTransform, 8f, 8f, width - 16f, 26f);
+
+        switch (pathogenType)
+        {
+            case InfectionPathogenType.Bacterial:
+            case InfectionPathogenType.Fungal:
+                CreateRecommendedUnitSlot(recommendationRect, "NEUTROPHIL", NeutrophilRecommendationIconPath,
+                    Color.white, 0, 2, width, height);
+                CreateRecommendedUnitSlot(recommendationRect, "MACROPHAGE", MacrophageRecommendationIconPath,
+                    Color.white, 1, 2, width, height);
+                break;
+            case InfectionPathogenType.Viral:
+                CreateRecommendedUnitSlot(recommendationRect, "KILLER T-CELL", KillerTRecommendationIconPath,
+                    Color.white, 0, 1, width, height);
+                break;
+            case InfectionPathogenType.Allergen:
+                CreateRecommendedUnitSlot(recommendationRect, "BASOPHIL", NeutrophilRecommendationIconPath,
+                    BasophilRecommendationTint, 0, 1, width, height);
+                break;
+            case InfectionPathogenType.Parasite:
+                CreateRecommendedUnitSlot(recommendationRect, "EOSINOPHIL", NeutrophilRecommendationIconPath,
+                    EosinophilRecommendationTint, 0, 1, width, height);
+                break;
+        }
+    }
+
+    private void CreateRecommendedUnitSlot(RectTransform parent, string unitName, string iconResourcePath,
+        Color iconTint, int index, int count, float panelWidth, float panelHeight)
+    {
+        float slotWidth = panelWidth / count;
+        float iconSize = Mathf.Min(120f, slotWidth * 0.72f, panelHeight - 62f);
+        float slotX = index * slotWidth;
+        Image unitIcon = CreateChildImage(parent, unitName + " Recommended Icon", iconResourcePath);
+        SetTopLeftRect(unitIcon.rectTransform, slotX + (slotWidth - iconSize) * 0.5f,
+            40f, iconSize, iconSize);
+        unitIcon.color = iconTint;
+        unitIcon.preserveAspect = true;
+
+        TextMeshProUGUI unitLabel = CreateText(unitName + " Recommended Label", parent, unitName,
+            13f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.15f);
+        SetTopLeftRect(unitLabel.rectTransform, slotX + 2f, 42f + iconSize, slotWidth - 4f, 24f);
+        unitLabel.enableAutoSizing = true;
+        unitLabel.fontSizeMin = 10f;
+        unitLabel.fontSizeMax = 13f;
+    }
+
+    private static string GetPathogenDescription(string pathogenName)
+    {
+        return !string.IsNullOrWhiteSpace(pathogenName) &&
+            PathogenDescriptions.TryGetValue(pathogenName.Trim(), out string description)
+            ? description
+            : "No pathogen description is available yet.";
+    }
+
+    private static string GetCategoryName(InfectionPathogenType pathogenType)
+    {
+        return pathogenType switch
+        {
+            InfectionPathogenType.Bacterial => "Bacterial",
+            InfectionPathogenType.Viral => "Viral",
+            InfectionPathogenType.Fungal => "Fungal",
+            InfectionPathogenType.Allergen => "Allergen",
+            InfectionPathogenType.Parasite => "Parasite",
+            _ => pathogenType.ToString()
+        };
+    }
+
     private static List<InfectionData> GetEntriesForCategory(List<InfectionData> allEntries, InfectionPathogenType type)
     {
         List<InfectionData> categoryEntries = new List<InfectionData>();
@@ -1305,7 +1565,9 @@ public sealed class CodexScreenUI : MonoBehaviour
         Button entryButton = entryObject.GetComponent<Button>();
         entryButton.targetGraphic = hitTarget;
         entryButton.transition = Selectable.Transition.None;
-        if (!unlocked)
+        if (unlocked)
+            entryButton.onClick.AddListener(() => ShowPathogenDetails(entry));
+        else
             entryButton.onClick.AddListener(() => ShowLockedMessage(PathogenLockedMessage));
 
         Image pathogenIcon = CreateChildImage(entryRect, "Pathogen Icon", iconResourcePath);
