@@ -98,6 +98,14 @@ public sealed class CodexScreenUI : MonoBehaviour
     private static readonly Color DetailMetaLabelColor = new Color(0.88f, 0.98f, 0.97f, 0.84f);
     private static readonly Color BasophilRecommendationTint = new Color(0.48f, 0.32f, 1f, 1f);
     private static readonly Color EosinophilRecommendationTint = new Color(1f, 0.28f, 0.14f, 1f);
+    private static readonly Color BacterialPathogenTextColor = new Color(0.95f, 0.2f, 0.18f, 1f);
+    private static readonly Color ViralPathogenTextColor = new Color(0.2f, 0.55f, 1f, 1f);
+    private static readonly Color FungalPathogenTextColor = new Color(0.3f, 0.85f, 0.35f, 1f);
+    private static readonly Color AllergenPathogenTextColor = new Color(0.96f, 0.97f, 1f, 1f);
+    private static readonly Color ParasitePathogenTextColor = new Color(1f, 0.78f, 0.04f, 1f);
+    private static readonly Color MildSeverityColor = new Color(0.22f, 0.95f, 0.42f, 1f);
+    private static readonly Color ModerateSeverityColor = new Color(1f, 0.58f, 0.12f, 1f);
+    private static readonly Color SevereSeverityColor = new Color(1f, 0.22f, 0.20f, 1f);
     private static readonly Dictionary<string, string> PathogenDescriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         { "Staph", "Round bacteria that live on the skin and in the noses of many healthy people but can cause boils, wound infections, and worse once they get inside the body. Some strains, like MRSA, resist common antibiotics." },
@@ -1359,11 +1367,11 @@ public sealed class CodexScreenUI : MonoBehaviour
         panelOutline.useGraphicAlpha = true;
 
         float metadataWidth = (panelWidth - 48f) / 3f;
-        CreatePathogenMetadata(panelRect, "NAME OF PATHOGEN", pathogenName, 18f, metadataWidth);
+        CreatePathogenMetadata(panelRect, "NAME OF PATHOGEN", pathogenName, 18f, metadataWidth, AvailableTextColor);
         CreatePathogenMetadata(panelRect, "DATE OBTAINED", CodexProgress.GetPathogenAcquisitionDate(pathogenName),
-            24f + metadataWidth, metadataWidth);
+            24f + metadataWidth, metadataWidth, AvailableTextColor);
         CreatePathogenMetadata(panelRect, "TYPE OF PATHOGEN", GetCategoryName(infection.pathogenType).ToUpperInvariant(),
-            30f + metadataWidth * 2f, metadataWidth - 6f);
+            30f + metadataWidth * 2f, metadataWidth - 6f, GetPathogenTypeColor(infection.pathogenType));
 
         float imageColumnWidth = panelWidth * 0.30f;
         float imageX = 20f;
@@ -1384,6 +1392,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         TextMeshProUGUI imageCaption = CreateText("Pathogen Image Caption", panelRect, "PATHOGEN IMAGE", 18f,
             AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.6f);
         SetTopLeftRect(imageCaption.rectTransform, imageX, imageY + imageHeight + 8f, imageWidth, 30f);
+        CreatePathogenGameplayFacts(panelRect, infection, imageX, imageY + imageHeight + 48f, imageWidth);
 
         float detailsX = imageColumnWidth + 16f;
         float detailsWidth = panelWidth - detailsX - 18f;
@@ -1399,15 +1408,15 @@ public sealed class CodexScreenUI : MonoBehaviour
 
         TextMeshProUGUI descriptionLabel = CreateText("Pathogen Description", panelRect,
             GetPathogenDescription(pathogenName), 22f, AvailableTextColor,
-            TextAlignmentOptions.TopLeft, FontStyles.Normal, 0.35f);
+            TextAlignmentOptions.TopJustified, FontStyles.Normal, 0.35f);
         SetTopLeftRect(descriptionLabel.rectTransform, detailsX, descriptionHeaderY + 32f,
             detailsWidth, panelHeight - descriptionHeaderY - 50f);
         descriptionLabel.textWrappingMode = TextWrappingModes.Normal;
         descriptionLabel.lineSpacing = 5f;
         descriptionLabel.richText = true;
         descriptionLabel.enableAutoSizing = true;
-        descriptionLabel.fontSizeMin = 14f;
-        descriptionLabel.fontSizeMax = 22f;
+        descriptionLabel.fontSizeMin = 21f;
+        descriptionLabel.fontSizeMax = 33f;
 
         float backX = sidebarWidth + 12f;
         float backWidth = Mathf.Max(84f, panelX - sidebarWidth - 24f);
@@ -1444,18 +1453,87 @@ public sealed class CodexScreenUI : MonoBehaviour
     }
 
 
-    private void CreatePathogenMetadata(RectTransform parent, string label, string value, float x, float width)
+    private void CreatePathogenMetadata(RectTransform parent, string label, string value, float x, float width,
+        Color valueColor)
     {
-        TextMeshProUGUI metadataLabel = CreateText(label + " Label", parent, label, 14f,
+        TextMeshProUGUI metadataLabel = CreateText(label + " Label", parent, label, 21f,
             DetailMetaLabelColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.35f);
-        SetTopLeftRect(metadataLabel.rectTransform, x, 14f, width, 20f);
+        SetTopLeftRect(metadataLabel.rectTransform, x, 12f, width, 28f);
 
-        TextMeshProUGUI metadataValue = CreateText(label + " Value", parent, value, 18f,
-            AvailableTextColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.2f);
-        SetTopLeftRect(metadataValue.rectTransform, x, 36f, width, 30f);
+        TextMeshProUGUI metadataValue = CreateText(label + " Value", parent, value, 27f,
+            valueColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.2f);
+        SetTopLeftRect(metadataValue.rectTransform, x, 39f, width, 38f);
         metadataValue.enableAutoSizing = true;
-        metadataValue.fontSizeMin = 12f;
-        metadataValue.fontSizeMax = 18f;
+        metadataValue.fontSizeMin = 18f;
+        metadataValue.fontSizeMax = 27f;
+    }
+
+    private void CreatePathogenGameplayFacts(RectTransform parent, InfectionData infection, float x, float y, float width)
+    {
+        Color severityColor = GetSeverityColor(infection.severityStage);
+        string severityHex = ColorUtility.ToHtmlStringRGB(severityColor);
+        TextMeshProUGUI severityLabel = CreateText("Pathogen Severity Label", parent, "SEVERITY",
+            33f, DetailMetaLabelColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.4f);
+        SetTopLeftRect(severityLabel.rectTransform, x, y, width, 40f);
+
+        TextMeshProUGUI severityValue = CreateText("Pathogen Severity Value", parent,
+            $"<color=#{severityHex}>{infection.severityStage.ToString().ToUpperInvariant()}</color>",
+            33f, AvailableTextColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.3f);
+        severityValue.richText = true;
+        severityValue.fontSizeMin = 21f;
+        severityValue.fontSizeMax = 33f;
+        SetTopLeftRect(severityValue.rectTransform, x, y + 40f, width, 42f);
+
+        TextMeshProUGUI clearanceLabel = CreateText("Pathogen Clearance Label", parent, "CLEARANCE",
+            33f, DetailMetaLabelColor, TextAlignmentOptions.TopLeft, FontStyles.Bold, 0.4f);
+        SetTopLeftRect(clearanceLabel.rectTransform, x, y + 90f, width, 40f);
+
+        TextMeshProUGUI clearanceValue = CreateText("Pathogen Clearance Guidance", parent,
+            GetClearanceGuidance(infection.pathogenType), 33f, AvailableTextColor,
+            TextAlignmentOptions.TopJustified, FontStyles.Normal, 0.2f);
+        SetTopLeftRect(clearanceValue.rectTransform, x, y + 132f, width,
+            Mathf.Max(96f, parent.rect.height - y - 156f));
+        clearanceValue.textWrappingMode = TextWrappingModes.Normal;
+        clearanceValue.enableAutoSizing = true;
+        clearanceValue.fontSizeMin = 21f;
+        clearanceValue.fontSizeMax = 33f;
+    }
+
+    private static Color GetSeverityColor(InfectionSeverityStage severityStage)
+    {
+        return severityStage switch
+        {
+            InfectionSeverityStage.Mild => MildSeverityColor,
+            InfectionSeverityStage.Moderate => ModerateSeverityColor,
+            InfectionSeverityStage.Severe => SevereSeverityColor,
+            _ => AvailableTextColor
+        };
+    }
+
+    private static string GetClearanceGuidance(InfectionPathogenType pathogenType)
+    {
+        return pathogenType switch
+        {
+            InfectionPathogenType.Viral => "NEEDS CONTAINMENT FIRST. A MATCHING KILLER T-CELL CAN CLEAR IT DIRECTLY.",
+            InfectionPathogenType.Parasite => "NEEDS CONTAINMENT UNLESS CLEARED DIRECTLY BY AN EOSINOPHIL.",
+            InfectionPathogenType.Bacterial => "CAN BE CLEARED DIRECTLY BY NEUTROPHILS OR MACROPHAGES.",
+            InfectionPathogenType.Fungal => "CAN BE CLEARED DIRECTLY BY NEUTROPHILS OR MACROPHAGES.",
+            InfectionPathogenType.Allergen => "CAN BE CLEARED DIRECTLY BY A BASOPHIL.",
+            _ => "Use the recommended immune unit to clear this infection."
+        };
+    }
+
+    private static Color GetPathogenTypeColor(InfectionPathogenType pathogenType)
+    {
+        return pathogenType switch
+        {
+            InfectionPathogenType.Bacterial => BacterialPathogenTextColor,
+            InfectionPathogenType.Viral => ViralPathogenTextColor,
+            InfectionPathogenType.Fungal => FungalPathogenTextColor,
+            InfectionPathogenType.Allergen => AllergenPathogenTextColor,
+            InfectionPathogenType.Parasite => ParasitePathogenTextColor,
+            _ => AvailableTextColor
+        };
     }
 
     private void CreateRecommendedUnitPanel(RectTransform parent, InfectionPathogenType pathogenType,
