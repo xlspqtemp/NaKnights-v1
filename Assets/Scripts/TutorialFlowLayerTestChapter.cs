@@ -283,7 +283,6 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         TutorialFlowChapter realTrainingChapter = new TutorialFlowChapter("The real training!", new List<TutorialFlowStep>
         {
             new TutorialFlowMessageStep(
-                "Chapter 4: The Real Training!\n\n" +
                 "Random events can appear without warning. Some can trigger QTEs; in a real run, unresolved threats can cost Wellness, so watch for alerts and respond quickly."),
             new TutorialFlowSwitchLayerStep(
                 "Open the layer selector, then follow the arrow to choose Digestive.", DigestiveLayerName),
