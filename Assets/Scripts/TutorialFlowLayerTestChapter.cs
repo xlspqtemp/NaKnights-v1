@@ -42,6 +42,9 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 () => tutorialSpawnDebug.LastSpawnedMarker),
             new TutorialFlowSwitchLayerStep(
                 "Open the layer selector, then choose the Lymphatic layer.", LymphaticLayerName),
+            new TutorialFlowWaitForFastForwardStep(
+                "Activate Fast Forward to speed up training.",
+                new TutorialFlowTargetResolver(null, "FastForwardButton", 0, null)),
             new TutorialFlowWaitForTrainingStep(
                 "Train a Macrophage or Neutrophil. Speed up time if you want; this step waits for training to finish."),
             new TutorialFlowSwitchLayerStep(
