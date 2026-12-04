@@ -86,6 +86,7 @@ public static class DifficultySettings
     private const string AccountUnlockIndexKeyPrefix = "Difficulty.UnlockedPreset.";
     private const int DifficultyPresetCount = 4;
     private const int FirstLockedDifficultyIndex = 2;
+    private const int NormalDifficultyIndex = 1;
     private const int HardDifficultyIndex = 3;
     private const float HardUnlockMinimumWellnessExclusive = 50f;
     private const float HardDifficultyWbcHp = 80f;
@@ -175,10 +176,11 @@ public static class DifficultySettings
             1, DifficultyPresetCount - 1);
         int updatedHighestIndex = highestUnlockedIndex;
 
-        if (difficultyIndex == 1)
-            updatedHighestIndex = Mathf.Max(updatedHighestIndex, 2);
-        else if (difficultyIndex == 2 && finalWellness > HardUnlockMinimumWellnessExclusive)
+        if ((difficultyIndex == NormalDifficultyIndex || difficultyIndex == FirstLockedDifficultyIndex) &&
+            finalWellness > HardUnlockMinimumWellnessExclusive)
+        {
             updatedHighestIndex = Mathf.Max(updatedHighestIndex, HardDifficultyIndex);
+        }
 
         if (updatedHighestIndex != highestUnlockedIndex)
         {

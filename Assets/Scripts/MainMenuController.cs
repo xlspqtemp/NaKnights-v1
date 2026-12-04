@@ -14,7 +14,6 @@ public class MainMenuController : MonoBehaviour
     private const string BankGothicFontResourceName = "BankGothicMediumSDF";
     private const string EasyDifficultyIconResourcePath = "UI/Easy";
     private const string NormalDifficultyIconResourcePath = "UI/Normal";
-    private const string MediumDifficultyIconResourcePath = "UI/Medium";
     private const string HardDifficultyIconResourcePath = "UI/hard";
     private const int DifficultyIconSize = 46;
     private const int SelectedDifficultyIconSize = 164;
@@ -36,9 +35,6 @@ public class MainMenuController : MonoBehaviour
     private const int DifficultyInfoPanelY = -170;
     private const int DifficultyInfoHeaderFontSize = 22;
     private const int DifficultyInfoBodyFontSize = 17;
-    private const int ObjectivesPanelWidth = 330;
-    private const int ObjectivesPanelHeight = 430;
-    private const int ObjectivesHeaderFontSize = 24;
     private const int RowHeight = 112;
     private const int SliderWidth = 480;
     private const int SliderHeight = 30;
@@ -50,6 +46,9 @@ public class MainMenuController : MonoBehaviour
     private const int StartButtonX = 500;
     private const int ResumePanelWidth = 700;
     private const int ResumePanelHeight = 360;
+    private const int HardDifficultyPresetIndex = 3;
+    private const int NormalDifficultyPresetIndex = 1;
+    private const int EasyDifficultyPresetIndex = 0;
 
     private static readonly Color OverlayColor = new Color(0.012f, 0.022f, 0.032f, 0.82f);
     private static readonly Color PanelColor = new Color(0.035f, 0.072f, 0.09f, 0.98f);
@@ -60,12 +59,15 @@ public class MainMenuController : MonoBehaviour
     private static readonly Color TextColor = new Color(0.92f, 0.97f, 0.97f, 1f);
     private static readonly Color MutedTextColor = new Color(0.65f, 0.77f, 0.79f, 1f);
     private static readonly Color DifficultyBadgeColor = new Color(0.02f, 0.12f, 0.14f, 0.96f);
-    private static readonly string[] DifficultyNames = { "EASY", "NORMAL", "MEDIUM", "HARD" };
+    private static readonly string[] DifficultyNames = { "EASY", "NORMAL", "HARD" };
+    private static readonly int[] VisibleDifficultyPresetIndices =
+    {
+        EasyDifficultyPresetIndex, NormalDifficultyPresetIndex, HardDifficultyPresetIndex
+    };
     private static readonly string[] DifficultyDescriptions =
     {
         "Infections per day: 2\nMostly Mild/Moderate pathogens.\nNamed/Rare threats are extremely rare.\nPerfect for learning the core loop.",
         "Infections per day: 3\nBalanced mix of Generic and Named pathogens.\nExpect moderate threats and occasional Severe infections.",
-        "Infections per day: 5\nFrequent infections with higher chances of Named pathogens.\nBarrier management is critical.",
         "Infections per day: 5\nLethal mix of Rare and Very Rare pathogens.\nSevere infections (Dengue, Mucormycosis) are common.\nOnly for those who master the immune system."
     };
 
@@ -100,6 +102,11 @@ public class MainMenuController : MonoBehaviour
     {
         DifficultySettings.ConfigureStats(difficultyStats);
         selectedDifficultyIndex = DifficultySettings.SelectedDifficultyIndex;
+        if (GetDifficultyOptionIndex(selectedDifficultyIndex) < 0)
+        {
+            selectedDifficultyIndex = NormalDifficultyPresetIndex;
+            DifficultySettings.SaveSelectedDifficulty(selectedDifficultyIndex);
+        }
         if (menuCanvas == null)
         {
             menuCanvas = FindFirstObjectByType<Canvas>();
@@ -254,7 +261,7 @@ public class MainMenuController : MonoBehaviour
     }
     private void CreateDifficultySelector(Transform parent)
     {
-        string[] optionLabels = { "EASY", "NORMAL", "MEDIUM", "HARD" };
+        string[] optionLabels = DifficultyNames;
         difficultyOptionButtons = new Button[optionLabels.Length];
         difficultyOptionBackgrounds = new Image[optionLabels.Length];
         difficultyOptionIcons = new Image[optionLabels.Length];
@@ -264,7 +271,6 @@ public class MainMenuController : MonoBehaviour
         {
             LoadDifficultyIcon(EasyDifficultyIconResourcePath),
             LoadDifficultyIcon(NormalDifficultyIconResourcePath),
-            LoadDifficultyIcon(MediumDifficultyIconResourcePath),
             LoadDifficultyIcon(HardDifficultyIconResourcePath)
         };
         int leftEdge = -455;
@@ -272,10 +278,10 @@ public class MainMenuController : MonoBehaviour
         for (int index = 0; index < optionLabels.Length; index++)
         {
             int optionIndex = index;
-            Vector2 position = new Vector2(leftEdge, 190f - index * 120f);
+            Vector2 position = new Vector2(leftEdge, 150f - index * 140f);
             Button button = CreateButton(parent, "DifficultyOption" + optionLabels[index] + "Button",
                 optionLabels[index], DifficultyOptionWidth, DifficultyOptionHeight, position,
-                () => SetSelectedDifficulty(optionIndex));
+                () => SetSelectedDifficulty(VisibleDifficultyPresetIndices[optionIndex]));
             HideDifficultyOptionExtraText(button);
             Image difficultyIcon = CreateImage(button.transform, "DifficultyIcon", Color.white,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -309,7 +315,6 @@ public class MainMenuController : MonoBehaviour
         }
 
         CreateDifficultyInfoPanel(parent);
-        CreateObjectivesPanel(parent);
         SetSelectedDifficulty(selectedDifficultyIndex);
     }
 
@@ -374,24 +379,7 @@ public class MainMenuController : MonoBehaviour
         descriptionText.overflowMode = TextOverflowModes.Overflow;
     }
 
-    private void CreateObjectivesPanel(Transform parent)
-    {
-        GameObject panel = CreatePanel(parent, "DifficultyObjectivesPanel",
-            ObjectivesPanelWidth, ObjectivesPanelHeight);
-        RectTransform panelRect = panel.GetComponent<RectTransform>();
-        panelRect.anchoredPosition = new Vector2(460f, 62f);
-        Outline outline = panel.AddComponent<Outline>();
-        outline.effectColor = AccentColor;
-        outline.effectDistance = new Vector2(2f, -2f);
-        outline.useGraphicAlpha = true;
 
-        CreateDifficultyInfoLabel(panel.transform, "ObjectivesHeader", "OBJECTIVES",
-            ObjectivesHeaderFontSize, AccentColor, TextAlignmentOptions.Center,
-            new Vector2(0f, 174f), new Vector2(ObjectivesPanelWidth - 36f, 42f));
-        CreateDifficultyInfoLabel(panel.transform, "ObjectivesComingLater", "COMING LATER",
-            DifficultyInfoBodyFontSize + 2, Color.white, TextAlignmentOptions.Center,
-            Vector2.zero, new Vector2(ObjectivesPanelWidth - 48f, 120f));
-    }
 
     private void CreateDifficultyInfoScrollView(Transform parent)
     {
@@ -490,21 +478,23 @@ public class MainMenuController : MonoBehaviour
     }
 
 
-    private void SetSelectedDifficulty(int optionIndex)
+    private void SetSelectedDifficulty(int difficultyPresetIndex)
     {
-        if (difficultyOptionButtons == null || optionIndex < 0 || optionIndex >= difficultyOptionButtons.Length ||
-            !DifficultySettings.IsDifficultyUnlocked(optionIndex))
+        int optionIndex = GetDifficultyOptionIndex(difficultyPresetIndex);
+        if (difficultyOptionButtons == null || optionIndex < 0 ||
+            !DifficultySettings.IsDifficultyUnlocked(difficultyPresetIndex))
         {
             return;
         }
 
-        selectedDifficultyIndex = optionIndex;
+        selectedDifficultyIndex = difficultyPresetIndex;
         DifficultySettings.ConfigureStats(difficultyStats);
         DifficultySettings.SaveSelectedDifficulty(selectedDifficultyIndex);
         for (int index = 0; index < difficultyOptionButtons.Length; index++)
         {
-            bool isSelected = index == selectedDifficultyIndex;
-            bool isUnlocked = DifficultySettings.IsDifficultyUnlocked(index);
+            int visiblePresetIndex = VisibleDifficultyPresetIndices[index];
+            bool isSelected = visiblePresetIndex == selectedDifficultyIndex;
+            bool isUnlocked = DifficultySettings.IsDifficultyUnlocked(visiblePresetIndex);
             difficultyOptionBackgrounds[index].color = isUnlocked
                 ? isSelected ? SelectedDifficultyColor : ButtonColor
                 : new Color(0.035f, 0.045f, 0.052f, 0.92f);
@@ -528,20 +518,33 @@ public class MainMenuController : MonoBehaviour
         if (descriptionText == null)
             return;
 
-        int descriptionIndex = Mathf.Clamp(selectedDifficultyIndex, 0, DifficultyDescriptions.Length - 1);
+        int optionIndex = GetDifficultyOptionIndex(selectedDifficultyIndex);
+        if (optionIndex < 0)
+            optionIndex = 0;
         if (difficultyInfoHeader != null)
-            difficultyInfoHeader.text = DifficultyNames[descriptionIndex] + " DIFFICULTY";
+            difficultyInfoHeader.text = DifficultyNames[optionIndex] + " DIFFICULTY";
         if (selectedDifficultyIcon != null && difficultyOptionIcons != null &&
-            descriptionIndex < difficultyOptionIcons.Length && difficultyOptionIcons[descriptionIndex] != null)
+            optionIndex < difficultyOptionIcons.Length && difficultyOptionIcons[optionIndex] != null)
         {
-            selectedDifficultyIcon.sprite = difficultyOptionIcons[descriptionIndex].sprite;
+            selectedDifficultyIcon.sprite = difficultyOptionIcons[optionIndex].sprite;
             selectedDifficultyIcon.color = Color.white;
         }
-        descriptionText.text = DifficultyDescriptions[descriptionIndex];
+        descriptionText.text = DifficultyDescriptions[optionIndex];
         descriptionText.color = Color.white;
         descriptionText.alpha = 1f;
         LayoutRebuilder.ForceRebuildLayoutImmediate(descriptionText.rectTransform);
         Canvas.ForceUpdateCanvases();
+    }
+
+    private static int GetDifficultyOptionIndex(int difficultyPresetIndex)
+    {
+        for (int index = 0; index < VisibleDifficultyPresetIndices.Length; index++)
+        {
+            if (VisibleDifficultyPresetIndices[index] == difficultyPresetIndex)
+                return index;
+        }
+
+        return -1;
     }
 
     private static string FormatDifficultyValue(float value)
