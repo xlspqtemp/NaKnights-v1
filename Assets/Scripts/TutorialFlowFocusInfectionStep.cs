@@ -7,6 +7,8 @@ public sealed class TutorialFlowFocusInfectionStep : TutorialFlowStep, ITutorial
 {
     private const float PollInterval = 0.25f;
     private const float FocusHoldDuration = 1.5f;
+    private const float FocusRetryInterval = 0.75f;
+    private const float FocusPositionTolerance = 1f;
 
     [SerializeField, TextArea(2, 5)] private string messageText;
     [SerializeField] private TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto;
@@ -19,6 +21,8 @@ public sealed class TutorialFlowFocusInfectionStep : TutorialFlowStep, ITutorial
     [NonSerialized] private TutorialFlowStepMessageOverlay messageOverlay;
     [NonSerialized] private float nextPollTime;
     [NonSerialized] private float focusStartedTime;
+    [NonSerialized] private float lastFocusAttemptTime;
+    [NonSerialized] private Vector3 focusTargetPosition;
     [NonSerialized] private bool focusStarted;
     [NonSerialized] private bool pointerTargetResolved;
 
@@ -57,6 +61,8 @@ public sealed class TutorialFlowFocusInfectionStep : TutorialFlowStep, ITutorial
         focusStarted = false;
         pointerTargetResolved = false;
         focusStartedTime = 0f;
+        lastFocusAttemptTime = 0f;
+        focusTargetPosition = Vector3.zero;
         nextPollTime = Time.unscaledTime;
         TickFlowStep();
     }
@@ -79,17 +85,21 @@ public sealed class TutorialFlowFocusInfectionStep : TutorialFlowStep, ITutorial
             focusedMarker = marker;
             focusStarted = false;
             pointerTargetResolved = false;
+            lastFocusAttemptTime = 0f;
         }
 
         if (cameraScript == null)
             cameraScript = UnityEngine.Object.FindFirstObjectByType<CameraScript>();
         if (tutorialPointer == null)
             tutorialPointer = UnityEngine.Object.FindFirstObjectByType<TutorialPointer>();
-        if (!focusStarted && cameraScript != null)
+        focusTargetPosition = GetInfectionFocusPosition(marker);
+        if (cameraScript != null && (!focusStarted ||
+            (Time.unscaledTime - lastFocusAttemptTime >= FocusRetryInterval && !IsCameraAtFocusTarget())))
         {
-            cameraScript.FocusOnWorldPosition(marker.worldPosition);
+            cameraScript.FocusOnWorldPosition(focusTargetPosition);
             focusStarted = true;
             focusStartedTime = Time.unscaledTime;
+            lastFocusAttemptTime = Time.unscaledTime;
         }
 
         if (!pointerTargetResolved && marker.notificationRenderer != null && tutorialPointer != null)
@@ -98,8 +108,42 @@ public sealed class TutorialFlowFocusInfectionStep : TutorialFlowStep, ITutorial
             pointerTargetResolved = true;
         }
 
-        if (focusStarted && pointerTargetResolved && Time.unscaledTime - focusStartedTime >= FocusHoldDuration)
+        if (focusStarted && pointerTargetResolved && IsCameraAtFocusTarget() &&
+            Time.unscaledTime - focusStartedTime >= FocusHoldDuration)
             Complete();
+    }
+
+    private bool IsCameraAtFocusTarget()
+    {
+        return cameraScript != null &&
+            Vector3.Distance(cameraScript.transform.position, focusTargetPosition) <= FocusPositionTolerance;
+    }
+
+    private static Vector3 GetInfectionFocusPosition(InfectionSpawner.InfectionMarker marker)
+    {
+        if (marker == null)
+            return Vector3.zero;
+
+        Vector3 pathogenCenter = Vector3.zero;
+        int pathogenCount = 0;
+        if (marker.threatVisuals != null)
+        {
+            for (int index = 0; index < marker.threatVisuals.Count; index++)
+            {
+                GameObject pathogen = marker.threatVisuals[index];
+                if (pathogen == null || !pathogen.activeInHierarchy)
+                    continue;
+
+                Health health = pathogen.GetComponent<Health>();
+                if (health != null && health.IsDead)
+                    continue;
+
+                pathogenCenter += pathogen.transform.position;
+                pathogenCount++;
+            }
+        }
+
+        return pathogenCount > 0 ? pathogenCenter / pathogenCount : marker.worldPosition;
     }
 
     protected override void OnExit()

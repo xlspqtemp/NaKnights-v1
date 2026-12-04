@@ -101,7 +101,8 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 () => tutorialMarker),
             new TutorialFlowWaitForInfectionClickStep(
                 "Click the infection icon to inspect the pathogen.",
-                () => tutorialMarker),
+                () => tutorialMarker,
+                waitForIntelOpened: true),
             new TutorialFlowClickStep(
                 "Close the infection details, then use the layer selector to choose Lymphatic.",
                 new TutorialFlowTargetResolver(null, InfectionIntelCloseButtonName, 0, null)),
