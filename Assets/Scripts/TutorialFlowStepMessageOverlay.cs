@@ -30,6 +30,7 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
     private const int CounterFontSize = 11;
     private const int ChapterLabelFontSize = 12;
     private const float GameOpeningMessageDuration = 10f;
+    private const string BankGothicFontResourcePath = "BankGothicMediumBT";
     private const string GameOpeningMessage = "Keep the body healthy! Clear infections and maintain your barriers! Your performance will be rated after. Good luck!";
     private static bool showGameOpeningMessageAfterLoad;
     private static readonly Color PanelBorderColor = new Color(0.0f, 0.87f, 0.84f, 0.95f);
@@ -82,6 +83,9 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         TutorialFlowStepMessageOverlay overlay = overlayObject.AddComponent<TutorialFlowStepMessageOverlay>();
         overlay.tutorialFlowManager = null;
         overlay.buttonRouter = null;
+        overlay.panelFont = Resources.Load<Font>(BankGothicFontResourcePath);
+        if (overlay.panelFont == null)
+            Debug.LogWarning("Bank Gothic font was not found at Resources/" + BankGothicFontResourcePath + ".ttf");
         overlay.ShowMessage(GameOpeningMessage);
         overlay.temporaryMessageEndTime = Time.unscaledTime + GameOpeningMessageDuration;
     }

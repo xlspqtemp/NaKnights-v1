@@ -13,8 +13,9 @@ public sealed class MainMenuAccountUI : MonoBehaviour
     private const string BankGothicFontResourcePath = "BankGothicMediumSDF";
     private const float AccountButtonSize = 78f;
     private const float AccountButtonInset = 52f;
-    private const float MenuWidth = 300f;
-    private const float MenuHeight = 430f;
+    private const float AccountPanelGap = 16f;
+    private const float MenuWidth = 326f;
+    private const float MenuHeight = 173f;
     private static readonly Color PanelColor = new Color(0.008f, 0.035f, 0.045f, 0.98f);
     private static readonly Color ButtonColor = new Color(0.025f, 0.3f, 0.34f, 0.98f);
     private static readonly Color ButtonHighlightColor = new Color(0.04f, 0.48f, 0.52f, 1f);
@@ -90,7 +91,8 @@ public sealed class MainMenuAccountUI : MonoBehaviour
         accountPanel = new GameObject("MainMenuAccountPanel", typeof(RectTransform), typeof(Image), typeof(Outline));
         accountPanel.transform.SetParent(canvasRect, false);
         RectTransform panelRect = accountPanel.GetComponent<RectTransform>();
-        SetTopRightRect(panelRect, -AccountButtonInset, -AccountButtonInset - AccountButtonSize - 12f,
+        SetTopRightRect(panelRect,
+            -(AccountButtonInset + AccountButtonSize + AccountPanelGap), -AccountButtonInset,
             new Vector2(MenuWidth, MenuHeight));
 
         Image panelImage = accountPanel.GetComponent<Image>();
@@ -101,14 +103,14 @@ public sealed class MainMenuAccountUI : MonoBehaviour
         outline.effectDistance = new Vector2(2f, -2f);
         outline.useGraphicAlpha = true;
 
-        CreateText("AccountPanelTitle", "ACCOUNT", 20, FontStyles.Bold,
-            AccentColor, new Vector2(0f, -32f), new Vector2(MenuWidth - 32f, 34f), panelRect);
-        accountNameLabel = CreateText("AccountName", "", 25, FontStyles.Bold,
-            TextColor, new Vector2(0f, -78f), new Vector2(MenuWidth - 36f, 48f), panelRect);
-        logoutButton = CreateButton(panelRect, "LogoutButton", "LOG OUT", 220f, 52f,
-            new Vector2(0f, -143f), HandleLogoutClicked);
-        statusLabel = CreateText("AccountStatus", "", 14, FontStyles.Normal,
-            MutedTextColor, new Vector2(0f, -190f), new Vector2(MenuWidth - 36f, 26f), panelRect);
+        CreateText("AccountPanelTitle", "ACCOUNT", 16, FontStyles.Bold,
+            AccentColor, new Vector2(0f, 18f), new Vector2(232f, 24f), panelRect);
+        accountNameLabel = CreateText("AccountName", "", 20, FontStyles.Bold,
+            TextColor, new Vector2(0f, 59f), new Vector2(228f, 30f), panelRect);
+        logoutButton = CreateButton(panelRect, "LogoutButton", "LOG OUT", 180f, 34f,
+            new Vector2(0f, -61f), HandleLogoutClicked);
+        statusLabel = CreateText("AccountStatus", "", 11, FontStyles.Normal,
+            MutedTextColor, new Vector2(0f, -81f), new Vector2(MenuWidth - 28f, 16f), panelRect);
         accountPanel.SetActive(false);
     }
 

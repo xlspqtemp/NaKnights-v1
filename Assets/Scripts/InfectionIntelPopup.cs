@@ -12,7 +12,9 @@ public sealed class InfectionIntelPopup : MonoBehaviour
     private const float CloseHeight = 34f;
     private const float DetailFontSize = 19f;
     private const float TitleFontSize = 21f;
-    private const float RecommendedUnitIconSize = 60f;
+    private const float RecommendedUnitIconSize = 90f;
+    private const float RecommendedUnitSlotTopOffset = -260f;
+    private const float RecommendedUnitLabelTopOffset = -94f;
     private const string NeutrophilIconResourcePath = "UI/WBC HEADSHOT ICON";
     private const string MacrophageIconResourcePath = "UI/Macrophage Headshot icon";
     private const string TCellIconResourcePath = "UI/Killet t cell headshot icon";
@@ -22,6 +24,14 @@ public sealed class InfectionIntelPopup : MonoBehaviour
     private static readonly Color ButtonColor = new Color(0.035f, 0.1f, 0.15f, 1f);
     private static readonly Color EosinophilTint = new Color(1f, 0.28f, 0.14f, 1f);
     private static readonly Color BasophilTint = new Color(0.48f, 0.32f, 1f, 1f);
+    private static readonly Color BacterialCategoryColor = new Color(0.95f, 0.2f, 0.18f, 1f);
+    private static readonly Color ViralCategoryColor = new Color(0.2f, 0.55f, 1f, 1f);
+    private static readonly Color FungalCategoryColor = new Color(0.3f, 0.85f, 0.35f, 1f);
+    private static readonly Color AllergenCategoryColor = new Color(0.96f, 0.97f, 1f, 1f);
+    private static readonly Color ParasiteCategoryColor = new Color(1f, 0.78f, 0.04f, 1f);
+    private static readonly Color MildSeverityColor = new Color(0.3f, 0.85f, 0.35f, 1f);
+    private static readonly Color ModerateSeverityColor = new Color(1f, 0.55f, 0.12f, 1f);
+    private static readonly Color SevereSeverityColor = new Color(1f, 0.2f, 0.18f, 1f);
     private static Sprite neutrophilIconSprite;
     private static Sprite macrophageIconSprite;
     private static Sprite tCellIconSprite;
@@ -254,8 +264,8 @@ public sealed class InfectionIntelPopup : MonoBehaviour
             slotRect.anchorMin = new Vector2(0.5f, 1f);
             slotRect.anchorMax = new Vector2(0.5f, 1f);
             slotRect.pivot = new Vector2(0.5f, 1f);
-            slotRect.anchoredPosition = new Vector2(0f, -276f);
-            slotRect.sizeDelta = new Vector2(104f, 92f);
+            slotRect.anchoredPosition = new Vector2(0f, RecommendedUnitSlotTopOffset);
+            slotRect.sizeDelta = new Vector2(128f, 128f);
             recommendedUnitIconRects[index] = slotRect;
 
             GameObject imageObject = new GameObject("Unit Headshot", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -278,7 +288,7 @@ public sealed class InfectionIntelPopup : MonoBehaviour
             labelRect.anchorMin = new Vector2(0f, 1f);
             labelRect.anchorMax = new Vector2(1f, 1f);
             labelRect.pivot = new Vector2(0.5f, 1f);
-            labelRect.anchoredPosition = new Vector2(0f, -64f);
+            labelRect.anchoredPosition = new Vector2(0f, RecommendedUnitLabelTopOffset);
             labelRect.sizeDelta = new Vector2(0f, 24f);
 
             TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
@@ -310,10 +320,10 @@ public sealed class InfectionIntelPopup : MonoBehaviour
 
         detailLabel.text =
             $"<color=#29E0F3>PATHOGEN</color>  {infection.displayName}\n" +
-            $"<color=#29E0F3>CATEGORY</color>   {GetCategoryName(infection.pathogenType)}\n" +
-            $"<color=#29E0F3>SEVERITY</color>   {infection.severityStage}\n" +
+            $"<color=#29E0F3>CATEGORY</color>   {GetColoredCategory(infection.pathogenType)}\n" +
+            $"<color=#29E0F3>SEVERITY</color>   {GetColoredSeverity(infection.severityStage)}\n" +
             $"<color=#29E0F3>STATUS</color>     {status}\n\n" +
-            $"<color=#29E0F3>RECOMMENDED UNIT</color>\n{GetRecommendedUnit(infection.pathogenType)}";
+            "<color=#29E0F3>RECOMMENDED UNIT</color>";
         RefreshRecommendedUnitIcons(infection.pathogenType);
     }
 
@@ -357,7 +367,7 @@ public sealed class InfectionIntelPopup : MonoBehaviour
         recommendedUnitIcons[index].sprite = sprite;
         recommendedUnitIcons[index].color = tint;
         recommendedUnitLabels[index].text = unitName;
-        recommendedUnitIconRects[index].anchoredPosition = new Vector2(horizontalPosition, -276f);
+        recommendedUnitIconRects[index].anchoredPosition = new Vector2(horizontalPosition, RecommendedUnitSlotTopOffset);
         recommendedUnitIconRects[index].gameObject.SetActive(sprite != null);
     }
 
@@ -366,6 +376,32 @@ public sealed class InfectionIntelPopup : MonoBehaviour
         if (cachedSprite == null)
             cachedSprite = Resources.Load<Sprite>(resourcePath);
         return cachedSprite;
+    }
+
+    private static string GetColoredCategory(InfectionPathogenType pathogenType)
+    {
+        Color categoryColor = pathogenType switch
+        {
+            InfectionPathogenType.Bacterial => BacterialCategoryColor,
+            InfectionPathogenType.Viral => ViralCategoryColor,
+            InfectionPathogenType.Fungal => FungalCategoryColor,
+            InfectionPathogenType.Allergen => AllergenCategoryColor,
+            InfectionPathogenType.Parasite => ParasiteCategoryColor,
+            _ => BodyTextColor
+        };
+        return $"<color=#{ColorUtility.ToHtmlStringRGB(categoryColor)}>{GetCategoryName(pathogenType)}</color>";
+    }
+
+    private static string GetColoredSeverity(InfectionSeverityStage severityStage)
+    {
+        Color severityColor = severityStage switch
+        {
+            InfectionSeverityStage.Mild => MildSeverityColor,
+            InfectionSeverityStage.Moderate => ModerateSeverityColor,
+            InfectionSeverityStage.Severe => SevereSeverityColor,
+            _ => BodyTextColor
+        };
+        return $"<color=#{ColorUtility.ToHtmlStringRGB(severityColor)}>{severityStage}</color>";
     }
 
     private static string GetCategoryName(InfectionPathogenType pathogenType)
@@ -378,19 +414,6 @@ public sealed class InfectionIntelPopup : MonoBehaviour
             InfectionPathogenType.Allergen => "Allergen",
             InfectionPathogenType.Parasite => "Parasite",
             _ => pathogenType.ToString()
-        };
-    }
-
-    private static string GetRecommendedUnit(InfectionPathogenType pathogenType)
-    {
-        return pathogenType switch
-        {
-            InfectionPathogenType.Bacterial => "Neutrophil / Macrophage",
-            InfectionPathogenType.Viral => "Killer T-Cell",
-            InfectionPathogenType.Fungal => "Neutrophil / Macrophage",
-            InfectionPathogenType.Allergen => "Basophil",
-            InfectionPathogenType.Parasite => "Eosinophil",
-            _ => "White Blood Cell"
         };
     }
 

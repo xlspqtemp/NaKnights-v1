@@ -78,17 +78,19 @@ public sealed class InfectionSpawner : MonoBehaviour
     private const float KillerTCellWarCryDurationSeconds = 2.8333335f;
     private const int MinimumViralContainmentDays = 2;
     private const int MaximumViralContainmentDays = 3;
-    private const int ContainmentProgressSegmentCount = 3;
-    private const float InGameMinutesPerDay = 24f * 60f;
-    private const float ContainmentProgressCanvasScale = 0.01f;
-    private const float ContainmentProgressCanvasHeightOffset = 2.8f;
-    private const float ContainmentProgressSegmentGap = 4f;
-    private const float ContainmentProgressSegmentInset = 1f;
-    private const float ContainmentProgressSegmentCanvasWidth = 100f;
-    private const float ContainmentProgressSegmentCanvasHeight = 12f;
+    private const float ContainmentCountdownCanvasScale = 0.01f;
+    private const float ContainmentCountdownCanvasHeightOffset = 2.8f;
+    private const float ContainmentAuraRayScale = 4f;
+    private const float ContainmentAuraGroundOffset = 0.05f;
+    private const float ContainmentAuraLightIntensity = 2f;
+    private const float ContainmentAuraLightRange = 5f;
+    private const float ContainmentCountdownCanvasWidth = 600f;
+    private const float ContainmentCountdownCanvasHeight = 88f;
     private const string ContainmentOverlayFontResourcePath = "BankGothicMediumSDF";
+    private const string ContainmentAuraEffectResourcePath = "CombatEffects/Cyan Containment Aura";
+    private const float ContainmentDetailsBarInset = 24f;
+    private static readonly Color ContainmentAuraEffectColor = new Color(0f, 0.92f, 1f, 1f);
     private static readonly Color ContainmentProgressFillColor = new Color(0f, 0.85f, 1f, 1f);
-    private static readonly Color ContainmentProgressUnlitColor = new Color(0.039f, 0.098f, 0.16f, 1f);
     private const string TCellUnitName = "T Cell";
     private const string TutorialCommonColdPathogenName = "Common Cold";
     private const string BCellUnitName = "B Cell";
@@ -108,6 +110,13 @@ public sealed class InfectionSpawner : MonoBehaviour
     private const string AntigenScaleReferenceIconResourcePath = "UI/Blue virus icon";
     private const string AllergenNotificationIconResourcePath = "UI/Allergen icon";
     private const string ParasiteNotificationIconResourcePath = "UI/Parasite icon";
+    private const string ResearchNotificationIconResourcePath = "UI/Research icon";
+    private const int ContainmentProgressSegmentCount = 3;
+
+    private const float ContainmentProgressBarWidth = 456f;
+    private const float ContainmentProgressBarHeight = 22f;
+    private const float ContainmentProgressBarGap = 8f;
+    private static readonly Color ContainmentProgressUnlitColor = new Color(0.22f, 0.29f, 0.32f, 1f);
     private const string InfectionNotificationObjectPrefix = "Infection Notification - ";
     private const int NotificationSpritePixelsPerUnit = 1024;
     private const float AntigenNotificationIconScale = 0.65f;
@@ -340,6 +349,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private TextMeshProUGUI containmentDetailsTitleLabel;
     private TextMeshProUGUI containmentDetailsDaysLabel;
     private Image[] containmentDetailsSegments;
+    private Sprite resolvedResearchNotificationIcon;
     private GameObject[] idleSquad;
     private readonly List<DispatchedWbcSquad> dispatchedWbcSquads = new List<DispatchedWbcSquad>();
     private readonly List<DispatchedDendriticCell> dispatchedDendriticCells = new List<DispatchedDendriticCell>();
@@ -1436,8 +1446,9 @@ public sealed class InfectionSpawner : MonoBehaviour
         public int containedDurationDays;
         public int containedStartHour;
         public int containedStartMinute;
-        public Canvas containedProgressCanvas;
-        public Image[] containedProgressSegments;
+        public Canvas containedCountdownCanvas;
+        public TextMeshProUGUI containedCountdownLabel;
+        public GameObject containedAuraEffect;
         public Collider containedProgressClickCollider;
         public GameObject containedDendriticCell;
         public Vector3 containedDendriticBasePosition;
@@ -1455,6 +1466,8 @@ public sealed class InfectionSpawner : MonoBehaviour
         public Canvas waveIndicatorCanvas;
         public TextMeshProUGUI waveIndicatorLabel;
         public Sprite notificationIcon;
+        public Sprite notificationOriginalIcon;
+        public bool notificationOriginalIconCached;
         public SpriteRenderer notificationRenderer;
         public readonly List<GameObject> threatVisuals = new List<GameObject>();
         public bool threatVisualsDespawned;
@@ -1746,7 +1759,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     {
         foreach (InfectionMarker marker in activeInfectionMarkers)
         {
-            if (marker == null || marker.isRemoving || marker.infection == null || marker.notificationIcon == null)
+            if (marker == null || marker.isRemoving || marker.infection == null)
                 continue;
 
             if (marker.notificationRenderer == null)
@@ -1757,9 +1770,38 @@ public sealed class InfectionSpawner : MonoBehaviour
                     : null;
             }
 
-            if (marker.notificationRenderer != null && marker.notificationRenderer.sprite != marker.notificationIcon)
-                marker.notificationRenderer.sprite = marker.notificationIcon;
+            if (marker.notificationRenderer == null)
+                continue;
+
+            if (!marker.notificationOriginalIconCached && marker.notificationRenderer.sprite != null)
+            {
+                marker.notificationOriginalIcon = marker.notificationRenderer.sprite;
+                marker.notificationOriginalIconCached = true;
+            }
+
+            bool showResearchIcon = marker.isContained &&
+                marker.infection.pathogenType == InfectionPathogenType.Viral;
+            Sprite researchIcon = showResearchIcon ? ResolveResearchNotificationIcon() : null;
+            Sprite desiredIcon = showResearchIcon
+                ? researchIcon
+                : marker.notificationIcon != null
+                    ? marker.notificationIcon
+                    : marker.notificationOriginalIcon;
+
+            if (desiredIcon != null && marker.notificationRenderer.sprite != desiredIcon)
+                marker.notificationRenderer.sprite = desiredIcon;
         }
+    }
+
+    private Sprite ResolveResearchNotificationIcon()
+    {
+        if (resolvedResearchNotificationIcon == null)
+        {
+            resolvedResearchNotificationIcon = LoadNotificationSprite(
+                ResearchNotificationIconResourcePath, "Viral Research Notification");
+        }
+
+        return resolvedResearchNotificationIcon;
     }
 
     private void OnDisable()
@@ -2160,6 +2202,31 @@ public sealed class InfectionSpawner : MonoBehaviour
             promptBannerObject.SetActive(false);
     }
 
+    private static bool IsContainedViralInfection(InfectionMarker marker)
+    {
+        return marker != null && !marker.isRemoving && marker.isContained && marker.infection != null &&
+            marker.infection.pathogenType == InfectionPathogenType.Viral;
+    }
+
+    public bool TryOpenContainmentResearchPanel(InfectionMarker marker)
+    {
+        if (!IsContainedViralInfection(marker))
+            return false;
+
+        if (selectedContainedProgressMarker == marker && containmentDetailsCanvasObject != null &&
+            containmentDetailsCanvasObject.activeSelf)
+        {
+            CloseContainmentDetails();
+            return true;
+        }
+
+        selectedContainedProgressMarker = marker;
+        EnsureContainmentDetailsOverlay();
+        containmentDetailsCanvasObject.SetActive(true);
+        UpdateContainmentDetailsOverlay();
+        return true;
+    }
+
     private void HandleMapClick(bool antigenIconClicked)
     {
         if (antigenIconClicked || !Input.GetMouseButtonDown(0) || PointerIsOverGraphicUi())
@@ -2167,6 +2234,12 @@ public sealed class InfectionSpawner : MonoBehaviour
 
         if (TryGetInfectionTargetAtScreenPosition(Input.mousePosition, out InfectionMarker infectionTarget))
         {
+            if (IsContainedViralInfection(infectionTarget))
+            {
+                TryOpenContainmentResearchPanel(infectionTarget);
+                return;
+            }
+
             OnInfectionMapIconClicked?.Invoke(infectionTarget);
             NotifyInfectionTargetClicked(infectionTarget);
             return;
@@ -2904,7 +2977,20 @@ public sealed class InfectionSpawner : MonoBehaviour
     {
         foreach (InfectionMarker marker in activeInfectionMarkers)
         {
-            if (marker == null || !marker.isContained || marker.containedDendriticCell == null)
+            if (marker == null)
+                continue;
+
+            if (!marker.isContained || marker.isRemoving)
+            {
+                DestroyContainedAuraEffect(marker);
+                continue;
+            }
+
+            EnsureContainedAuraEffect(marker);
+            if (marker.containedAuraEffect != null)
+                marker.containedAuraEffect.transform.position = GetContainmentAuraPosition(marker);
+
+            if (marker.containedDendriticCell == null)
                 continue;
 
             if (marker.containedDendriticUsesProceduralIdle)
@@ -2914,106 +3000,158 @@ public sealed class InfectionSpawner : MonoBehaviour
             }
 
             FaceDendriticCellToward(marker.containedDendriticCell, GetInfectionVisualCenter(marker));
-            UpdateContainedDendriticProgressBar(marker);
+            UpdateContainedDendriticCountdown(marker);
         }
     }
 
-    private void UpdateContainedDendriticProgressBar(InfectionMarker marker)
+    private void EnsureContainedAuraEffect(InfectionMarker marker)
     {
-        if (marker == null || marker.containedProgressCanvas == null || marker.containedProgressSegments == null)
+        if (marker == null || marker.containedAuraEffect != null)
             return;
 
-        Camera barCamera = gameplayCamera != null ? gameplayCamera : Camera.main;
-        if (barCamera != null)
+        GameObject auraPrefab = Resources.Load<GameObject>(ContainmentAuraEffectResourcePath);
+        if (auraPrefab == null)
         {
-            Transform barTransform = marker.containedProgressCanvas.transform;
-            barTransform.rotation = Quaternion.LookRotation(barCamera.transform.position - barTransform.position);
+            Debug.LogWarning("[InfectionSpawner] Containment aura prefab was not found at Resources/" +
+                ContainmentAuraEffectResourcePath + ".prefab", this);
+            return;
         }
 
-        float progress = GetContainedInfectionProgress(marker) * ContainmentProgressSegmentCount;
-        for (int index = 0; index < marker.containedProgressSegments.Length; index++)
+        marker.containedAuraEffect = Instantiate(auraPrefab, GetContainmentAuraPosition(marker), Quaternion.identity);
+        marker.containedAuraEffect.transform.localScale = Vector3.one;
+        marker.containedAuraEffect.name = "Cyan Containment Aura - " +
+            (marker.infection != null ? marker.infection.displayName : "Infection");
+
+        Transform auraRays = marker.containedAuraEffect.transform.Find("Rays");
+        if (auraRays != null)
+            auraRays.localScale = Vector3.one * ContainmentAuraRayScale;
+
+        Light auraLight = marker.containedAuraEffect.GetComponentInChildren<Light>(true);
+        if (auraLight != null)
         {
-            Image segmentFill = marker.containedProgressSegments[index];
-            if (segmentFill != null)
-                segmentFill.fillAmount = Mathf.Clamp01(progress - index);
+            auraLight.enabled = true;
+            auraLight.color = ContainmentAuraEffectColor;
+            auraLight.intensity = ContainmentAuraLightIntensity;
+            auraLight.range = ContainmentAuraLightRange;
+            auraLight.shadows = LightShadows.None;
+        }
+
+        ParticleSystem[] particleSystems = marker.containedAuraEffect.GetComponentsInChildren<ParticleSystem>(true);
+        foreach (ParticleSystem particleSystem in particleSystems)
+        {
+            if (particleSystem == null)
+                continue;
+
+            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule mainModule = particleSystem.main;
+            mainModule.startColor = new ParticleSystem.MinMaxGradient(ContainmentAuraEffectColor);
+
+            ParticleSystem.ColorOverLifetimeModule colorOverLifetime = particleSystem.colorOverLifetime;
+            if (colorOverLifetime.enabled)
+                colorOverLifetime.color = new ParticleSystem.MinMaxGradient(ContainmentAuraEffectColor);
+
+            particleSystem.Play(true);
         }
     }
 
-    private float GetContainedInfectionProgress(InfectionMarker marker)
+    private static void DestroyContainedAuraEffect(InfectionMarker marker)
     {
-        if (marker == null || marker.containedDurationDays <= 0 || dayCounter == null)
-            return 0f;
-        if (dayCounter.CurrentDay >= marker.containedResolveDay)
-            return 1f;
-
-        float startTimeOfDay = (marker.containedStartHour * 60f + marker.containedStartMinute) / InGameMinutesPerDay;
-        float currentTimeOfDay = (dayCounter.CurrentHour * 60f + dayCounter.CurrentMinute) / InGameMinutesPerDay;
-        float elapsedDays = dayCounter.CurrentDay - marker.containedStartDay + currentTimeOfDay - startTimeOfDay;
-        return Mathf.Clamp01(elapsedDays / marker.containedDurationDays);
-    }
-
-    private void CreateContainedDendriticProgressBar(InfectionMarker marker, Transform dendriticTransform)
-    {
-        if (marker == null || dendriticTransform == null || marker.containedProgressCanvas != null)
+        if (marker == null || marker.containedAuraEffect == null)
             return;
 
-        GameObject canvasObject = new GameObject("Containment Progress Bar", typeof(RectTransform), typeof(Canvas));
+        Destroy(marker.containedAuraEffect);
+        marker.containedAuraEffect = null;
+    }
+
+    private void UpdateContainedDendriticCountdown(InfectionMarker marker)
+    {
+        if (marker == null || marker.containedCountdownCanvas == null)
+            return;
+
+        Destroy(marker.containedCountdownCanvas.gameObject);
+        marker.containedCountdownCanvas = null;
+        marker.containedCountdownLabel = null;
+    }
+
+    private Vector3 GetContainmentAuraPosition(InfectionMarker marker)
+    {
+        Vector3 infectionPosition = GetInfectionVisualCenter(marker);
+        NavMeshAgent referenceAgent = bacteriaPrefab != null ? bacteriaPrefab.GetComponent<NavMeshAgent>() : null;
+        if (referenceAgent == null && dendriticPrefab != null)
+            referenceAgent = dendriticPrefab.GetComponent<NavMeshAgent>();
+
+        if (referenceAgent != null)
+        {
+            NavMeshQueryFilter filter = new NavMeshQueryFilter
+            {
+                agentTypeID = referenceAgent.agentTypeID,
+                areaMask = referenceAgent.areaMask
+            };
+            if (TryFindPathogenGroundPosition(infectionPosition, filter, out Vector3 groundPosition))
+                return groundPosition + Vector3.up * ContainmentAuraGroundOffset;
+        }
+
+        Vector3 fallbackPosition = marker != null ? marker.worldPosition : infectionPosition;
+        return fallbackPosition + Vector3.up * ContainmentAuraGroundOffset;
+    }
+
+    private void CreateContainedDendriticCountdown(InfectionMarker marker, Transform dendriticTransform)
+    {
+        if (marker == null || dendriticTransform == null || marker.containedCountdownCanvas != null)
+            return;
+
+        GameObject canvasObject = new GameObject("Containment Day Countdown",
+            typeof(RectTransform), typeof(Canvas), typeof(Image), typeof(Outline));
         canvasObject.transform.SetParent(dendriticTransform, false);
         canvasObject.transform.localPosition = GetContainedDendriticHeadOffset(dendriticTransform);
         canvasObject.transform.localRotation = Quaternion.identity;
-        canvasObject.transform.localScale = Vector3.one * ContainmentProgressCanvasScale;
+        canvasObject.transform.localScale = Vector3.one * ContainmentCountdownCanvasScale;
 
-        Canvas progressCanvas = canvasObject.GetComponent<Canvas>();
-        progressCanvas.renderMode = RenderMode.WorldSpace;
-        progressCanvas.worldCamera = gameplayCamera != null ? gameplayCamera : Camera.main;
-        progressCanvas.sortingOrder = 21;
+        Canvas countdownCanvas = canvasObject.GetComponent<Canvas>();
+        countdownCanvas.renderMode = RenderMode.WorldSpace;
+        countdownCanvas.worldCamera = gameplayCamera != null ? gameplayCamera : Camera.main;
+        countdownCanvas.sortingOrder = PathogenWaveIndicatorSortingOrder;
+
+        Image backgroundImage = canvasObject.GetComponent<Image>();
+        backgroundImage.color = PathogenWaveIndicatorBackgroundColor;
+        backgroundImage.raycastTarget = false;
+        Outline backgroundOutline = canvasObject.GetComponent<Outline>();
+        backgroundOutline.effectColor = PathogenWaveIndicatorColor;
+        backgroundOutline.effectDistance = new Vector2(2f, 2f);
+        backgroundOutline.useGraphicAlpha = true;
+
         RectTransform canvasRect = canvasObject.GetComponent<RectTransform>();
-        canvasRect.sizeDelta = new Vector2(ContainmentProgressSegmentCanvasWidth, ContainmentProgressSegmentCanvasHeight);
+        canvasRect.sizeDelta = new Vector2(ContainmentCountdownCanvasWidth, ContainmentCountdownCanvasHeight);
+        marker.containedCountdownCanvas = countdownCanvas;
 
-        marker.containedProgressCanvas = progressCanvas;
-        marker.containedProgressSegments = new Image[ContainmentProgressSegmentCount];
-        float segmentWidth = (ContainmentProgressSegmentCanvasWidth -
-            ContainmentProgressSegmentGap * (ContainmentProgressSegmentCount - 1)) / ContainmentProgressSegmentCount;
+        GameObject labelObject = new GameObject("Label",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(canvasObject.transform, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
 
-        for (int index = 0; index < ContainmentProgressSegmentCount; index++)
-        {
-            GameObject segmentObject = new GameObject($"Containment Segment {index + 1}",
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            segmentObject.transform.SetParent(canvasObject.transform, false);
-            RectTransform segmentRect = segmentObject.GetComponent<RectTransform>();
-            segmentRect.anchorMin = Vector2.zero;
-            segmentRect.anchorMax = Vector2.zero;
-            segmentRect.pivot = Vector2.zero;
-            segmentRect.anchoredPosition = new Vector2(index * (segmentWidth + ContainmentProgressSegmentGap), 0f);
-            segmentRect.sizeDelta = new Vector2(segmentWidth, ContainmentProgressSegmentCanvasHeight);
-
-            Image segmentBackground = segmentObject.GetComponent<Image>();
-            segmentBackground.color = ContainmentProgressUnlitColor;
-            segmentBackground.raycastTarget = false;
-
-            GameObject fillObject = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            fillObject.transform.SetParent(segmentObject.transform, false);
-            RectTransform fillRect = fillObject.GetComponent<RectTransform>();
-            fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
-            fillRect.offsetMin = new Vector2(ContainmentProgressSegmentInset, ContainmentProgressSegmentInset);
-            fillRect.offsetMax = new Vector2(-ContainmentProgressSegmentInset, -ContainmentProgressSegmentInset);
-
-            Image segmentFill = fillObject.GetComponent<Image>();
-            segmentFill.color = ContainmentProgressFillColor;
-            segmentFill.type = Image.Type.Filled;
-            segmentFill.fillMethod = Image.FillMethod.Horizontal;
-            segmentFill.fillOrigin = (int)Image.OriginHorizontal.Left;
-            segmentFill.fillAmount = 0f;
-            segmentFill.raycastTarget = false;
-            marker.containedProgressSegments[index] = segmentFill;
-        }
+        marker.containedCountdownLabel = labelObject.GetComponent<TextMeshProUGUI>();
+        marker.containedCountdownLabel.font = Resources.Load<TMP_FontAsset>(ContainmentOverlayFontResourcePath)
+            ?? TMP_Settings.defaultFontAsset;
+        marker.containedCountdownLabel.fontSize = 42f;
+        marker.containedCountdownLabel.fontStyle = FontStyles.Bold;
+        marker.containedCountdownLabel.alignment = TextAlignmentOptions.Center;
+        marker.containedCountdownLabel.color = PathogenWaveIndicatorColor;
+        marker.containedCountdownLabel.enableAutoSizing = true;
+        marker.containedCountdownLabel.fontSizeMin = 26f;
+        marker.containedCountdownLabel.fontSizeMax = 42f;
+        marker.containedCountdownLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        marker.containedCountdownLabel.raycastTarget = false;
+        UpdateContainedDendriticCountdown(marker);
     }
 
     private Vector3 GetContainedDendriticHeadOffset(Transform dendriticTransform)
     {
         Renderer[] renderers = dendriticTransform.GetComponentsInChildren<Renderer>(true);
-        float highestWorldPoint = dendriticTransform.position.y + ContainmentProgressCanvasHeightOffset;
+        float highestWorldPoint = dendriticTransform.position.y + ContainmentCountdownCanvasHeightOffset;
         foreach (Renderer item in renderers)
         {
             if (item != null)
@@ -3049,19 +3187,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                     continue;
                 }
 
-                if (selectedContainedProgressMarker == marker && containmentDetailsCanvasObject != null &&
-                    containmentDetailsCanvasObject.activeSelf)
-                {
-                    CloseContainmentDetails();
-                }
-                else
-                {
-                    selectedContainedProgressMarker = marker;
-                    EnsureContainmentDetailsOverlay();
-                    containmentDetailsCanvasObject.SetActive(true);
-                    UpdateContainmentDetailsOverlay();
-                }
-
+                TryOpenContainmentResearchPanel(marker);
                 return true;
             }
         }
@@ -3151,7 +3277,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         frameRect.anchorMax = new Vector2(0.5f, 1f);
         frameRect.pivot = new Vector2(0.5f, 1f);
         frameRect.anchoredPosition = new Vector2(0f, -92f);
-        frameRect.sizeDelta = new Vector2(520f, 198f);
+        frameRect.sizeDelta = new Vector2(520f, 176f);
         Image frameImage = frameObject.GetComponent<Image>();
         frameImage.color = ContainmentProgressFillColor;
         frameImage.raycastTarget = true;
@@ -3169,11 +3295,50 @@ public sealed class InfectionSpawner : MonoBehaviour
         panelImage.raycastTarget = true;
 
         containmentDetailsTitleLabel = CreateContainmentOverlayText("Containment Title", panelObject.transform,
-            new Vector2(24f, -18f), new Vector2(420f, 34f), 22f, ContainmentProgressFillColor,
-            TextAlignmentOptions.Left, new Vector2(0f, 1f), new Vector2(0f, 1f));
-        containmentDetailsDaysLabel = CreateContainmentOverlayText("Containment Days Left", panelObject.transform,
-            new Vector2(0f, 16f), new Vector2(472f, 30f), 22f, Color.white,
-            TextAlignmentOptions.Center, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "");
+            new Vector2(-20f, -16f), new Vector2(400f, 42f), 22f, ContainmentProgressFillColor,
+            TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+        containmentDetailsDaysLabel = CreateContainmentOverlayText("Containment Infection Name", panelObject.transform,
+            new Vector2(0f, -60f), new Vector2(472f, 22f), 16f, Color.white,
+            TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), "");
+
+        containmentDetailsSegments = new Image[ContainmentProgressSegmentCount];
+        float containmentBarWidth = (ContainmentProgressBarWidth -
+            ContainmentProgressBarGap * (ContainmentProgressSegmentCount - 1)) / ContainmentProgressSegmentCount;
+        for (int index = 0; index < ContainmentProgressSegmentCount; index++)
+        {
+            GameObject segmentObject = new GameObject("Containment Research Segment " + (index + 1),
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            segmentObject.transform.SetParent(panelObject.transform, false);
+            RectTransform segmentRect = segmentObject.GetComponent<RectTransform>();
+            segmentRect.anchorMin = new Vector2(0f, 1f);
+            segmentRect.anchorMax = new Vector2(0f, 1f);
+            segmentRect.pivot = new Vector2(0f, 1f);
+            segmentRect.anchoredPosition = new Vector2(
+                ContainmentDetailsBarInset + index * (containmentBarWidth + ContainmentProgressBarGap), -92f);
+            segmentRect.sizeDelta = new Vector2(containmentBarWidth, ContainmentProgressBarHeight);
+
+            Image segmentBackground = segmentObject.GetComponent<Image>();
+            segmentBackground.color = ContainmentProgressUnlitColor;
+            segmentBackground.raycastTarget = false;
+
+            GameObject fillObject = new GameObject("Fill",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            fillObject.transform.SetParent(segmentObject.transform, false);
+            RectTransform fillRect = fillObject.GetComponent<RectTransform>();
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.offsetMin = new Vector2(2f, 2f);
+            fillRect.offsetMax = new Vector2(-2f, -2f);
+
+            Image fillImage = fillObject.GetComponent<Image>();
+            fillImage.color = ContainmentProgressFillColor;
+            fillImage.type = Image.Type.Filled;
+            fillImage.fillMethod = Image.FillMethod.Horizontal;
+            fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fillImage.fillAmount = 0f;
+            fillImage.raycastTarget = false;
+            containmentDetailsSegments[index] = fillImage;
+        }
 
         GameObject closeButtonObject = new GameObject("Close Containment Details",
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
@@ -3182,53 +3347,15 @@ public sealed class InfectionSpawner : MonoBehaviour
         closeButtonRect.anchorMin = Vector2.one;
         closeButtonRect.anchorMax = Vector2.one;
         closeButtonRect.pivot = Vector2.one;
-        closeButtonRect.anchoredPosition = new Vector2(-16f, -14f);
-        closeButtonRect.sizeDelta = new Vector2(34f, 34f);
+        closeButtonRect.anchoredPosition = new Vector2(-10f, -10f);
+        closeButtonRect.sizeDelta = new Vector2(28f, 28f);
         Image closeButtonImage = closeButtonObject.GetComponent<Image>();
         closeButtonImage.color = new Color(0f, 0.85f, 1f, 0.16f);
         Button closeButton = closeButtonObject.GetComponent<Button>();
         closeButton.targetGraphic = closeButtonImage;
         closeButton.onClick.AddListener(CloseContainmentDetails);
-        CreateContainmentOverlayText("Close Label", closeButtonObject.transform, Vector2.zero, new Vector2(34f, 34f),
-            19f, ContainmentProgressFillColor, TextAlignmentOptions.Center, Vector2.zero, Vector2.zero, "X");
-
-        containmentDetailsSegments = new Image[ContainmentProgressSegmentCount];
-        const float DetailBarWidth = 456f;
-        const float DetailBarHeight = 28f;
-        const float DetailBarGap = 8f;
-        float detailSegmentWidth = (DetailBarWidth - DetailBarGap * (ContainmentProgressSegmentCount - 1)) /
-            ContainmentProgressSegmentCount;
-        for (int index = 0; index < ContainmentProgressSegmentCount; index++)
-        {
-            GameObject segmentObject = new GameObject($"Detail Segment {index + 1}",
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            segmentObject.transform.SetParent(panelObject.transform, false);
-            RectTransform segmentRect = segmentObject.GetComponent<RectTransform>();
-            segmentRect.anchorMin = new Vector2(0f, 1f);
-            segmentRect.anchorMax = new Vector2(0f, 1f);
-            segmentRect.pivot = new Vector2(0f, 1f);
-            segmentRect.anchoredPosition = new Vector2(24f + index * (detailSegmentWidth + DetailBarGap), -94f);
-            segmentRect.sizeDelta = new Vector2(detailSegmentWidth, DetailBarHeight);
-            Image segmentBackground = segmentObject.GetComponent<Image>();
-            segmentBackground.color = ContainmentProgressUnlitColor;
-            segmentBackground.raycastTarget = false;
-
-            GameObject fillObject = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            fillObject.transform.SetParent(segmentObject.transform, false);
-            RectTransform fillRect = fillObject.GetComponent<RectTransform>();
-            fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
-            fillRect.offsetMin = new Vector2(2f, 2f);
-            fillRect.offsetMax = new Vector2(-2f, -2f);
-            Image segmentFill = fillObject.GetComponent<Image>();
-            segmentFill.color = ContainmentProgressFillColor;
-            segmentFill.type = Image.Type.Filled;
-            segmentFill.fillMethod = Image.FillMethod.Horizontal;
-            segmentFill.fillOrigin = (int)Image.OriginHorizontal.Left;
-            segmentFill.fillAmount = 0f;
-            segmentFill.raycastTarget = false;
-            containmentDetailsSegments[index] = segmentFill;
-        }
+        CreateContainmentOverlayText("Close Label", closeButtonObject.transform, Vector2.zero, new Vector2(28f, 28f),
+            17f, ContainmentProgressFillColor, TextAlignmentOptions.Center, Vector2.zero, Vector2.zero, "X");
 
         containmentDetailsCanvasObject.SetActive(false);
     }
@@ -3271,11 +3398,14 @@ public sealed class InfectionSpawner : MonoBehaviour
         }
 
         string infectionName = marker.infection != null ? marker.infection.displayName : "INFECTION";
-        containmentDetailsTitleLabel.text = $"{infectionName.ToUpperInvariant()}  |  CONTAINMENT";
         int daysLeft = GetContainedDaysRemaining(marker);
-        containmentDetailsDaysLabel.text = daysLeft == 1 ? "1 DAY LEFT" : $"{daysLeft} DAYS LEFT";
+        containmentDetailsTitleLabel.text = GetResearchProgressText(daysLeft);
+        containmentDetailsDaysLabel.text = infectionName.ToUpperInvariant();
 
-        float progress = GetContainedInfectionProgress(marker) * ContainmentProgressSegmentCount;
+        int completedDays = Mathf.Clamp(marker.containedDurationDays - daysLeft, 0, marker.containedDurationDays);
+        float progress = marker.containedDurationDays > 0
+            ? (float)completedDays / marker.containedDurationDays * ContainmentProgressSegmentCount
+            : 0f;
         for (int index = 0; index < containmentDetailsSegments.Length; index++)
         {
             if (containmentDetailsSegments[index] != null)
@@ -3289,6 +3419,26 @@ public sealed class InfectionSpawner : MonoBehaviour
             return 0;
         int currentDay = dayCounter != null ? dayCounter.CurrentDay : marker.containedStartDay;
         return Mathf.Max(0, marker.containedResolveDay - currentDay);
+    }
+
+
+
+    private static string GetResearchProgressText(int daysLeft)
+    {
+        if (daysLeft <= 0)
+            return "RESEARCH COMPLETE";
+        return daysLeft == 1
+            ? "RESEARCH IN PROGRESS: 1 DAY LEFT"
+            : $"RESEARCH IN PROGRESS: {daysLeft} DAYS LEFT";
+    }
+
+    private static string GetContainmentCountdownText(int daysLeft)
+    {
+        if (daysLeft <= 0)
+            return "CONTAINMENT: COMPLETE";
+        return daysLeft == 1
+            ? "CONTAINMENT: 1 DAY LEFT"
+            : $"CONTAINMENT: {daysLeft} DAYS LEFT";
     }
 
     private void CloseContainmentDetails()
@@ -3449,7 +3599,6 @@ public sealed class InfectionSpawner : MonoBehaviour
         marker.containedDendriticUsesProceduralIdle = !hasLoopingSceneAnimation;
         if (marker.infection != null && marker.infection.pathogenType == InfectionPathogenType.Viral)
         {
-            CreateContainedDendriticProgressBar(marker, dendriticCell.transform);
             CreateContainedDendriticClickTarget(marker, dendriticCell.transform);
         }
         FaceDendriticCellToward(dendriticCell, pathogenPosition);
@@ -3500,12 +3649,13 @@ public sealed class InfectionSpawner : MonoBehaviour
             infectionMarker = marker,
             tutorialMarker = marker.isTutorialMarker ? marker : null
         });
-        if (marker.containedProgressCanvas != null)
-            Destroy(marker.containedProgressCanvas.gameObject);
+        DestroyContainedAuraEffect(marker);
+        if (marker.containedCountdownCanvas != null)
+            Destroy(marker.containedCountdownCanvas.gameObject);
         if (marker.containedProgressClickCollider != null)
             Destroy(marker.containedProgressClickCollider.gameObject);
-        marker.containedProgressCanvas = null;
-        marker.containedProgressSegments = null;
+        marker.containedCountdownCanvas = null;
+        marker.containedCountdownLabel = null;
         marker.containedProgressClickCollider = null;
         marker.containedDendriticCell = null;
         marker.containedDendriticUsesProceduralIdle = false;
@@ -4855,6 +5005,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                 return;
             }
 
+            DestroyContainedAuraEffect(marker);
             marker.isContained = false;
             marker.resolutionPending = true;
             StartCoroutine(ResolveParasiteInfectionByEosinophil(marker, sourceBatch));
@@ -4869,6 +5020,8 @@ public sealed class InfectionSpawner : MonoBehaviour
                 return;
             }
 
+            DestroyContainedAuraEffect(marker);
+            marker.isContained = false;
             marker.resolutionPending = true;
             StartCoroutine(ResolveViralInfectionByKillerTCell(marker, sourceBatch));
             return;
@@ -5410,6 +5563,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         }
 
         CodexProgress.ForgetInnateDeployment(marker);
+        DestroyContainedAuraEffect(marker);
         DespawnDendriticCellsForInfection(marker);
         if (marker.waveIndicatorCanvas != null)
         {

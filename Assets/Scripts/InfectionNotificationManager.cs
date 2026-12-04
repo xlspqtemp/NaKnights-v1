@@ -19,6 +19,7 @@ public sealed class InfectionNotificationManager : MonoBehaviour
     private const float DeploymentTargetPulseSpeed = 2.8f;
     private const float DeploymentTargetPulseScale = 0.14f;
     private const float DeploymentHoverGlowScale = 1.3f;
+    private const float ContainedResearchIconScaleMultiplier = 0.3f;
     private const int GeneratedSpritePixelsPerUnit = 1024;
     private static readonly Color DeploymentHoverGlowColor = new Color(0.08f, 1f, 1f, 0.96f);
     private const float CategoryContainerFontSize = 30f;
@@ -283,6 +284,12 @@ public sealed class InfectionNotificationManager : MonoBehaviour
         return cameraScript != null && cameraScript.SelectedLayer == 2;
     }
 
+    private static bool IsContainedViralResearchNotification(InfectionSpawner.InfectionMarker marker)
+    {
+        return marker != null && marker.isContained && marker.infection != null &&
+            marker.infection.pathogenType == InfectionPathogenType.Viral;
+    }
+
     private NotificationState CreateNotification(InfectionSpawner.InfectionMarker marker)
     {
         if (notificationPrefab == null)
@@ -477,11 +484,16 @@ public sealed class InfectionNotificationManager : MonoBehaviour
             float targetScaleMultiplier = targetingDeployment
                 ? Mathf.Lerp(1f - DeploymentTargetPulseScale, 1f + DeploymentTargetPulseScale, pulse)
                 : 1f;
-            float scale = GetReadableScale(cameraTransform, anchor) * scaleMultiplier * targetScaleMultiplier;
+            float readabilityScale = GetReadableScale(cameraTransform, anchor) * scaleMultiplier;
+            float iconTypeScale = IsContainedViralResearchNotification(state.marker)
+                ? ContainedResearchIconScaleMultiplier
+                : 1f;
+            float scale = readabilityScale * iconTypeScale * targetScaleMultiplier;
             Vector3 sideOffset = cameraTransform.right * (scale * 0.45f);
             Vector3 bobOffset = cameraTransform.up * (Mathf.Sin(state.bobTime) * bobAmplitude);
             state.gameObject.transform.position = anchor + towardCamera * foregroundOffset + sideOffset + bobOffset;
-            state.gameObject.transform.rotation = cameraTransform.rotation * Quaternion.Euler(0f, 0f, 45f);
+            state.gameObject.transform.rotation = cameraTransform.rotation *
+                (IsContainedViralResearchNotification(state.marker) ? Quaternion.identity : Quaternion.Euler(0f, 0f, 45f));
             if (state.categoryCanvas != null)
                 state.categoryCanvas.transform.rotation = cameraTransform.rotation;
             state.gameObject.transform.localScale = Vector3.one * scale;
@@ -612,6 +624,9 @@ public sealed class InfectionNotificationManager : MonoBehaviour
             infectionSpawner.NotifyInfectionTargetClicked(nearestNotification.marker);
             return;
         }
+
+        if (infectionSpawner.TryOpenContainmentResearchPanel(nearestNotification.marker))
+            return;
 
         EnsureIntelPopup();
         infectionIntelPopup.Show(nearestNotification.marker, infectionSpawner);
