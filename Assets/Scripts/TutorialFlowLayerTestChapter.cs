@@ -2,10 +2,10 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Adds and starts a temporary chapter for testing layer-switch steps.</summary>
+/// <summary>Adds and starts a temporary chapter for testing training-completion steps.</summary>
 public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
 {
-    private const string TargetLayerName = "Respiratory";
+    private const string TargetLayerName = "Lymphatic";
 
     private TutorialFlowManager tutorialFlowManager;
 
@@ -20,12 +20,14 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
 
         yield return null;
 
-        TutorialFlowChapter testChapter = new TutorialFlowChapter("Layer Test", new List<TutorialFlowStep>
+        TutorialFlowChapter testChapter = new TutorialFlowChapter("Training Test", new List<TutorialFlowStep>
         {
-            new TutorialFlowMessageStep("Layer-switch test: press Next to begin."),
+            new TutorialFlowMessageStep("Training test: press Next to begin."),
             new TutorialFlowSwitchLayerStep(
-                "Open the layer selector, then choose the Respiratory layer.", TargetLayerName),
-            new TutorialFlowMessageStep("Layer switch complete.")
+                "Open the layer selector, then choose the Lymphatic layer.", TargetLayerName),
+            new TutorialFlowWaitForTrainingStep(
+                "Train a Macrophage or Neutrophil. Speed up time if you want; this step waits for training to finish."),
+            new TutorialFlowMessageStep("Training complete.")
         });
 
         int chapterIndex = tutorialFlowManager.AddChapter(testChapter);
