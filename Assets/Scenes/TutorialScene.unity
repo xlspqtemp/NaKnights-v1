@@ -1599,7 +1599,7 @@ MonoBehaviour:
   m_OverrideVoxelSize: 0
   m_VoxelSize: 0.16666667
   m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 23800000, guid: 4167c2a09f60e2d4c983ce0af21ddc00, type: 2}
+  m_NavMeshData: {fileID: 23800000, guid: c5ca523f55a33b648a41f5b68476e4f7, type: 2}
   m_BuildHeightMesh: 0
 --- !u!1 &65612942
 GameObject:
@@ -17661,7 +17661,7 @@ MonoBehaviour:
   m_OverrideVoxelSize: 0
   m_VoxelSize: 0.16666667
   m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 0}
+  m_NavMeshData: {fileID: 23800000, guid: 3fdcc793e9f8eff45a553f281ec4bbbe, type: 2}
   m_BuildHeightMesh: 0
 --- !u!1 &1462330969
 GameObject:
@@ -20520,6 +20520,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6776a89866ae5dc4bb90c51d83388548, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialFlowStepMessageOverlay
+  tutorialFlowManager: {fileID: 0}
+  buttonRouter: {fileID: 0}
   panelFont: {fileID: 12800000, guid: d186c59d6ebc35c45b485686353888b8, type: 3}
 --- !u!114 &1737671311
 MonoBehaviour:
@@ -21606,7 +21608,7 @@ MonoBehaviour:
   m_OverrideVoxelSize: 0
   m_VoxelSize: 0.16666667
   m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 23800000, guid: bad7d0f2dbf4e414f82145e80b046251, type: 2}
+  m_NavMeshData: {fileID: 23800000, guid: a48620926cdb0074d9bf4268f0d5ce95, type: 2}
   m_BuildHeightMesh: 0
 --- !u!1 &1865174744
 GameObject:

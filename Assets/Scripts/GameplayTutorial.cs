@@ -6,7 +6,6 @@ using UnityEngine.UI;
 public sealed class GameplayTutorial : MonoBehaviour
 {
     private const string BankGothicResourcePath = "BankGothicMediumSDF";
-    private const string BuiltInSpritePath = "UI/Skin/UISprite.psd";
     private const float TutorialPanelWidth = 1120f;
     private const float TutorialPanelHeight = 700f;
 
@@ -50,6 +49,7 @@ public sealed class GameplayTutorial : MonoBehaviour
     };
 
     private TMP_FontAsset tutorialFont;
+    private static Sprite tutorialUiSprite;
     private GameObject overlayRoot;
     private Image panelImage;
     private Image accentImage;
@@ -155,8 +155,8 @@ public sealed class GameplayTutorial : MonoBehaviour
         RectTransform panelRect = panelObject.GetComponent<RectTransform>();
         SetCentered(panelRect, Vector2.zero, new Vector2(TutorialPanelWidth, TutorialPanelHeight));
         panelImage = panelObject.GetComponent<Image>();
-        panelImage.sprite = Resources.GetBuiltinResource<Sprite>(BuiltInSpritePath);
-        panelImage.type = Image.Type.Sliced;
+        panelImage.sprite = GetTutorialUiSprite();
+        panelImage.type = Image.Type.Simple;
         panelImage.color = PanelColor;
         panelImage.raycastTarget = true;
 
@@ -224,8 +224,8 @@ public sealed class GameplayTutorial : MonoBehaviour
         rect.localScale = Vector3.one;
 
         Image image = buttonObject.GetComponent<Image>();
-        image.sprite = Resources.GetBuiltinResource<Sprite>(BuiltInSpritePath);
-        image.type = Image.Type.Sliced;
+        image.sprite = GetTutorialUiSprite();
+        image.type = Image.Type.Simple;
         image.color = new Color(0.055f, 0.19f, 0.23f, 1f);
         image.raycastTarget = true;
         Outline outline = buttonObject.AddComponent<Outline>();
@@ -317,6 +317,19 @@ public sealed class GameplayTutorial : MonoBehaviour
             pauseController.SetPaused(false);
         else
             GameplaySpeed.ApplyResumeTimeScale();
+    }
+
+    private static Sprite GetTutorialUiSprite()
+    {
+        if (tutorialUiSprite != null)
+            return tutorialUiSprite;
+
+        Texture2D whiteTexture = Texture2D.whiteTexture;
+        tutorialUiSprite = Sprite.Create(whiteTexture,
+            new Rect(0f, 0f, whiteTexture.width, whiteTexture.height),
+            new Vector2(0.5f, 0.5f), 100f);
+        tutorialUiSprite.name = "Gameplay Tutorial UI Sprite";
+        return tutorialUiSprite;
     }
 
     private static void SetStretch(RectTransform rect)
