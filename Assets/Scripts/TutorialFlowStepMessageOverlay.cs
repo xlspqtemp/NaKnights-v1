@@ -14,7 +14,16 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
     private const float CounterStripHeight = 22f;
     private const float ButtonHeight = 34f;
     private const float ButtonGap = 6f;
+    private const float WelcomePanelWidth = 940f;
+    private const float WelcomePanelHeight = 560f;
+    private const float WelcomePanelPadding = 24f;
+    private const float WelcomeButtonWidth = 170f;
+    private const float WelcomeButtonHeight = 58f;
+    private const float WelcomeAccentWidth = 0.56f;
+    private const float WelcomeAccentHeight = 3f;
+    private const float WelcomeButtonLabelFontSize = 18f;
     private const int MessageFontSize = 16;
+    private const int WelcomeFontSize = 28;
     private const int ButtonFontSize = 12;
     private const int CounterFontSize = 11;
     private static readonly Color PanelBorderColor = new Color(0.0f, 0.87f, 0.84f, 0.95f);
@@ -121,22 +130,34 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
 
         EnsureStyles();
         TutorialFlowMessagePosition position = messagePosition;
+        bool isChapterOneWelcome = position == TutorialFlowMessagePosition.Center &&
+            tutorialFlowManager != null && tutorialFlowManager.CurrentChapter != null &&
+            tutorialFlowManager.CurrentChapter.Name == "Train and Deploy!" &&
+            tutorialFlowManager.CurrentStepIndex == 0;
 
-        float panelWidth = Mathf.Min(MaximumPanelWidth, Screen.width - PanelScreenPadding * 2f);
-        float contentWidth = Mathf.Max(160f, panelWidth - PanelPadding * 2f);
-        float contentHeight = messageStyle.CalcHeight(new GUIContent(message), contentWidth);
-        float panelHeight = Mathf.Max(MinimumPanelHeight,
-            CounterStripHeight + contentHeight + ButtonGap + ButtonHeight + PanelPadding * 2f);
+        float panelWidth = isChapterOneWelcome
+            ? Mathf.Min(WelcomePanelWidth, Screen.width - PanelScreenPadding * 2f)
+            : Mathf.Min(MaximumPanelWidth, Screen.width - PanelScreenPadding * 2f);
+        float contentWidth = Mathf.Max(160f, panelWidth - (isChapterOneWelcome ? WelcomePanelPadding * 2f : PanelPadding * 2f));
+        GUIStyle activeMessageStyle = messageStyle;
+        activeMessageStyle.fontSize = isChapterOneWelcome ? WelcomeFontSize : MessageFontSize;
+        float contentHeight = activeMessageStyle.CalcHeight(new GUIContent(message), contentWidth);
+        float panelHeight = isChapterOneWelcome
+            ? Mathf.Min(WelcomePanelHeight, Screen.height - PanelScreenPadding * 2f)
+            : Mathf.Max(MinimumPanelHeight,
+                CounterStripHeight + contentHeight + ButtonGap + ButtonHeight + PanelPadding * 2f);
         Rect panelRect = GetPanelRect(panelWidth, panelHeight, position);
 
         Color previousGuiColor = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, fadeAlpha);
         if (position == TutorialFlowMessagePosition.Center)
-            DrawFilledRect(new Rect(0f, 0f, Screen.width, Screen.height), Color.black, 0.48f);
+            DrawFilledRect(new Rect(0f, 0f, Screen.width, Screen.height), Color.black, 0.68f);
 
         DrawPanel(panelRect);
-        DrawMessageAndCounter(panelRect, contentHeight);
-        DrawButtons(panelRect);
+        if (isChapterOneWelcome)
+            DrawWelcomeAccent(panelRect);
+        DrawMessageAndCounter(panelRect, contentHeight, activeMessageStyle, isChapterOneWelcome);
+        DrawButtons(panelRect, isChapterOneWelcome);
         GUI.color = previousGuiColor;
     }
 
@@ -170,13 +191,25 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         DrawFilledRect(innerRect, PanelBackgroundColor, 1f);
     }
 
-    private void DrawMessageAndCounter(Rect panelRect, float contentHeight)
+    private void DrawWelcomeAccent(Rect panelRect)
     {
-        Rect messageRect = new Rect(panelRect.x + PanelPadding, panelRect.y + CounterStripHeight,
-            panelRect.width - PanelPadding * 2f, contentHeight);
-        GUI.Label(messageRect, message, messageStyle);
+        float accentWidth = panelRect.width * WelcomeAccentWidth;
+        Rect accentRect = new Rect(panelRect.center.x - accentWidth * 0.5f,
+            panelRect.y + panelRect.height * 0.12f, accentWidth, WelcomeAccentHeight);
+        DrawFilledRect(accentRect, Color.white, 0.95f);
+    }
 
-        if (tutorialFlowManager == null || tutorialFlowManager.CurrentChapter == null)
+    private void DrawMessageAndCounter(Rect panelRect, float contentHeight, GUIStyle activeMessageStyle,
+        bool isChapterOneWelcome)
+    {
+        Rect messageRect = isChapterOneWelcome
+            ? new Rect(panelRect.x + WelcomePanelPadding, panelRect.y + panelRect.height * 0.19f,
+                panelRect.width - WelcomePanelPadding * 2f, panelRect.height * 0.60f)
+            : new Rect(panelRect.x + PanelPadding, panelRect.y + CounterStripHeight,
+                panelRect.width - PanelPadding * 2f, contentHeight);
+        GUI.Label(messageRect, message, activeMessageStyle);
+
+        if (isChapterOneWelcome || tutorialFlowManager == null || tutorialFlowManager.CurrentChapter == null)
             return;
 
         int stepCount = tutorialFlowManager.CurrentChapter.Steps != null
@@ -190,11 +223,19 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         GUI.Label(counterRect, stepCounter, counterStyle);
     }
 
-    private void DrawButtons(Rect panelRect)
+    private void DrawButtons(Rect panelRect, bool isChapterOneWelcome)
     {
         TutorialFlowStep currentStep = tutorialFlowManager != null ? tutorialFlowManager.CurrentStep : null;
         if (currentStep == null || fadingOut || !string.IsNullOrEmpty(pendingMessage))
             return;
+
+        if (isChapterOneWelcome)
+        {
+            Rect welcomeNextRect = new Rect(panelRect.xMax - WelcomePanelPadding - WelcomeButtonWidth,
+                panelRect.yMax - WelcomePanelPadding - WelcomeButtonHeight, WelcomeButtonWidth, WelcomeButtonHeight);
+            DrawWelcomeNextButton(welcomeNextRect);
+            return;
+        }
 
         float rowWidth = panelRect.width - PanelPadding * 2f;
         float buttonWidth = (rowWidth - ButtonGap * 3f) / 4f;
@@ -239,6 +280,19 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         GUI.color = color;
         GUI.DrawTexture(rect, Texture2D.whiteTexture);
         GUI.color = previousGuiColor;
+    }
+
+    private void DrawWelcomeNextButton(Rect buttonRect)
+    {
+        DrawFilledRect(buttonRect, PrimaryButtonColor, 1f);
+        if (GUI.Button(buttonRect, GUIContent.none, GUIStyle.none))
+            buttonRouter?.RequestNext();
+
+        GUIStyle welcomeButtonStyle = new GUIStyle(buttonLabelStyle)
+        {
+            fontSize = Mathf.RoundToInt(WelcomeButtonLabelFontSize)
+        };
+        GUI.Label(buttonRect, "Next", welcomeButtonStyle);
     }
 
     private void EnsureStyles()

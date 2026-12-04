@@ -2,12 +2,18 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Builds and starts the playable Chapter 1 tutorial flow in TutorialScene.</summary>
+/// <summary>Builds and starts the playable Chapter 1 and Chapter 2 flows in TutorialScene.</summary>
 public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
 {
     private const string ChapterName = "Train and Deploy!";
     private const string LymphaticLayerName = "Lymphatic";
     private const string CirculatoryLayerName = "Circulatory";
+    private const string RespiratoryLayerName = "Respiratory";
+    private const string DigestiveLayerName = "Digestive";
+    private const string RespiratoryBarrierPath = "/Layers/Respiratory";
+    private const string DigestiveBarrierPath = "/Layers/Digestive";
+    private const string CoughButtonName = "CoughButton";
+    private const string VomitButtonName = "VomitButton";
     private const string FastForwardButtonName = "FastForwardButton";
     private const string InfectionProfileName = "Staph";
     private const string InfectionIntelCloseButtonName = "Infection Intel Close Button";
@@ -45,6 +51,13 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
 
         TutorialFlowChapter chapter = new TutorialFlowChapter(ChapterName, new List<TutorialFlowStep>
         {
+            new TutorialFlowMessageStep(
+                "Welcome player! This is your first day of training!\n\n" +
+                "Lets get you briefed with the basics shall we??\n\n" +
+                "In this tutorial, you will learn how to train, deploy\n" +
+                "and keep the body healthy!\n\n" +
+                "Lets get started!",
+                TutorialFlowMessagePosition.Center),
             new TutorialFlowWaitStep(
                 "Use the right mouse button to pan the camera, then scroll to zoom in and out.",
                 () =>
@@ -136,7 +149,54 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 TutorialFlowMessagePosition.Bottom)
         });
 
+        TutorialFlowChapter barriersChapter = new TutorialFlowChapter("Maintaining Barriers!", new List<TutorialFlowStep>
+        {
+            new TutorialFlowMessageStep(
+                "The body's barriers are taking damage! You can restore them before they reach zero. Let's practice maintaining both barriers."),
+            new TutorialFlowWaitStep(
+                "Setting both tutorial barriers to 50%...",
+                () =>
+                {
+                    GameObject respiratoryRoot = GameObject.Find(RespiratoryBarrierPath);
+                    GameObject digestiveRoot = GameObject.Find(DigestiveBarrierPath);
+                    BarrierHealth respiratoryBarrier = respiratoryRoot != null
+                        ? respiratoryRoot.GetComponent<BarrierHealth>()
+                        : null;
+                    BarrierHealth digestiveBarrier = digestiveRoot != null
+                        ? digestiveRoot.GetComponent<BarrierHealth>()
+                        : null;
+                    if (respiratoryBarrier == null || digestiveBarrier == null)
+                        return false;
+
+                    GameplaySpeed.SetMode(0);
+                    respiratoryBarrier.CurrentBarrier = 50f;
+                    digestiveBarrier.CurrentBarrier = 50f;
+                    return true;
+                }),
+            new TutorialFlowSwitchLayerStep(
+                "Open the layer selector and choose Respiratory.", RespiratoryLayerName),
+            new TutorialFlowClickStep(
+                "The Respiratory barrier is at 50%. Click Cough once to restore it.",
+                new TutorialFlowTargetResolver(null, CoughButtonName, 0, null)),
+            new TutorialFlowSwitchLayerStep(
+                "Now open the layer selector and choose Digestive.", DigestiveLayerName),
+            new TutorialFlowWaitStep(
+                "The Digestive barrier is at 50%. Click and hold Vomit, or hold Space, until the barrier rises.",
+                () =>
+                {
+                    GameObject digestiveRoot = GameObject.Find(DigestiveBarrierPath);
+                    BarrierHealth digestiveBarrier = digestiveRoot != null
+                        ? digestiveRoot.GetComponent<BarrierHealth>()
+                        : null;
+                    return digestiveBarrier != null && digestiveBarrier.CurrentBarrier > 50.05f;
+                },
+                new TutorialFlowTargetResolver(null, VomitButtonName, 0, null)),
+            new TutorialFlowMessageStep(
+                "Congratulations! You have learned the basics of maintaining the body's barriers.")
+        });
+
         int chapterIndex = tutorialFlowManager.AddChapter(chapter);
+        tutorialFlowManager.AddChapter(barriersChapter);
         tutorialFlowManager.PlayFromChapter(chapterIndex);
     }
 }
