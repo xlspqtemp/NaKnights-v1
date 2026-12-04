@@ -190,16 +190,11 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 "You'll learn how to respond to wound and lung infections, then unlock two useful perks.",
                 TutorialFlowMessagePosition.Bottom),
             new TutorialFlowWaitStep(
-                "A wound QTE is being forced so you can practice responding to a breach.",
-                () =>
-                {
-                    tutorialWound = WoundRepairPoint.ForceTutorialQte();
-                    return tutorialWound != null && tutorialWound.IsBreached;
-                }),
-            new TutorialFlowWaitStep(
                 "The breach alert offers FOCUS or SKIP. Choose FOCUS to center the camera on the wound.",
                 () =>
                 {
+                    if (tutorialWound == null || !tutorialWound.IsBreached)
+                        tutorialWound = WoundRepairPoint.ForceTutorialQte();
                     if (tutorialWound == null || !tutorialWound.IsBreached)
                         return false;
 
@@ -236,22 +231,14 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
             new TutorialFlowSwitchLayerStep(
                 "Open the layer selector and switch to Respiratory.", RespiratoryLayerName),
             new TutorialFlowWaitStep(
-                "A lung infection QTE is being forced. Watch for the infected lung's Repair prompt.",
+                "The lung is infected. Click Repair to send immune cells and clear the contamination.",
                 () =>
                 {
                     if (tutorialLung == null)
                         tutorialLung = FindFirstObjectByType<LungInfectionResponse>();
-                    if (tutorialLung == null)
-                        return false;
-
-                    if (!tutorialLung.ForceTutorialInfiltrationQte())
-                        return false;
-
-                    return true;
-                }),
-            new TutorialFlowWaitStep(
-                "The lung is infected. Click Repair to send immune cells and clear the contamination.",
-                () => tutorialLung != null && tutorialLung.IsResponseInProgress,
+                    return tutorialLung != null && tutorialLung.ForceTutorialInfiltrationQte() &&
+                           tutorialLung.IsResponseInProgress;
+                },
                 () => tutorialLung != null ? tutorialLung.RepairButtonObject : null),
             new TutorialFlowWaitStep(
                 "Your immune cells are responding to the infection.",
