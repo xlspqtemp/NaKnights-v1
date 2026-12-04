@@ -294,6 +294,20 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private void Update()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+        {
+            foreach (FloatingConceptCard card in floatingConceptCards.Values)
+            {
+                if (card == null)
+                    continue;
+                if (card.IconRect != null)
+                    card.IconRect.gameObject.SetActive(false);
+                if (card.GlowRect != null)
+                    card.GlowRect.gameObject.SetActive(false);
+            }
+            return;
+        }
+
         if (conceptCardFlightInProgress)
             return;
 
@@ -818,6 +832,9 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private void ShowPendingConceptCard(string conceptCardId, Vector3 worldPosition)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         FloatingConceptCard card = GetOrCreateFloatingConceptCard(conceptCardId);
         card.WorldPosition = worldPosition;
         if (conceptCardFlightInProgress)
@@ -883,6 +900,9 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private void HandlePendingConceptCardClicked(string conceptCardId)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (!IsConceptCardPending(conceptCardId) || !IsConceptCardLayerSelected(conceptCardId))
             return;
 
@@ -1002,7 +1022,7 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private void ShowConceptCardModal(string conceptCardId, bool collectMode)
     {
-        if (conceptModalRoot == null)
+        if (TutorialConfig.IsTutorialModeActive || conceptModalRoot == null)
             return;
 
         activeConceptCardId = conceptCardId;

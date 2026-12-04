@@ -236,6 +236,7 @@ public sealed class TutorialFlowManager : MonoBehaviour
         ExitCurrentStep();
         PlayerPrefs.SetInt(TutorialCompletedPreferenceKey, 1);
         PlayerPrefs.Save();
+        LeaderboardManager.CompleteTutorialForActiveSession();
         OnTutorialFinished?.Invoke();
         SceneManager.LoadScene(GameSceneName);
     }

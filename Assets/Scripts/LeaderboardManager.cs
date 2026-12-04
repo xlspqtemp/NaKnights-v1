@@ -32,7 +32,9 @@ public class LeaderboardManager : MonoBehaviour
     private const string LocalGuestSessionKey = "localGuestSessionActive";
     private const string TutorialSeenPreferenceKey = "tutorialSeen";
     private const string TutorialSeenPlayerKeyPrefix = "tutorialSeenPlayer_";
+    private const string TutorialRequiredPlayerKeyPrefix = "tutorialRequiredPlayer_";
     private const string WhiteLabelPlatformName = "WhiteLabel";
+    private static bool tutorialStartedForCurrentGuestSession;
 
     [Serializable]
     private sealed class ScoreMetadata
@@ -422,6 +424,39 @@ public class LeaderboardManager : MonoBehaviour
             return;
 
         PlayerPrefs.SetInt(TutorialSeenPlayerKeyPrefix + playerUlid, 0);
+        PlayerPrefs.SetInt(TutorialRequiredPlayerKeyPrefix + playerUlid, 1);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>Returns whether Play should route the current player to the scripted tutorial.</summary>
+    public static bool ShouldStartTutorialOnPlay()
+    {
+        if (IsActiveGuestSession())
+            return !tutorialStartedForCurrentGuestSession;
+
+        return TryGetWhiteLabelPlayer(out string playerUlid) &&
+            PlayerPrefs.GetInt(TutorialRequiredPlayerKeyPrefix + playerUlid, 0) != 0;
+    }
+
+    /// <summary>Records that the current guest session has entered the scripted tutorial.</summary>
+    public static void MarkTutorialStartedForActiveSession()
+    {
+        if (IsActiveGuestSession())
+            tutorialStartedForCurrentGuestSession = true;
+    }
+
+    /// <summary>Resets the guest tutorial launch gate when a new guest session starts.</summary>
+    public static void BeginNewGuestSession()
+    {
+        tutorialStartedForCurrentGuestSession = false;
+    }
+
+    /// <summary>Marks tutorial completion and clears the new-account tutorial requirement.</summary>
+    public static void CompleteTutorialForActiveSession()
+    {
+        MarkTutorialSeenForActiveSession();
+        if (TryGetWhiteLabelPlayer(out string playerUlid))
+            PlayerPrefs.DeleteKey(TutorialRequiredPlayerKeyPrefix + playerUlid);
         PlayerPrefs.Save();
     }
 

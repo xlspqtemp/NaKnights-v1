@@ -10,6 +10,7 @@ using TMPro;
 public class MainMenuController : MonoBehaviour
 {
     private const string GameSceneName = "Game";
+    private const string TutorialSceneName = "TutorialScene";
     private const string MainMenuSceneName = "MainMenu";
     private const string BankGothicFontResourceName = "BankGothicMediumSDF";
     private const string EasyDifficultyIconResourcePath = "UI/Easy";
@@ -138,6 +139,13 @@ public class MainMenuController : MonoBehaviour
     /// </summary>
     public void PlayGame()
     {
+        if (LeaderboardManager.ShouldStartTutorialOnPlay())
+        {
+            LeaderboardManager.MarkTutorialStartedForActiveSession();
+            SceneManager.LoadScene(TutorialSceneName);
+            return;
+        }
+
         if (menuCanvas == null)
         {
             menuCanvas = FindFirstObjectByType<Canvas>();

@@ -494,6 +494,9 @@ public static class CodexProgress
     /// <summary>Records a successfully cleared, non-generic named pathogen and marks it unread.</summary>
     public static void RecordPathogenClear(InfectionData infection)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (infection == null || infection.isGeneric)
             return;
 
@@ -516,6 +519,9 @@ public static class CodexProgress
     /// <summary>Unlocks Extracellular Pathogens after the player opens eligible non-viral infection intel.</summary>
     public static void RecordExtracellularPathogenIntelOpened(InfectionSpawner.InfectionMarker marker)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (marker == null || marker.infection == null)
             return;
 
@@ -541,6 +547,9 @@ public static class CodexProgress
     /// <summary>Unlocks Intracellular Pathogens only after the player opens viral infection intel.</summary>
     public static void RecordIntracellularPathogenIntelOpened(InfectionSpawner.InfectionMarker marker)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (marker == null || marker.infection == null ||
             marker.infection.pathogenType != InfectionPathogenType.Viral)
         {
@@ -561,6 +570,9 @@ public static class CodexProgress
     public static void RecordQualifyingViralContainment(InfectionSpawner.InfectionMarker marker,
         string unitType, string innateCellVariant)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (marker == null || marker.infection == null ||
             marker.infection.pathogenType != InfectionPathogenType.Viral ||
             !IsEligibleDendriticResearchResponder(unitType, innateCellVariant))
@@ -574,6 +586,9 @@ public static class CodexProgress
     /// <summary>Unlocks Dendritic Research when the player collects antigen from a qualifying viral containment.</summary>
     public static void RecordQualifyingViralAntigenCollected(InfectionSpawner.InfectionMarker marker)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (marker == null || marker.infection == null ||
             marker.infection.pathogenType != InfectionPathogenType.Viral ||
             !marker.dendriticResearchCardEligible)
@@ -609,6 +624,9 @@ public static class CodexProgress
     /// <summary>Records a successfully dispatched cell batch against its selected infection.</summary>
     public static void RecordSuccessfulCellDeployment(string unitType, InfectionSpawner.InfectionMarker marker)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (marker == null || marker.infection == null)
             return;
 
@@ -634,6 +652,9 @@ public static class CodexProgress
     /// <summary>Unlocks Opsonization after a successfully deployed B cell tags its bacterial target.</summary>
     public static void RecordSuccessfulBCellBacterialTag(InfectionSpawner.InfectionMarker marker)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (marker == null || marker.infection == null ||
             marker.infection.pathogenType != InfectionPathogenType.Bacterial ||
             !marker.opsonizationCardEligible)
@@ -654,6 +675,9 @@ public static class CodexProgress
     /// <summary>Unlocks Hemostasis when a wound-repair QTE is completed successfully.</summary>
     public static void RecordWoundRepairQteCompleted(Vector3 worldPosition)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (hemostasisConceptCardPending || hemostasisConceptCardUnlocked)
             return;
@@ -667,6 +691,9 @@ public static class CodexProgress
     /// <summary>Unlocks Physical and Chemical Barriers after a valid cough or vomit action.</summary>
     public static void RecordPhysicalBarriersAction(int layerNumber, Vector3 worldPosition)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (layerNumber != RespiratoryBarrierLayerNumber && layerNumber != DigestiveBarrierLayerNumber)
             return;
 
@@ -690,6 +717,9 @@ public static class CodexProgress
     /// <summary>Records a cleared marker and exposes Innate only after a qualifying successful deployment.</summary>
     public static void RecordPathogenClear(InfectionSpawner.InfectionMarker marker)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         if (marker == null || marker.infection == null)
             return;
 
@@ -727,6 +757,9 @@ public static class CodexProgress
     public static void RecordPathogenWaveCleared(InfectionSpawner.InfectionMarker marker,
         string unitType, string innateCellVariant)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (marker == null || marker.infection == null || string.IsNullOrWhiteSpace(marker.stableId) ||
             !SuccessfullyDeployedInnateTargets.Contains(marker.stableId) ||
@@ -746,6 +779,9 @@ public static class CodexProgress
     public static void RecordCellUnitsVanishedAfterPathogenClear(InfectionSpawner.InfectionMarker marker,
         string unitType, string innateCellVariant)
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (marker == null || string.IsNullOrWhiteSpace(marker.stableId) || !marker.allWavesCleared ||
             !SuccessfullyDeployedInnateTargets.Contains(marker.stableId) ||
@@ -799,6 +835,9 @@ public static class CodexProgress
     /// <summary>Marks the pending innate concept card as collected and available in the Codex.</summary>
     public static void ClaimInnateConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!innateConceptCardPending || innateConceptCardUnlocked)
             return;
@@ -811,6 +850,9 @@ public static class CodexProgress
     /// <summary>Marks the pending Apoptosis card as collected and available in the Codex.</summary>
     public static void ClaimApoptosisConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!apoptosisConceptCardPending || apoptosisConceptCardUnlocked)
             return;
@@ -823,6 +865,9 @@ public static class CodexProgress
     /// <summary>Marks the pending Phagocytosis card as collected and available in the Codex.</summary>
     public static void ClaimPhagocytosisConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!phagocytosisConceptCardPending || phagocytosisConceptCardUnlocked)
             return;
@@ -835,6 +880,9 @@ public static class CodexProgress
     /// <summary>Marks the pending Extracellular Pathogens card as collected and available in the Codex.</summary>
     public static void ClaimExtracellularPathogensConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!extracellularPathogensConceptCardPending || extracellularPathogensConceptCardUnlocked)
             return;
@@ -847,6 +895,9 @@ public static class CodexProgress
     /// <summary>Marks the pending Intracellular Pathogens card as collected and available in the Codex.</summary>
     public static void ClaimIntracellularPathogensConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!intracellularPathogensConceptCardPending || intracellularPathogensConceptCardUnlocked)
             return;
@@ -859,6 +910,9 @@ public static class CodexProgress
     /// <summary>Marks Dendritic Research as collected and available in the Codex.</summary>
     public static void ClaimDendriticResearchConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!dendriticResearchConceptCardPending || dendriticResearchConceptCardUnlocked)
             return;
@@ -871,6 +925,9 @@ public static class CodexProgress
     /// <summary>Marks the adaptive immune system card as collected and available in the Codex.</summary>
     public static void ClaimAdaptiveImmuneSystemConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!adaptiveImmuneSystemConceptCardPending || adaptiveImmuneSystemConceptCardUnlocked)
             return;
@@ -883,6 +940,9 @@ public static class CodexProgress
     /// <summary>Marks Opsonization as collected and available in the Codex.</summary>
     public static void ClaimOpsonizationConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!opsonizationConceptCardPending || opsonizationConceptCardUnlocked)
             return;
@@ -895,6 +955,9 @@ public static class CodexProgress
     /// <summary>Marks Hemostasis as collected and available in the Codex.</summary>
     public static void ClaimHemostasisConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!hemostasisConceptCardPending || hemostasisConceptCardUnlocked)
             return;
@@ -907,6 +970,9 @@ public static class CodexProgress
     /// <summary>Marks Physical and Chemical Barriers as collected and available in the Codex.</summary>
     public static void ClaimPhysicalBarriersConceptCard()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (!physicalBarriersConceptCardPending || physicalBarriersConceptCardUnlocked)
             return;
@@ -919,6 +985,9 @@ public static class CodexProgress
     /// <summary>Clears all unread pathogen notices after the player opens the Codex.</summary>
     public static void MarkPathogenDiscoveriesRead()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
+
         EnsureLoaded();
         if (unreadPathogens.Count == 0)
             return;

@@ -330,17 +330,20 @@ public class AuthManager : MonoBehaviour
             if (response == null || !response.success)
             {
                 LeaderboardManager.ActivateLocalGuestSession();
+                LeaderboardManager.BeginNewGuestSession();
                 FinishAndLoadMainMenu(LocalGuestStartedMessage);
                 return;
             }
 
             LeaderboardManager.ClearLocalGuestSession();
+            LeaderboardManager.BeginNewGuestSession();
             FinishAndLoadMainMenu("Guest session started.");
         });
     }
     private void StartLocalGuestSession()
     {
         LeaderboardManager.ActivateLocalGuestSession();
+        LeaderboardManager.BeginNewGuestSession();
         FinishAndLoadMainMenu(LocalGuestStartedMessage);
     }
 
