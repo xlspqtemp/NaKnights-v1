@@ -24,6 +24,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
     private const float WoundInfectionSpawnRetrySeconds = 1f;
     private const float FibrinNetInitialAlpha = 0.1f;
     private const float WellnessShieldDurationSeconds = 15f;
+    private const string TutorialWoundQteKeyPrefix = "Tutorial_Wound_QTE_";
     private const string WellnessShieldOverlayObjectName = "Wellness Shield Video Overlay";
     private const string WellnessShieldOverlayVideoResourcePath = "Shield perk overlay";
     private const string WellnessShieldOverlayMaterialResourcePath = "UI/Wellness Shield Additive";
@@ -77,6 +78,15 @@ public sealed class WoundRepairPoint : MonoBehaviour
     /// <summary>Raised when the count of active skin breaches changes.</summary>
     public static event System.Action<bool> OnSkinBreachStateChanged;
 
+    /// <summary>Gets whether this access point currently has an unrepaired breach.</summary>
+    public bool IsBreached => isBreached;
+
+    /// <summary>Gets whether repair is currently underway at this access point.</summary>
+    public bool IsRepairing => isRepairing;
+
+    /// <summary>Gets the active wound repair button for tutorial guidance.</summary>
+    public GameObject RepairButtonObject => repairButton != null ? repairButton.gameObject : null;
+
     /// <summary>Returns whether any registered access point currently has an unrepaired breach.</summary>
     public static bool HasActiveBreaches
     {
@@ -109,6 +119,37 @@ public sealed class WoundRepairPoint : MonoBehaviour
         return null;
     }
 
+    /// <summary>Finds the active tutorial wound, or forces a QTE breach on an available access point.</summary>
+    public static WoundRepairPoint ForceTutorialQte()
+    {
+        if (!TutorialConfig.IsTutorialModeActive)
+            return null;
+
+        foreach (WoundRepairPoint woundPoint in ActivePoints)
+        {
+            if (woundPoint != null && woundPoint.isActiveAndEnabled && woundPoint.isTutorialForcedBreach &&
+                woundPoint.isBreached)
+            {
+                return woundPoint;
+            }
+        }
+
+        foreach (WoundRepairPoint woundPoint in ActivePoints)
+        {
+            if (woundPoint == null || !woundPoint.isActiveAndEnabled || !woundPoint.IsAccessPoint ||
+                woundPoint.floatingCanvas == null || woundPoint.isBreached)
+            {
+                continue;
+            }
+
+            string eventKey = TutorialWoundQteKeyPrefix + woundPoint.GetInstanceID();
+            woundPoint.ShowBreach(eventKey, true, true);
+            return woundPoint.isBreached ? woundPoint : null;
+        }
+
+        return null;
+    }
+
     private Canvas floatingCanvas;
     private TextMeshProUGUI statusLabel;
     private TextMeshProUGUI repairStatusLabel;
@@ -135,6 +176,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
     private readonly Dictionary<int, float> nextContactReductionTime = new Dictionary<int, float>();
     private bool isBreached;
     private bool isRepairing;
+    private bool isTutorialForcedBreach;
     private bool isWaitingForInfectionClear;
     private bool breachTriggersQte;
     private float breachElapsed;
@@ -298,7 +340,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
         if (!isRepairing)
         {
             breachElapsed += gameplayDeltaTime;
-            if (breachElapsed >= RepairAttemptTimeoutSeconds)
+            if (!isTutorialForcedBreach && breachElapsed >= RepairAttemptTimeoutSeconds)
             {
                 LeaveWoundUntreated();
                 return;
@@ -317,7 +359,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
                 return;
             }
 
-            if (repairAttemptElapsed >= RepairAttemptTimeoutSeconds)
+            if (!isTutorialForcedBreach && repairAttemptElapsed >= RepairAttemptTimeoutSeconds)
             {
                 LeaveWoundUntreated();
                 return;
@@ -515,15 +557,16 @@ public sealed class WoundRepairPoint : MonoBehaviour
         return fillImage;
     }
 
-    private void ShowBreach(string eventKey, bool triggersQte)
+    private void ShowBreach(string eventKey, bool triggersQte, bool allowDuringTutorial = false)
     {
-        if (TutorialConfig.IsTutorialModeActive || isBreached || floatingCanvas == null)
+        if ((TutorialConfig.IsTutorialModeActive && !allowDuringTutorial) || isBreached || floatingCanvas == null)
         {
             return;
         }
 
         isBreached = true;
         isRepairing = false;
+        isTutorialForcedBreach = allowDuringTutorial;
         isWaitingForInfectionClear = false;
         breachTriggersQte = triggersQte;
         breachElapsed = 0f;
@@ -1058,6 +1101,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
         WoundBreachQtePopupUI.HideFor(this);
         isBreached = false;
         isRepairing = false;
+        isTutorialForcedBreach = false;
         repairProgress = 100f;
         repairAttemptElapsed = 0f;
         ClearPlateletDrone();

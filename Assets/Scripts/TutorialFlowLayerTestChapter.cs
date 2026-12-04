@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Builds and starts the playable Chapter 1 and Chapter 2 flows in TutorialScene.</summary>
+/// <summary>Builds and starts the playable tutorial chapter flows in TutorialScene.</summary>
 public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
 {
     private const string ChapterName = "Train and Deploy!";
@@ -48,6 +48,8 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         Vector3 previousMousePosition = Input.mousePosition;
         bool circulatorySwitchRequested = false;
         float nextSpawnAttemptTime = 0f;
+        WoundRepairPoint tutorialWound = null;
+        LungInfectionResponse tutorialLung = null;
 
         TutorialFlowChapter chapter = new TutorialFlowChapter(ChapterName, new List<TutorialFlowStep>
         {
@@ -195,8 +197,89 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 "Congratulations! You have learned the basics of maintaining the body's barriers.")
         });
 
+        TutorialFlowChapter qteChapter = new TutorialFlowChapter("Fixing QTEs!", new List<TutorialFlowStep>
+        {
+            new TutorialFlowMessageStep(
+                "Chapter 3: Fixing QTEs!\n\n" +
+                "You'll learn how to respond to wound and lung infections, then unlock two useful perks.",
+                TutorialFlowMessagePosition.Bottom),
+            new TutorialFlowWaitStep(
+                "A wound QTE is being forced so you can practice responding to a breach.",
+                () =>
+                {
+                    tutorialWound = WoundRepairPoint.ForceTutorialQte();
+                    return tutorialWound != null && tutorialWound.IsBreached;
+                }),
+            new TutorialFlowWaitStep(
+                "The breach alert offers FOCUS or SKIP. Choose FOCUS to center the camera on the wound.",
+                () =>
+                {
+                    if (tutorialWound == null || !tutorialWound.IsBreached)
+                        return false;
+
+                    if (WoundBreachQtePopupUI.WasFocusedFor(tutorialWound))
+                        return true;
+
+                    if (!WoundBreachQtePopupUI.IsVisibleFor(tutorialWound))
+                        WoundBreachQtePopupUI.ShowFor(tutorialWound);
+
+                    return false;
+                },
+                () => WoundBreachQtePopupUI.GetFocusButtonFor(tutorialWound)),
+            new TutorialFlowWaitStep(
+                "Now repair the wound. Click its Repair button to begin.",
+                () => tutorialWound != null && tutorialWound.IsRepairing,
+                () => tutorialWound != null ? tutorialWound.RepairButtonObject : null),
+            new TutorialFlowWaitForFastForwardStep(
+                "Wound repair takes time. Use Fast Forward to make the repair finish sooner.",
+                new TutorialFlowTargetResolver(null, FastForwardButtonName, 0, null),
+                resetSpeedBeforeWaiting: true),
+            new TutorialFlowWaitStep(
+                "Your wound is being repaired. The step will continue when the repair is complete.",
+                () =>
+                {
+                    if (tutorialWound == null || tutorialWound.IsBreached)
+                        return false;
+
+                    GameplaySpeed.SetMode(0);
+                    return true;
+                }),
+            new TutorialFlowMessageStep(
+                "You've unlocked the Shield Perk! A successful wound repair activates it for 15 seconds. " +
+                "While active, it protects the Wellness bar from pathogen damage."),
+            new TutorialFlowSwitchLayerStep(
+                "Open the layer selector and switch to Respiratory.", RespiratoryLayerName),
+            new TutorialFlowWaitStep(
+                "A lung infection QTE is being forced. Watch for the infected lung's Repair prompt.",
+                () =>
+                {
+                    if (tutorialLung == null)
+                        tutorialLung = FindFirstObjectByType<LungInfectionResponse>();
+                    if (tutorialLung == null)
+                        return false;
+
+                    if (!tutorialLung.ForceTutorialInfiltrationQte())
+                        return false;
+
+                    return true;
+                }),
+            new TutorialFlowWaitStep(
+                "The lung is infected. Click Repair to send immune cells and clear the contamination.",
+                () => tutorialLung != null && tutorialLung.IsResponseInProgress,
+                () => tutorialLung != null ? tutorialLung.RepairButtonObject : null),
+            new TutorialFlowWaitStep(
+                "Your immune cells are responding to the infection.",
+                () => tutorialLung != null && tutorialLung.InfiltrationCount == 0 &&
+                      !tutorialLung.IsResponseInProgress),
+            new TutorialFlowMessageStep(
+                "The Oxygen Boost Perk is now active! For 15 seconds, your immune units move twice as fast."),
+            new TutorialFlowMessageStep(
+                "Congratulations! You've completed the basics of fixing QTEs.")
+        });
+
         int chapterIndex = tutorialFlowManager.AddChapter(chapter);
         tutorialFlowManager.AddChapter(barriersChapter);
+        tutorialFlowManager.AddChapter(qteChapter);
         tutorialFlowManager.PlayFromChapter(chapterIndex);
     }
 }

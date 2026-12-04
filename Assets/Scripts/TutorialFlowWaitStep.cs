@@ -9,6 +9,7 @@ public sealed class TutorialFlowWaitStep : TutorialFlowStep, ITutorialFlowTickab
 
     [SerializeField, TextArea(2, 5)] private string messageText;
     [NonSerialized] private Func<bool> condition;
+    [NonSerialized] private Func<GameObject> targetProvider;
     [SerializeReference] private TutorialFlowTargetResolver targetResolver;
     [SerializeField] private TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto;
     private TutorialPointer tutorialPointer;
@@ -21,6 +22,8 @@ public sealed class TutorialFlowWaitStep : TutorialFlowStep, ITutorialFlowTickab
     public TutorialFlowWaitStep()
     {
         messageText = string.Empty;
+        condition = null;
+        targetProvider = null;
         targetResolver = null;
         pointerDirection = TutorialPointerDirection.Auto;
     }
@@ -33,7 +36,20 @@ public sealed class TutorialFlowWaitStep : TutorialFlowStep, ITutorialFlowTickab
     {
         this.messageText = messageText;
         this.condition = condition;
+        targetProvider = null;
         this.targetResolver = targetResolver;
+        this.pointerDirection = pointerDirection;
+    }
+
+    /// <summary>Creates a wait step that points at a target supplied by the current gameplay state.</summary>
+    public TutorialFlowWaitStep(string messageText, Func<bool> condition,
+        Func<GameObject> targetProvider,
+        TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto)
+    {
+        this.messageText = messageText;
+        this.condition = condition;
+        this.targetProvider = targetProvider;
+        targetResolver = null;
         this.pointerDirection = pointerDirection;
     }
 
@@ -87,10 +103,12 @@ public sealed class TutorialFlowWaitStep : TutorialFlowStep, ITutorialFlowTickab
     private void TryResolveTarget()
     {
         nextResolveTime = Time.unscaledTime + ResolveInterval;
-        if (targetResolver == null)
+        if (targetProvider == null && targetResolver == null)
             return;
 
-        GameObject candidate = targetResolver.Resolve();
+        GameObject candidate = targetProvider != null
+            ? targetProvider()
+            : targetResolver.Resolve();
         if (candidate == null || !candidate.activeInHierarchy)
             return;
 

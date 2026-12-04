@@ -44,6 +44,7 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
     private VideoPlayer videoPlayer;
     private RenderTexture videoTexture;
     private WoundRepairPoint currentWound;
+    private static WoundRepairPoint lastFocusedWound;
     private Vector2 previousCanvasSize = new Vector2(-1f, -1f);
     private bool videoPreparationRequested;
 
@@ -53,6 +54,7 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
         if (wound == null)
             return;
 
+        lastFocusedWound = null;
         GameObject hudCanvasObject = GameObject.Find(HudCanvasObjectName);
         Canvas hudCanvas = hudCanvasObject != null ? hudCanvasObject.GetComponent<Canvas>() : null;
         if (hudCanvas == null)
@@ -90,6 +92,31 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
         WoundBreachQtePopupUI popup = FindFirstObjectByType<WoundBreachQtePopupUI>();
         if (popup != null && popup.currentWound == wound)
             popup.Hide();
+    }
+
+    /// <summary>Returns whether the alert is currently visible for the supplied wound.</summary>
+    public static bool IsVisibleFor(WoundRepairPoint wound)
+    {
+        WoundBreachQtePopupUI popup = FindFirstObjectByType<WoundBreachQtePopupUI>();
+        return wound != null && popup != null && popup.currentWound == wound &&
+               popup.overlayRoot != null && popup.overlayRoot.activeInHierarchy;
+    }
+
+    /// <summary>Returns whether the player has focused the supplied wound using the alert button.</summary>
+    public static bool WasFocusedFor(WoundRepairPoint wound)
+    {
+        return wound != null && lastFocusedWound == wound;
+    }
+
+    /// <summary>Gets the visible Focus button for the supplied wound, if its alert is open.</summary>
+    public static GameObject GetFocusButtonFor(WoundRepairPoint wound)
+    {
+        WoundBreachQtePopupUI popup = FindFirstObjectByType<WoundBreachQtePopupUI>();
+        if (wound == null || popup == null || popup.currentWound != wound || popup.panelRect == null)
+            return null;
+
+        Transform focusButton = popup.panelRect.Find("Focus");
+        return focusButton != null ? focusButton.gameObject : null;
     }
 
     private void Awake()
@@ -262,6 +289,7 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
 
                 cameraController.ClearFollowTarget();
                 cameraController.FocusOnWorldPosition(wound.transform.position);
+                lastFocusedWound = wound;
             }
             else
             {

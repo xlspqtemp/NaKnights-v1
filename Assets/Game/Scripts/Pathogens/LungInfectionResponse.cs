@@ -68,12 +68,16 @@ public sealed class LungInfectionResponse : MonoBehaviour
     private int infiltrationCount;
     private float remainingResponseSeconds;
     private bool responseInProgress;
+    private string tutorialInfiltrationEventKey;
 
     /// <summary>Gets the current number of contaminated-air infiltrations at this lung.</summary>
     public int InfiltrationCount => infiltrationCount;
 
     /// <summary>Gets whether the lung's immune-cell repair response is currently running.</summary>
     public bool IsResponseInProgress => responseInProgress;
+
+    /// <summary>Gets the repair button used by the currently selected tutorial lung.</summary>
+    public GameObject RepairButtonObject => sendImmuneCellsButton != null ? sendImmuneCellsButton.gameObject : null;
 
     private void Awake()
     {
@@ -146,12 +150,35 @@ public sealed class LungInfectionResponse : MonoBehaviour
             return;
         }
 
+        RegisterInfiltrationInternal(eventKey, true);
+    }
+
+    /// <summary>Creates one tutorial-only lung QTE while leaving tutorial Fast Forward available.</summary>
+    public bool ForceTutorialInfiltrationQte()
+    {
+        if (!TutorialConfig.IsTutorialModeActive || !isActiveAndEnabled || floatingCanvas == null)
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(tutorialInfiltrationEventKey) &&
+            pendingWellnessEventKeys.Contains(tutorialInfiltrationEventKey))
+        {
+            return true;
+        }
+
+        tutorialInfiltrationEventKey = "Tutorial_Lung_QTE_" + GetInstanceID();
+        RegisterInfiltrationInternal(tutorialInfiltrationEventKey, false);
+        return true;
+    }
+
+    private void RegisterInfiltrationInternal(string eventKey, bool markWellnessEventReached)
+    {
         infiltrationCount++;
         if (!string.IsNullOrWhiteSpace(eventKey))
         {
             pendingWellnessEventKeys.Add(eventKey);
             QTETracker.Register(QTETracker.RespiratoryLayerIndex, eventKey);
-            WellnessManager.Instance?.MarkEventReachedTarget(eventKey);
+            if (markWellnessEventReached)
+                WellnessManager.Instance?.MarkEventReachedTarget(eventKey);
         }
         if (responseInProgress)
         {
