@@ -16,6 +16,8 @@ public sealed class TutorialFlowSwitchLayerStep : TutorialFlowStep, ITutorialFlo
     [SerializeField, Range(1, 4)] private int targetLayer = 1;
     [SerializeField] private TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto;
 
+    [NonSerialized] private Func<bool> onEnterCondition;
+    [NonSerialized] private bool enterConditionComplete;
     private TutorialPointer tutorialPointer;
     private TutorialFlowRuntime tutorialFlowRuntime;
     private TutorialFlowStepMessageOverlay messageOverlay;
@@ -37,18 +39,21 @@ public sealed class TutorialFlowSwitchLayerStep : TutorialFlowStep, ITutorialFlo
 
     /// <summary>Creates a layer-switch step for the supplied numeric layer.</summary>
     public TutorialFlowSwitchLayerStep(string messageText, int targetLayer,
-        TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto)
+        TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto,
+        Func<bool> onEnterCondition = null)
     {
         ValidateLayer(targetLayer);
         this.messageText = messageText;
         this.targetLayer = targetLayer;
         this.pointerDirection = pointerDirection;
+        this.onEnterCondition = onEnterCondition;
     }
 
     /// <summary>Creates a layer-switch step for a layer name or numeric string.</summary>
     public TutorialFlowSwitchLayerStep(string messageText, string targetLayerNameOrNumber,
-        TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto)
-        : this(messageText, ParseLayer(targetLayerNameOrNumber), pointerDirection)
+        TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto,
+        Func<bool> onEnterCondition = null)
+        : this(messageText, ParseLayer(targetLayerNameOrNumber), pointerDirection, onEnterCondition)
     {
     }
 
@@ -68,6 +73,10 @@ public sealed class TutorialFlowSwitchLayerStep : TutorialFlowStep, ITutorialFlo
             messageOverlay.ShowMessage(messageText);
 
         cameraScript = UnityEngine.Object.FindFirstObjectByType<CameraScript>();
+        enterConditionComplete = onEnterCondition == null;
+        if (!TryCompleteEnterCondition())
+            return;
+
         if (IsTargetLayerSelected())
         {
             Complete();
@@ -83,6 +92,9 @@ public sealed class TutorialFlowSwitchLayerStep : TutorialFlowStep, ITutorialFlo
     {
         if (cameraScript == null)
             cameraScript = UnityEngine.Object.FindFirstObjectByType<CameraScript>();
+
+        if (!TryCompleteEnterCondition())
+            return;
 
         if (IsTargetLayerSelected())
         {
@@ -123,6 +135,23 @@ public sealed class TutorialFlowSwitchLayerStep : TutorialFlowStep, ITutorialFlo
         selectorObject = null;
         dropdownController = null;
         hasDropdownState = false;
+        onEnterCondition = null;
+        enterConditionComplete = false;
+    }
+
+    private bool TryCompleteEnterCondition()
+    {
+        if (enterConditionComplete)
+            return true;
+
+        if (onEnterCondition == null)
+        {
+            enterConditionComplete = true;
+            return true;
+        }
+
+        enterConditionComplete = onEnterCondition();
+        return enterConditionComplete;
     }
 
     private bool IsTargetLayerSelected()

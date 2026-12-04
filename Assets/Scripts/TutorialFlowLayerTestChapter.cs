@@ -161,28 +161,9 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         {
             new TutorialFlowMessageStep(
                 "The body's barriers are taking damage! You can restore them before they reach zero. Let's practice maintaining both barriers."),
-            new TutorialFlowWaitStep(
-                "Setting both tutorial barriers to 50%...",
-                () =>
-                {
-                    GameObject respiratoryRoot = GameObject.Find(RespiratoryBarrierPath);
-                    GameObject digestiveRoot = GameObject.Find(DigestiveBarrierPath);
-                    BarrierHealth respiratoryBarrier = respiratoryRoot != null
-                        ? respiratoryRoot.GetComponent<BarrierHealth>()
-                        : null;
-                    BarrierHealth digestiveBarrier = digestiveRoot != null
-                        ? digestiveRoot.GetComponent<BarrierHealth>()
-                        : null;
-                    if (respiratoryBarrier == null || digestiveBarrier == null)
-                        return false;
-
-                    GameplaySpeed.SetMode(0);
-                    respiratoryBarrier.CurrentBarrier = 50f;
-                    digestiveBarrier.CurrentBarrier = 50f;
-                    return true;
-                }),
             new TutorialFlowSwitchLayerStep(
-                "Open the layer selector and choose Respiratory.", RespiratoryLayerName),
+                "Open the layer selector and choose Respiratory.", RespiratoryLayerName,
+                onEnterCondition: PrepareTutorialBarrierSetup),
             new TutorialFlowClickStep(
                 "The Respiratory barrier is at 50%. Click Cough once to restore it.",
                 new TutorialFlowTargetResolver(null, CoughButtonName, 0, null)),
@@ -302,6 +283,24 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         tutorialFlowManager.PlayFromChapter(chapterIndex);
     }
 
+    private bool PrepareTutorialBarrierSetup()
+    {
+        GameObject respiratoryRoot = GameObject.Find(RespiratoryBarrierPath);
+        GameObject digestiveRoot = GameObject.Find(DigestiveBarrierPath);
+        BarrierHealth respiratoryBarrier = respiratoryRoot != null
+            ? respiratoryRoot.GetComponent<BarrierHealth>()
+            : null;
+        BarrierHealth digestiveBarrier = digestiveRoot != null
+            ? digestiveRoot.GetComponent<BarrierHealth>()
+            : null;
+        if (respiratoryBarrier == null || digestiveBarrier == null)
+            return false;
+
+        GameplaySpeed.SetMode(0);
+        respiratoryBarrier.CurrentBarrier = 50f;
+        digestiveBarrier.CurrentBarrier = 50f;
+        return true;
+    }
 
     [Serializable]
     private sealed class TutorialFlowRandomEventSequenceStep : TutorialFlowStep, ITutorialFlowTickableStep
