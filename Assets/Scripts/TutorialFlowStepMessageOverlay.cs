@@ -27,9 +27,13 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
     private const int MaximumWelcomeFontSize = 28;
     private const int ButtonFontSize = 12;
     private const int CounterFontSize = 11;
+    private const int ChapterLabelFontSize = 12;
     private static readonly Color PanelBorderColor = new Color(0.0f, 0.87f, 0.84f, 0.95f);
     private static readonly Color PanelBackgroundColor = new Color(0.012f, 0.10f, 0.13f, 0.96f);
     private static readonly Color WelcomePanelBackgroundColor = new Color(0.0f, 0.31f, 0.28f, 0.82f);
+    private static readonly Color SuccessPanelBorderColor = new Color(0.32f, 1f, 0.44f, 1f);
+    private static readonly Color SuccessPanelBackgroundColor = new Color(0.025f, 0.24f, 0.075f, 0.96f);
+    private static readonly Color SuccessWelcomeBackgroundColor = new Color(0.025f, 0.34f, 0.11f, 0.92f);
     private static readonly Color PrimaryButtonColor = new Color(0.0f, 0.67f, 0.65f, 1f);
     private static readonly Color SecondaryButtonColor = new Color(0.025f, 0.31f, 0.33f, 1f);
     private static readonly Color CounterColor = new Color(0.31f, 0.96f, 0.91f, 1f);
@@ -47,6 +51,7 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
     private GUIStyle messageStyle;
     private GUIStyle buttonLabelStyle;
     private GUIStyle counterStyle;
+    private GUIStyle chapterLabelStyle;
     private GUIStyle welcomeCallToActionStyle;
     private Texture2D roundedCornerTexture;
 
@@ -163,14 +168,17 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
                 CounterStripHeight + contentHeight + ButtonGap + ButtonHeight + PanelPadding * 2f);
         Rect panelRect = GetPanelRect(panelWidth, panelHeight, position);
 
+        bool isStepComplete = tutorialFlowManager != null && tutorialFlowManager.CurrentStep != null &&
+            tutorialFlowManager.CurrentStep.IsComplete;
         Color previousGuiColor = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, fadeAlpha);
         if (position == TutorialFlowMessagePosition.Center)
             DrawFilledRect(new Rect(0f, 0f, Screen.width, Screen.height), Color.black, 0.68f);
 
-        DrawPanel(panelRect, isChapterOneWelcome);
+        DrawPanel(panelRect, isChapterOneWelcome, isStepComplete);
         if (isChapterOneWelcome)
             DrawWelcomeAccent(panelRect);
+        DrawChapterLabel(panelRect, isChapterOneWelcome, isStepComplete);
         DrawMessageAndCounter(panelRect, contentHeight, activeMessageStyle, isChapterOneWelcome);
         DrawButtons(panelRect, isChapterOneWelcome);
         GUI.color = previousGuiColor;
@@ -198,21 +206,24 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         return new Rect(left, top, panelWidth, panelHeight);
     }
 
-    private void DrawPanel(Rect panelRect, bool isChapterOneWelcome)
+    private void DrawPanel(Rect panelRect, bool isChapterOneWelcome, bool isStepComplete)
     {
         if (!isChapterOneWelcome)
         {
-            DrawFilledRect(panelRect, PanelBorderColor, 1f);
+            Color borderColor = isStepComplete ? SuccessPanelBorderColor : PanelBorderColor;
+            Color backgroundColor = isStepComplete ? SuccessPanelBackgroundColor : PanelBackgroundColor;
+            DrawFilledRect(panelRect, borderColor, 1f);
             Rect innerRect = new Rect(panelRect.x + BorderThickness, panelRect.y + BorderThickness,
                 panelRect.width - BorderThickness * 2f, panelRect.height - BorderThickness * 2f);
-            DrawFilledRect(innerRect, PanelBackgroundColor, 1f);
+            DrawFilledRect(innerRect, backgroundColor, 1f);
             return;
         }
 
         EnsureRoundedCornerTexture();
+        Color welcomeBackgroundColor = isStepComplete ? SuccessWelcomeBackgroundColor : WelcomePanelBackgroundColor;
         Color previousGuiColor = GUI.color;
-        GUI.color = new Color(WelcomePanelBackgroundColor.r, WelcomePanelBackgroundColor.g,
-            WelcomePanelBackgroundColor.b, WelcomePanelBackgroundColor.a * previousGuiColor.a);
+        GUI.color = new Color(welcomeBackgroundColor.r, welcomeBackgroundColor.g,
+            welcomeBackgroundColor.b, welcomeBackgroundColor.a * previousGuiColor.a);
         GUI.DrawTexture(panelRect, roundedCornerTexture);
         GUI.color = previousGuiColor;
     }
@@ -255,6 +266,42 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         Rect accentRect = new Rect(panelRect.center.x - accentWidth * 0.5f,
             panelRect.y + panelRect.height * 0.07f, accentWidth, accentHeight);
         DrawFilledRect(accentRect, Color.white, 0.95f);
+    }
+
+    private void DrawChapterLabel(Rect panelRect, bool isChapterOneWelcome, bool isStepComplete)
+    {
+        string chapterLabel = GetChapterLabel();
+        if (string.IsNullOrEmpty(chapterLabel))
+            return;
+
+        chapterLabelStyle.normal.textColor = isStepComplete ? SuccessPanelBorderColor : CounterColor;
+        Rect labelRect = isChapterOneWelcome
+            ? new Rect(panelRect.x + panelRect.width * 0.10f, panelRect.y + panelRect.height * 0.018f,
+                panelRect.width * 0.80f, panelRect.height * 0.045f)
+            : new Rect(panelRect.x + PanelPadding, panelRect.y + 2f,
+                panelRect.width - PanelPadding * 2f - 64f, CounterStripHeight - 2f);
+        GUI.Label(labelRect, chapterLabel, chapterLabelStyle);
+    }
+
+    private string GetChapterLabel()
+    {
+        if (tutorialFlowManager == null || tutorialFlowManager.CurrentChapter == null)
+            return null;
+
+        string chapterName = tutorialFlowManager.CurrentChapter.Name;
+        if (chapterName == "Train and Deploy!")
+        {
+            return tutorialFlowManager.CurrentStepIndex == 1
+                ? "NAVIGATION"
+                : "CHAPTER 1 - TRAINING AND DEPLOYMENT";
+        }
+
+        if (chapterName == "Maintaining Barriers!")
+            return "CHAPTER 2 - MAINTAINING BARRIERS";
+        if (chapterName == "Fixing QTEs!")
+            return "CHAPTER 3 - FIXING QTES";
+
+        return chapterName.ToUpperInvariant();
     }
 
     private void DrawMessageAndCounter(Rect panelRect, float contentHeight, GUIStyle activeMessageStyle,
@@ -308,7 +355,7 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
     private void DrawButtons(Rect panelRect, bool isChapterOneWelcome)
     {
         TutorialFlowStep currentStep = tutorialFlowManager != null ? tutorialFlowManager.CurrentStep : null;
-        if (currentStep == null || fadingOut || !string.IsNullOrEmpty(pendingMessage))
+        if (currentStep == null || currentStep.IsComplete || fadingOut || !string.IsNullOrEmpty(pendingMessage))
             return;
 
         if (isChapterOneWelcome)
@@ -408,6 +455,15 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
                 font = panelFont,
                 fontSize = CounterFontSize,
                 fontStyle = FontStyle.Bold,
+                normal = { textColor = CounterColor }
+            };
+            chapterLabelStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                font = panelFont,
+                fontSize = ChapterLabelFontSize,
+                fontStyle = FontStyle.Bold,
+                wordWrap = false,
                 normal = { textColor = CounterColor }
             };
             welcomeCallToActionStyle = new GUIStyle(messageStyle)

@@ -8,12 +8,15 @@ public sealed class TutorialFlowManager : MonoBehaviour
 {
     private const string GameSceneName = "Game";
     private const string TutorialCompletedPreferenceKey = "tutorialCompleted";
+    private const float CompletionFeedbackDuration = 0.6f;
 
     [SerializeReference] private List<TutorialFlowChapter> chapters = new List<TutorialFlowChapter>();
 
     private int currentChapterIndex = -1;
     private int currentStepIndex = -1;
     private TutorialFlowStep currentStep;
+    private TutorialFlowStep stepWaitingForAdvance;
+    private float advanceAtUnscaledTime;
     private bool tutorialFinished;
 
     public event Action<TutorialFlowStep> OnStepChanged;
@@ -35,6 +38,17 @@ public sealed class TutorialFlowManager : MonoBehaviour
     {
         if (IsValidChapter(0))
             PlayFromChapter(0);
+    }
+
+    private void Update()
+    {
+        if (stepWaitingForAdvance == null || Time.unscaledTime < advanceAtUnscaledTime)
+            return;
+
+        TutorialFlowStep completedStep = stepWaitingForAdvance;
+        stepWaitingForAdvance = null;
+        advanceAtUnscaledTime = 0f;
+        AdvanceAfterCompletedStep(completedStep);
     }
 
     /// <summary>Adds a chapter at runtime and returns its index.</summary>
@@ -121,6 +135,8 @@ public sealed class TutorialFlowManager : MonoBehaviour
 
     private void BeginChapter(int chapterIndex)
     {
+        stepWaitingForAdvance = null;
+        advanceAtUnscaledTime = 0f;
         if (!IsValidChapter(chapterIndex))
         {
             FinishTutorial();
@@ -171,6 +187,15 @@ public sealed class TutorialFlowManager : MonoBehaviour
         if (tutorialFinished || completedStep != currentStep || !IsValidChapter(currentChapterIndex))
             return;
 
+        stepWaitingForAdvance = completedStep;
+        advanceAtUnscaledTime = Time.unscaledTime + CompletionFeedbackDuration;
+    }
+
+    private void AdvanceAfterCompletedStep(TutorialFlowStep completedStep)
+    {
+        if (tutorialFinished || completedStep != currentStep || !IsValidChapter(currentChapterIndex))
+            return;
+
         int nextStepIndex = currentStepIndex + 1;
         if (nextStepIndex < chapters[currentChapterIndex].Steps.Count)
         {
@@ -201,6 +226,8 @@ public sealed class TutorialFlowManager : MonoBehaviour
         if (tutorialFinished)
             return;
 
+        stepWaitingForAdvance = null;
+        advanceAtUnscaledTime = 0f;
         tutorialFinished = true;
         ExitCurrentStep();
         PlayerPrefs.SetInt(TutorialCompletedPreferenceKey, 1);

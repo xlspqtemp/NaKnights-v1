@@ -44,7 +44,8 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         }
 
         bool hasPannedCamera = false;
-        bool hasZoomedCamera = false;
+        bool hasZoomedIn = false;
+        bool hasZoomedOut = false;
         Vector3 previousMousePosition = Input.mousePosition;
         bool circulatorySwitchRequested = false;
         float nextSpawnAttemptTime = 0f;
@@ -60,7 +61,7 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 "and keep the body healthy.",
                 TutorialFlowMessagePosition.Center),
             new TutorialFlowWaitStep(
-                "Use the right mouse button to pan the camera, then scroll to zoom in and out.",
+                "Use the right mouse button to pan the camera, then scroll up to zoom in and down to zoom out.",
                 () =>
                 {
                     Vector3 currentMousePosition = Input.mousePosition;
@@ -70,11 +71,14 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                         hasPannedCamera = true;
                     }
 
-                    if (Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
-                        hasZoomedCamera = true;
+                    float scrollDelta = Input.mouseScrollDelta.y;
+                    if (scrollDelta > 0.01f)
+                        hasZoomedIn = true;
+                    else if (scrollDelta < -0.01f)
+                        hasZoomedOut = true;
 
                     previousMousePosition = currentMousePosition;
-                    return hasPannedCamera && hasZoomedCamera;
+                    return hasPannedCamera && hasZoomedIn && hasZoomedOut;
                 }),
             new TutorialFlowWaitStep(
                 "Switching to Circulatory and spawning a bacterial infection...",
