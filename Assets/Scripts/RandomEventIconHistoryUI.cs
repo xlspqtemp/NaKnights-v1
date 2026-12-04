@@ -32,6 +32,11 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
     private RectTransform iconRowRect;
     private int selectedLayer = 1;
 
+    /// <summary>Gets the UI transform for the newest event icon when one is visible.</summary>
+    public RectTransform LatestEventIconTransform => recentEvents.Count > 0 && recentEvents[0].iconImage != null
+        ? recentEvents[0].iconImage.rectTransform
+        : null;
+
     private sealed class RandomEventEntry
     {
         public string iconResource;

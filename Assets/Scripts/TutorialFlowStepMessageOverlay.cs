@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>Displays tutorial messages and in-panel navigation controls.</summary>
 public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
@@ -28,6 +29,9 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
     private const int ButtonFontSize = 12;
     private const int CounterFontSize = 11;
     private const int ChapterLabelFontSize = 12;
+    private const float GameOpeningMessageDuration = 10f;
+    private const string GameOpeningMessage = "Keep the body healthy! Clear infections and maintain your barriers! Your performance will be rated after. Good luck!";
+    private static bool showGameOpeningMessageAfterLoad;
     private static readonly Color PanelBorderColor = new Color(0.0f, 0.87f, 0.84f, 0.95f);
     private static readonly Color PanelBackgroundColor = new Color(0.012f, 0.10f, 0.13f, 0.96f);
     private static readonly Color WelcomePanelBackgroundColor = new Color(0.0f, 0.31f, 0.28f, 0.82f);
@@ -53,11 +57,41 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
     private GUIStyle counterStyle;
     private GUIStyle chapterLabelStyle;
     private GUIStyle welcomeCallToActionStyle;
+    private float temporaryMessageEndTime;
+
+    /// <summary>Queues the one-time top-of-screen reminder for the Game scene.</summary>
+    public static void QueueGameOpeningMessage()
+    {
+        showGameOpeningMessageAfterLoad = true;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterGameOpeningMessageSceneListener()
+    {
+        SceneManager.sceneLoaded -= HandleGameOpeningMessageSceneLoaded;
+        SceneManager.sceneLoaded += HandleGameOpeningMessageSceneLoaded;
+    }
+
+    private static void HandleGameOpeningMessageSceneLoaded(Scene scene, LoadSceneMode loadSceneMode)
+    {
+        if (!showGameOpeningMessageAfterLoad || scene.name != "Game")
+            return;
+
+        showGameOpeningMessageAfterLoad = false;
+        GameObject overlayObject = new GameObject("TutorialGameOpeningMessage");
+        TutorialFlowStepMessageOverlay overlay = overlayObject.AddComponent<TutorialFlowStepMessageOverlay>();
+        overlay.tutorialFlowManager = null;
+        overlay.buttonRouter = null;
+        overlay.ShowMessage(GameOpeningMessage);
+        overlay.temporaryMessageEndTime = Time.unscaledTime + GameOpeningMessageDuration;
+    }
+
     private Texture2D roundedCornerTexture;
 
     /// <summary>Shows the supplied step message.</summary>
     public void ShowMessage(string text)
     {
+        temporaryMessageEndTime = 0f;
         if (string.IsNullOrEmpty(text))
         {
             ClearMessage();
@@ -112,6 +146,12 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
 
     private void Update()
     {
+        if (temporaryMessageEndTime > 0f && Time.unscaledTime >= temporaryMessageEndTime)
+        {
+            temporaryMessageEndTime = 0f;
+            ClearMessage();
+        }
+
         float fadeStep = Time.unscaledDeltaTime / FadeDuration;
         if (fadingOut)
         {
@@ -149,20 +189,26 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
             tutorialFlowManager != null && tutorialFlowManager.CurrentChapter != null &&
             tutorialFlowManager.CurrentChapter.Name == "Train and Deploy!" &&
             tutorialFlowManager.CurrentStepIndex == 0;
+        bool isTutorialCompletion = position == TutorialFlowMessagePosition.Center &&
+            tutorialFlowManager != null && tutorialFlowManager.CurrentChapter != null &&
+            tutorialFlowManager.CurrentChapter.Name == "The real training!" &&
+            tutorialFlowManager.CurrentStep is TutorialFlowMessageStep &&
+            tutorialFlowManager.CurrentStepIndex == tutorialFlowManager.CurrentChapter.Steps.Count - 1;
+        bool isLargeWelcomePanel = isChapterOneWelcome || isTutorialCompletion;
 
-        float panelWidth = isChapterOneWelcome
+        float panelWidth = isLargeWelcomePanel
             ? Mathf.Min(Screen.width * WelcomePanelWidthFraction, Screen.width - PanelScreenPadding * 2f)
             : Mathf.Min(MaximumPanelWidth, Screen.width - PanelScreenPadding * 2f);
-        float contentWidth = Mathf.Max(160f, panelWidth - (isChapterOneWelcome ? panelWidth * 0.19f : PanelPadding * 2f));
+        float contentWidth = Mathf.Max(160f, panelWidth - (isLargeWelcomePanel ? panelWidth * 0.19f : PanelPadding * 2f));
         GUIStyle activeMessageStyle = messageStyle;
-        activeMessageStyle.fontSize = isChapterOneWelcome
+        activeMessageStyle.fontSize = isLargeWelcomePanel
             ? Mathf.Clamp(Mathf.RoundToInt(Screen.width * WelcomeFontSizeFraction), MinimumWelcomeFontSize, MaximumWelcomeFontSize)
             : MessageFontSize;
         activeMessageStyle.alignment = isChapterOneWelcome ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter;
-        activeMessageStyle.fontStyle = isChapterOneWelcome ? FontStyle.Bold : FontStyle.Normal;
+        activeMessageStyle.fontStyle = isLargeWelcomePanel ? FontStyle.Bold : FontStyle.Normal;
         activeMessageStyle.richText = ContainsPerkName(message);
         float contentHeight = activeMessageStyle.CalcHeight(new GUIContent(message), contentWidth);
-        float panelHeight = isChapterOneWelcome
+        float panelHeight = isLargeWelcomePanel
             ? Mathf.Min(Screen.height * WelcomePanelHeightFraction, Screen.height - PanelScreenPadding * 2f)
             : Mathf.Max(MinimumPanelHeight,
                 CounterStripHeight + contentHeight + ButtonGap + ButtonHeight + PanelPadding * 2f);
@@ -175,12 +221,13 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         if (position == TutorialFlowMessagePosition.Center)
             DrawFilledRect(new Rect(0f, 0f, Screen.width, Screen.height), Color.black, 0.68f);
 
-        DrawPanel(panelRect, isChapterOneWelcome, isStepComplete);
-        if (isChapterOneWelcome)
+        DrawPanel(panelRect, isLargeWelcomePanel, isStepComplete);
+        if (isLargeWelcomePanel)
             DrawWelcomeAccent(panelRect);
-        DrawChapterLabel(panelRect, isChapterOneWelcome, isStepComplete);
-        DrawMessageAndCounter(panelRect, contentHeight, activeMessageStyle, isChapterOneWelcome);
-        DrawButtons(panelRect, isChapterOneWelcome);
+        DrawChapterLabel(panelRect, isLargeWelcomePanel, isStepComplete);
+        DrawMessageAndCounter(panelRect, contentHeight, activeMessageStyle,
+            isLargeWelcomePanel, isChapterOneWelcome);
+        DrawButtons(panelRect, isLargeWelcomePanel);
         GUI.color = previousGuiColor;
     }
 
@@ -206,9 +253,9 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         return new Rect(left, top, panelWidth, panelHeight);
     }
 
-    private void DrawPanel(Rect panelRect, bool isChapterOneWelcome, bool isStepComplete)
+    private void DrawPanel(Rect panelRect, bool isLargeWelcomePanel, bool isStepComplete)
     {
-        if (!isChapterOneWelcome)
+        if (!isLargeWelcomePanel)
         {
             Color borderColor = isStepComplete ? SuccessPanelBorderColor : PanelBorderColor;
             Color backgroundColor = isStepComplete ? SuccessPanelBackgroundColor : PanelBackgroundColor;
@@ -268,14 +315,14 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         DrawFilledRect(accentRect, Color.white, 0.95f);
     }
 
-    private void DrawChapterLabel(Rect panelRect, bool isChapterOneWelcome, bool isStepComplete)
+    private void DrawChapterLabel(Rect panelRect, bool isLargeWelcomePanel, bool isStepComplete)
     {
         string chapterLabel = GetChapterLabel();
         if (string.IsNullOrEmpty(chapterLabel))
             return;
 
         chapterLabelStyle.normal.textColor = isStepComplete ? SuccessPanelBorderColor : CounterColor;
-        Rect labelRect = isChapterOneWelcome
+        Rect labelRect = isLargeWelcomePanel
             ? new Rect(panelRect.x + panelRect.width * 0.10f, panelRect.y + panelRect.height * 0.018f,
                 panelRect.width * 0.80f, panelRect.height * 0.045f)
             : new Rect(panelRect.x + PanelPadding, panelRect.y + 2f,
@@ -300,19 +347,21 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
             return "CHAPTER 2 - MAINTAINING BARRIERS";
         if (chapterName == "Fixing QTEs!")
             return "CHAPTER 3 - FIXING QTES";
+        if (chapterName == "The real training!")
+            return "CHAPTER 4 - THE REAL TRAINING";
 
         return chapterName.ToUpperInvariant();
     }
 
     private void DrawMessageAndCounter(Rect panelRect, float contentHeight, GUIStyle activeMessageStyle,
-        bool isChapterOneWelcome)
+        bool isLargeWelcomePanel, bool isChapterOneWelcome)
     {
-        Rect messageRect = isChapterOneWelcome
+        Rect messageRect = isLargeWelcomePanel
             ? new Rect(panelRect.x + panelRect.width * 0.095f, panelRect.y + panelRect.height * 0.15f,
                 panelRect.width * 0.81f, panelRect.height * 0.43f)
             : new Rect(panelRect.x + PanelPadding, panelRect.y + CounterStripHeight,
                 panelRect.width - PanelPadding * 2f, contentHeight);
-        string displayMessage = isChapterOneWelcome ? message.ToUpperInvariant() : message;
+        string displayMessage = isLargeWelcomePanel ? message.ToUpperInvariant() : message;
         displayMessage = HighlightPerkNames(displayMessage);
         GUI.Label(messageRect, displayMessage, activeMessageStyle);
 
@@ -325,7 +374,7 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
             return;
         }
 
-        if (tutorialFlowManager == null || tutorialFlowManager.CurrentChapter == null)
+        if (isLargeWelcomePanel || tutorialFlowManager == null || tutorialFlowManager.CurrentChapter == null)
             return;
 
         int stepCount = tutorialFlowManager.CurrentChapter.Steps != null
@@ -352,13 +401,13 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
             .Replace("Oxygen Boost Perk", "<color=#35E6FF>Oxygen Boost Perk</color>");
     }
 
-    private void DrawButtons(Rect panelRect, bool isChapterOneWelcome)
+    private void DrawButtons(Rect panelRect, bool isLargeWelcomePanel)
     {
         TutorialFlowStep currentStep = tutorialFlowManager != null ? tutorialFlowManager.CurrentStep : null;
         if (currentStep == null || currentStep.IsComplete || fadingOut || !string.IsNullOrEmpty(pendingMessage))
             return;
 
-        if (isChapterOneWelcome)
+        if (isLargeWelcomePanel)
         {
             float welcomeButtonWidth = panelRect.width * WelcomeButtonWidthFraction;
             float welcomeButtonHeight = panelRect.height * WelcomeButtonHeightFraction;
@@ -375,7 +424,7 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
         bool isFirstStepOfChapterOne = tutorialFlowManager.CurrentStepIndex == 0 &&
             tutorialFlowManager.CurrentChapter != null &&
             tutorialFlowManager.CurrentChapter.Name == "Train and Deploy!";
-        bool showNext = currentStep is TutorialFlowMessageStep;
+        bool showNext = currentStep is TutorialFlowMessageStep || currentStep.CanAdvanceWithNext;
 
         Rect backRect = GetButtonRect(panelRect, buttonTop, buttonWidth, 0);
         Rect skipChapterRect = GetButtonRect(panelRect, buttonTop, buttonWidth, 1);

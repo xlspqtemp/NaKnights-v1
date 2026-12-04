@@ -25,6 +25,9 @@ public class RandomEventNotificationUI : MonoBehaviour
     private Coroutine notificationRoutine;
     private Vector3 baseScale;
 
+    /// <summary>Gets the notification panel that the tutorial pointer can highlight.</summary>
+    public RectTransform NotificationTransform => notificationTransform;
+
     private void Awake()
     {
         if (canvasGroup == null)

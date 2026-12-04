@@ -99,6 +99,35 @@ public class RandomEventSystem : MonoBehaviour
         return RollForEvent(day, hour, true);
     }
 
+    /// <summary>Forces one random event for the final tutorial chapter.</summary>
+    public bool TryForceTriggerTutorialEvent()
+    {
+        if (!TutorialConfig.IsTutorialModeActive || Time.timeScale == 0f)
+            return false;
+
+        int day = dayCounter != null ? dayCounter.CurrentDay : 1;
+        int hour = dayCounter != null ? dayCounter.CurrentHour : 0;
+        return RollForEvent(day, hour, true, true);
+    }
+
+    /// <summary>Dispatches a selected event through the tutorial event pipeline.</summary>
+    public bool TryForceTriggerTutorialEvent(RandomEventId eventId)
+    {
+        if (!TutorialConfig.IsTutorialModeActive || Time.timeScale == 0f)
+            return false;
+
+        RandomEventDifficultyPreset preset = GetActivePreset();
+        if (preset == null)
+            return false;
+
+        int day = dayCounter != null ? dayCounter.CurrentDay : 1;
+        int hour = dayCounter != null ? dayCounter.CurrentHour : 0;
+        RandomEventSeverity severity = RollSeverity(preset);
+        RandomEventData eventData = CreateEventData(eventId, severity, day, hour);
+        DispatchRandomEvent(eventData, true);
+        return true;
+    }
+
     /// <summary>Triggers the tutorial's deterministic Common Cold respiratory QTE through the random-event pipeline.</summary>
     public void TriggerTutorialColdQte()
     {
@@ -138,9 +167,9 @@ public class RandomEventSystem : MonoBehaviour
         Debug.Log("Missing random event preset data restored.");
     }
 
-    private bool RollForEvent(int day, int hour, bool forceTrigger)
+    private bool RollForEvent(int day, int hour, bool forceTrigger, bool allowTutorial = false)
     {
-        if (TutorialConfig.IsTutorialModeActive)
+        if (TutorialConfig.IsTutorialModeActive && !allowTutorial)
             return false;
 
         if (Time.timeScale == 0f) return false;
@@ -178,13 +207,13 @@ public class RandomEventSystem : MonoBehaviour
         }
 
         RandomEventData eventData = CreateEventData(eventId, severity, day, hour);
-        DispatchRandomEvent(eventData);
+        DispatchRandomEvent(eventData, allowTutorial);
         return true;
     }
 
-    private void DispatchRandomEvent(RandomEventData eventData)
+    private void DispatchRandomEvent(RandomEventData eventData, bool allowTutorial = false)
     {
-        if (TutorialConfig.IsTutorialModeActive)
+        if (TutorialConfig.IsTutorialModeActive && !allowTutorial)
             return;
 
         if (Time.timeScale == 0f) return;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -203,7 +204,6 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         TutorialFlowChapter qteChapter = new TutorialFlowChapter("Fixing QTEs!", new List<TutorialFlowStep>
         {
             new TutorialFlowMessageStep(
-                "Chapter 3: Fixing QTEs!\n\n" +
                 "You'll learn how to respond to wound and lung infections, then unlock two useful perks.",
                 TutorialFlowMessagePosition.Bottom),
             new TutorialFlowWaitStep(
@@ -280,9 +280,135 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 "Congratulations! You've completed the basics of fixing QTEs.")
         });
 
+        TutorialFlowChapter realTrainingChapter = new TutorialFlowChapter("The real training!", new List<TutorialFlowStep>
+        {
+            new TutorialFlowMessageStep(
+                "Chapter 4: The Real Training!\n\n" +
+                "Random events can appear without warning. Some can trigger QTEs; in a real run, unresolved threats can cost Wellness, so watch for alerts and respond quickly."),
+            new TutorialFlowSwitchLayerStep(
+                "Open the layer selector, then follow the arrow to choose Digestive.", DigestiveLayerName),
+            new TutorialFlowRandomEventSequenceStep(
+                "Watch each random event alert as it appears. Events can trigger QTEs, and unresolved threats may cost Wellness. Click Next after all three alerts have appeared."),
+            new TutorialFlowMessageStep(
+                "You have completed the tutorial!\n\nCongratulations, rookie!",
+                TutorialFlowMessagePosition.Center)
+        });
+
         int chapterIndex = tutorialFlowManager.AddChapter(chapter);
         tutorialFlowManager.AddChapter(barriersChapter);
         tutorialFlowManager.AddChapter(qteChapter);
+        tutorialFlowManager.AddChapter(realTrainingChapter);
         tutorialFlowManager.PlayFromChapter(chapterIndex);
     }
+
+
+    [Serializable]
+    private sealed class TutorialFlowRandomEventSequenceStep : TutorialFlowStep, ITutorialFlowTickableStep
+    {
+        private const int TutorialEventCount = 3;
+        private const float EventSpacingDuration = 3f;
+        private static readonly RandomEventId[] TutorialEventIds =
+        {
+            RandomEventId.JunkFoodBinge,
+            RandomEventId.ContaminatedWater,
+            RandomEventId.AccidentallyAteSpoiledFood
+        };
+
+        [SerializeField, TextArea(2, 5)] private string messageText;
+        [NonSerialized] private TutorialFlowRuntime tutorialFlowRuntime;
+        [NonSerialized] private TutorialFlowStepMessageOverlay messageOverlay;
+        [NonSerialized] private TutorialPointer tutorialPointer;
+        private int triggeredEventCount;
+        private float nextEventTriggerTime;
+        private RectTransform pointedEventIcon;
+        private RandomEventId[] eventSequence;
+
+        /// <summary>Gets whether all tutorial events have appeared and Next can be used.</summary>
+        public override bool CanAdvanceWithNext => triggeredEventCount >= TutorialEventCount;
+
+        public TutorialFlowRandomEventSequenceStep(string messageText)
+        {
+            this.messageText = messageText;
+        }
+
+        public TutorialFlowRandomEventSequenceStep()
+        {
+            messageText = string.Empty;
+        }
+
+        protected override void OnEnter()
+        {
+            triggeredEventCount = 0;
+            nextEventTriggerTime = 0f;
+            pointedEventIcon = null;
+            eventSequence = (RandomEventId[])TutorialEventIds.Clone();
+            for (int index = eventSequence.Length - 1; index > 0; index--)
+            {
+                int swapIndex = UnityEngine.Random.Range(0, index + 1);
+                RandomEventId eventId = eventSequence[index];
+                eventSequence[index] = eventSequence[swapIndex];
+                eventSequence[swapIndex] = eventId;
+            }
+
+            tutorialPointer = UnityEngine.Object.FindFirstObjectByType<TutorialPointer>();
+            tutorialPointer?.Hide();
+            tutorialFlowRuntime = UnityEngine.Object.FindFirstObjectByType<TutorialFlowRuntime>();
+            tutorialFlowRuntime?.Register(this);
+            messageOverlay = UnityEngine.Object.FindFirstObjectByType<TutorialFlowStepMessageOverlay>();
+            messageOverlay?.ShowMessage(messageText);
+            TryTriggerNextTutorialEvent();
+        }
+
+        public void TickFlowStep()
+        {
+            if (triggeredEventCount > 0)
+                PointAtLatestEventIcon();
+
+            if (CanAdvanceWithNext || Time.unscaledTime < nextEventTriggerTime)
+                return;
+
+            TryTriggerNextTutorialEvent();
+        }
+
+        protected override void OnExit()
+        {
+            tutorialFlowRuntime?.Unregister(this);
+            tutorialPointer?.Hide();
+            messageOverlay?.ClearMessage();
+            tutorialFlowRuntime = null;
+            tutorialPointer = null;
+            messageOverlay = null;
+            pointedEventIcon = null;
+        }
+
+        private void TryTriggerNextTutorialEvent()
+        {
+            RandomEventSystem randomEventSystem = RandomEventSystem.Instance;
+            if (randomEventSystem == null)
+                randomEventSystem = UnityEngine.Object.FindFirstObjectByType<RandomEventSystem>();
+            if (randomEventSystem == null || !randomEventSystem.TryForceTriggerTutorialEvent(eventSequence[triggeredEventCount]))
+                return;
+
+            triggeredEventCount++;
+            PointAtLatestEventIcon();
+
+            if (!CanAdvanceWithNext)
+                nextEventTriggerTime = Time.unscaledTime + EventSpacingDuration;
+        }
+
+        private void PointAtLatestEventIcon()
+        {
+            RandomEventIconHistoryUI eventHistory = UnityEngine.Object.FindFirstObjectByType<RandomEventIconHistoryUI>();
+            RectTransform eventIconTransform = eventHistory != null ? eventHistory.LatestEventIconTransform : null;
+            if (eventIconTransform == pointedEventIcon)
+                return;
+
+            pointedEventIcon = eventIconTransform;
+            if (pointedEventIcon != null && tutorialPointer != null)
+                tutorialPointer.PointAt(pointedEventIcon);
+            else
+                tutorialPointer?.Hide();
+        }
+    }
+
 }

@@ -24,6 +24,9 @@ public abstract class TutorialFlowStep
 
     public bool IsComplete { get; private set; }
 
+    /// <summary>Gets whether this step should expose the Next button.</summary>
+    public virtual bool CanAdvanceWithNext => false;
+
     public event Action<TutorialFlowStep> OnCompleted;
 
     /// <summary>Enters the step and resets its completion state.</summary>
