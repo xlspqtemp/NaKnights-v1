@@ -49,9 +49,44 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         bool hasZoomedOut = false;
         Vector3 previousMousePosition = Input.mousePosition;
         bool circulatorySwitchRequested = false;
+        bool tutorialInfectionFocusRequested = false;
         float nextSpawnAttemptTime = 0f;
         WoundRepairPoint tutorialWound = null;
         LungInfectionResponse tutorialLung = null;
+        Func<InfectionSpawner.InfectionMarker> getTutorialMarkerForClick = () =>
+        {
+            CameraScript cameraScript = FindFirstObjectByType<CameraScript>();
+            if (cameraScript == null)
+                return null;
+
+            if (!circulatorySwitchRequested)
+            {
+                circulatorySwitchRequested = true;
+                cameraScript.SelectLayer(2);
+            }
+
+            if (cameraScript.SelectedLayer != 2)
+                return null;
+
+            if (tutorialMarker == null || !infectionSpawner.IsInfectionActive(tutorialMarker))
+            {
+                if (Time.unscaledTime < nextSpawnAttemptTime)
+                    return null;
+
+                nextSpawnAttemptTime = Time.unscaledTime + SpawnRetryInterval;
+                tutorialMarker = infectionSpawner.SpawnTutorialBacterialInfection(InfectionProfileName);
+                if (tutorialMarker == null || !infectionSpawner.IsInfectionActive(tutorialMarker))
+                    return null;
+            }
+
+            if (!tutorialInfectionFocusRequested)
+            {
+                cameraScript.FocusOnWorldPosition(tutorialMarker.worldPosition);
+                tutorialInfectionFocusRequested = true;
+            }
+
+            return tutorialMarker;
+        };
 
         TutorialFlowChapter chapter = new TutorialFlowChapter(ChapterName, new List<TutorialFlowStep>
         {
@@ -81,39 +116,9 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                     previousMousePosition = currentMousePosition;
                     return hasPannedCamera && hasZoomedIn && hasZoomedOut;
                 }),
-            new TutorialFlowWaitStep(
-                "Switching to Circulatory and spawning a bacterial infection...",
-                () =>
-                {
-                    CameraScript cameraScript = FindFirstObjectByType<CameraScript>();
-                    if (cameraScript == null)
-                        return false;
-
-                    if (!circulatorySwitchRequested)
-                    {
-                        circulatorySwitchRequested = true;
-                        cameraScript.SelectLayer(2);
-                    }
-
-                    if (cameraScript.SelectedLayer != 2)
-                        return false;
-
-                    if (tutorialMarker != null && infectionSpawner.IsInfectionActive(tutorialMarker))
-                        return true;
-
-                    if (Time.unscaledTime < nextSpawnAttemptTime)
-                        return false;
-
-                    nextSpawnAttemptTime = Time.unscaledTime + SpawnRetryInterval;
-                    tutorialMarker = infectionSpawner.SpawnTutorialBacterialInfection(InfectionProfileName);
-                    return tutorialMarker != null && infectionSpawner.IsInfectionActive(tutorialMarker);
-                }),
-            new TutorialFlowFocusInfectionStep(
-                "A bacterial infection has spawned! The camera will focus on it now.",
-                () => tutorialMarker),
             new TutorialFlowWaitForInfectionClickStep(
                 "Click the infection icon to inspect the pathogen.",
-                () => tutorialMarker,
+                getTutorialMarkerForClick,
                 waitForIntelOpened: true),
             new TutorialFlowClickStep(
                 "Close the infection details, then use the layer selector to choose Lymphatic.",
@@ -139,9 +144,6 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 () => selectedTrainingUnitType),
             new TutorialFlowWaitForInfectionClickStep(
                 "Now click the bacterial infection icon to send your squad there.",
-                () => tutorialMarker),
-            new TutorialFlowWaitForDeployStep(
-                "Your squad is deploying to the infection.",
                 () => tutorialMarker),
             new TutorialFlowWaitForFastForwardStep(
                 "Use Fast Forward to speed up your squad's travel and the fight.",

@@ -106,7 +106,12 @@ public sealed class MainMenuAccountUI : MonoBehaviour
         CreateText("AccountPanelTitle", "ACCOUNT", 16, FontStyles.Bold,
             AccentColor, new Vector2(0f, 18f), new Vector2(232f, 24f), panelRect);
         accountNameLabel = CreateText("AccountName", "", 20, FontStyles.Bold,
-            TextColor, new Vector2(0f, 59f), new Vector2(228f, 30f), panelRect);
+            TextColor, new Vector2(0f, 59f), new Vector2(MenuWidth - 24f, 30f), panelRect);
+        accountNameLabel.enableAutoSizing = true;
+        accountNameLabel.fontSizeMin = 9f;
+        accountNameLabel.fontSizeMax = 20f;
+        accountNameLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        accountNameLabel.overflowMode = TextOverflowModes.Overflow;
         logoutButton = CreateButton(panelRect, "LogoutButton", "LOG OUT", 180f, 34f,
             new Vector2(0f, -61f), HandleLogoutClicked);
         statusLabel = CreateText("AccountStatus", "", 11, FontStyles.Normal,
@@ -138,7 +143,7 @@ public sealed class MainMenuAccountUI : MonoBehaviour
         if (accountNameLabel == null)
             return;
 
-        if (LeaderboardManager.IsLocalGuestSession())
+        if (LeaderboardManager.IsActiveGuestSession())
         {
             accountNameLabel.text = "Guest";
             return;
@@ -151,6 +156,13 @@ public sealed class MainMenuAccountUI : MonoBehaviour
         if (playerData == null || string.IsNullOrWhiteSpace(playerData.SessionToken))
         {
             accountNameLabel.text = "Not signed in";
+            return;
+        }
+
+        string accountEmail = playerData.WhiteLabelEmail;
+        if (!string.IsNullOrWhiteSpace(accountEmail))
+        {
+            accountNameLabel.text = accountEmail.Trim();
             return;
         }
 
