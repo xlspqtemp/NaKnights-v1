@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -51,6 +52,19 @@ public class MainMenuController : MonoBehaviour
     private const int StartButtonX = 500;
     private const int ResumePanelWidth = 700;
     private const int ResumePanelHeight = 360;
+    private const int TutorialWelcomePanelWidth = 940;
+    private const int TutorialWelcomePanelHeight = 560;
+    private const int TutorialWelcomeMessageFontSize = 28;
+    private const int TutorialWelcomeButtonWidth = 170;
+    private const int TutorialWelcomeButtonHeight = 58;
+    private const float TutorialWelcomeFadeDuration = 0.24f;
+
+    private static readonly string TutorialWelcomeMessage =
+        "Welcome player! This is your first day of training!\n" +
+        "Lets get you briefed with the basics shall we??\n\n" +
+        "In this tutorial, you will learn how to train, deploy\n" +
+        "and keep the body healthy!\n\n" +
+        "Lets get started!";
 
     private static readonly Color OverlayColor = new Color(0.012f, 0.022f, 0.032f, 0.82f);
     private static readonly Color PanelColor = new Color(0.035f, 0.072f, 0.09f, 0.98f);
@@ -71,10 +85,15 @@ public class MainMenuController : MonoBehaviour
     };
 
 
+    private bool isPresentingTutorialWelcome;
+    private bool isTutorialEligibleForWelcome;
     private Canvas menuCanvas;
     private GameObject overlay;
     private GameObject difficultyPanel;
     private GameObject resumePanel;
+    private GameObject tutorialWelcomePanel;
+    private CanvasGroup tutorialWelcomeOverlayGroup;
+    private CanvasGroup tutorialWelcomePanelGroup;
     private Button[] difficultyOptionButtons;
     private Image[] difficultyOptionBackgrounds;
     private Image[] difficultyOptionIcons;
@@ -134,6 +153,98 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
+    /// <summary>Shows the first-time tutorial welcome panel before loading TutorialScene.</summary>
+    public void ShowTutorialWelcome()
+    {
+        if (isPresentingTutorialWelcome)
+            return;
+
+        isTutorialEligibleForWelcome = LeaderboardManager.ShouldStartTutorialOnPlay();
+        if (menuCanvas == null)
+            menuCanvas = FindFirstObjectByType<Canvas>();
+        if (menuCanvas == null)
+        {
+            StartTutorialScene();
+            return;
+        }
+
+        if (overlay == null)
+            CreateTutorialWelcomeOverlay();
+
+        isPresentingTutorialWelcome = true;
+        overlay.SetActive(true);
+        overlay.transform.SetAsLastSibling();
+        if (tutorialWelcomeOverlayGroup != null)
+            tutorialWelcomeOverlayGroup.alpha = 0f;
+        tutorialWelcomePanel.SetActive(false);
+        StartCoroutine(PresentTutorialWelcome());
+    }
+
+    private void CreateTutorialWelcomeOverlay()
+    {
+        overlay = new GameObject("TutorialWelcomeOverlay", typeof(RectTransform), typeof(Image));
+        overlay.transform.SetParent(menuCanvas.transform, false);
+        RectTransform overlayRect = overlay.GetComponent<RectTransform>();
+        SetRect(overlayRect, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+        Image overlayImage = overlay.GetComponent<Image>();
+        overlayImage.color = new Color(0.005f, 0.018f, 0.025f, 0.82f);
+        overlayImage.raycastTarget = true;
+        tutorialWelcomeOverlayGroup = overlay.AddComponent<CanvasGroup>();
+        tutorialWelcomeOverlayGroup.alpha = 0f;
+        tutorialWelcomeOverlayGroup.interactable = true;
+        tutorialWelcomeOverlayGroup.blocksRaycasts = true;
+
+        tutorialWelcomePanel = CreatePanel(overlay.transform, "TutorialWelcomePanel",
+            TutorialWelcomePanelWidth, TutorialWelcomePanelHeight);
+        tutorialWelcomePanel.GetComponent<Image>().color = new Color(0.0f, 0.22f, 0.21f, 0.96f);
+        tutorialWelcomePanelGroup = tutorialWelcomePanel.AddComponent<CanvasGroup>();
+        tutorialWelcomePanelGroup.alpha = 0f;
+        Outline panelOutline = tutorialWelcomePanel.AddComponent<Outline>();
+        panelOutline.effectColor = new Color(0.11f, 0.92f, 0.87f, 1f);
+        panelOutline.effectDistance = new Vector2(2f, -2f);
+        panelOutline.useGraphicAlpha = true;
+
+        CreateImage(tutorialWelcomePanel.transform, "WelcomeAccentLine", new Color(0.88f, 1f, 0.98f, 0.95f),
+            new Vector2(0.22f, 0.85f), new Vector2(0.78f, 0.85f), new Vector2(0.5f, 0.5f), Vector2.zero,
+            new Vector2(0f, 3f));
+        CreateText(tutorialWelcomePanel.transform, "TutorialWelcomeMessage", TutorialWelcomeMessage,
+            TutorialWelcomeMessageFontSize, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter,
+            new Vector2(0f, -8f), new Vector2(TutorialWelcomePanelWidth - 100, 360));
+        CreateButton(tutorialWelcomePanel.transform, "TutorialWelcomeNextButton", "Next",
+            TutorialWelcomeButtonWidth, TutorialWelcomeButtonHeight, new Vector2(0f, -220f), StartTutorialScene);
+        tutorialWelcomePanel.SetActive(false);
+    }
+
+    private IEnumerator PresentTutorialWelcome()
+    {
+        if (tutorialWelcomeOverlayGroup == null || tutorialWelcomePanelGroup == null)
+            yield break;
+
+        while (tutorialWelcomeOverlayGroup.alpha < 1f)
+        {
+            tutorialWelcomeOverlayGroup.alpha = Mathf.MoveTowards(tutorialWelcomeOverlayGroup.alpha, 1f,
+                Time.unscaledDeltaTime / TutorialWelcomeFadeDuration);
+            yield return null;
+        }
+
+        tutorialWelcomePanel.SetActive(true);
+        while (tutorialWelcomePanelGroup.alpha < 1f)
+        {
+            tutorialWelcomePanelGroup.alpha = Mathf.MoveTowards(tutorialWelcomePanelGroup.alpha, 1f,
+                Time.unscaledDeltaTime / TutorialWelcomeFadeDuration);
+            yield return null;
+        }
+
+        isPresentingTutorialWelcome = false;
+    }
+
+    private void StartTutorialScene()
+    {
+        if (isTutorialEligibleForWelcome)
+            LeaderboardManager.MarkTutorialStartedForActiveSession();
+        SceneManager.LoadScene(TutorialSceneName);
+    }
+
     /// <summary>
     /// Opens the difficulty selection screen when the Play button is selected.
     /// </summary>
@@ -141,8 +252,7 @@ public class MainMenuController : MonoBehaviour
     {
         if (LeaderboardManager.ShouldStartTutorialOnPlay())
         {
-            LeaderboardManager.MarkTutorialStartedForActiveSession();
-            SceneManager.LoadScene(TutorialSceneName);
+            ShowTutorialWelcome();
             return;
         }
 

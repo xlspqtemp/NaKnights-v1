@@ -45,13 +45,6 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
 
         TutorialFlowChapter chapter = new TutorialFlowChapter(ChapterName, new List<TutorialFlowStep>
         {
-            new TutorialFlowMessageStep(
-                "Welcome player! This is your first day of training!\n\n" +
-                "Lets get you briefed with the basics shall we??\n\n" +
-                "In this tutorial, you will learn how to train, deploy\n" +
-                "and keep the body healthy!\n\n" +
-                "Lets get started!",
-                TutorialFlowMessagePosition.Center),
             new TutorialFlowWaitStep(
                 "Use the right mouse button to pan the camera, then scroll to zoom in and out.",
                 () =>

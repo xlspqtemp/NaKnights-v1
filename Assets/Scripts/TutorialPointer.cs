@@ -17,10 +17,6 @@ public sealed class TutorialPointer : MonoBehaviour
     private const float BlinkFrequency = 9f;
     private const float BlinkScaleAmount = 0.045f;
     private const float SpritePixelsPerUnit = 100f;
-    private const int ArrowSheetColumns = 4;
-    private const int ArrowSheetRows = 4;
-    private const int ArrowCellColumn = 1;
-    private const int ArrowCellRowFromBottom = 2;
 
     [SerializeField] private TutorialPointerDirection defaultDirection = TutorialPointerDirection.Auto;
     [SerializeField] private Color blinkColor = new Color(0.25f, 0.95f, 1f, 1f);
@@ -172,13 +168,9 @@ public sealed class TutorialPointer : MonoBehaviour
             return null;
         }
 
-        Rect arrowCell = new Rect(
-            arrowTexture.width * ArrowCellColumn / (float)ArrowSheetColumns,
-            arrowTexture.height * ArrowCellRowFromBottom / (float)ArrowSheetRows,
-            arrowTexture.width / (float)ArrowSheetColumns,
-            arrowTexture.height / (float)ArrowSheetRows);
-        Sprite createdSprite = Sprite.Create(arrowTexture, arrowCell, new Vector2(0.5f, 0.5f), SpritePixelsPerUnit,
-            0, SpriteMeshType.FullRect);
+        Sprite createdSprite = Sprite.Create(arrowTexture,
+            new Rect(0f, 0f, arrowTexture.width, arrowTexture.height),
+            new Vector2(0.5f, 0.5f), SpritePixelsPerUnit, 0, SpriteMeshType.FullRect);
         createdSprite.name = "TutorialPointerArrowFromResources";
         return createdSprite;
     }
