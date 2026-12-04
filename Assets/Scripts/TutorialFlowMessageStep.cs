@@ -5,8 +5,10 @@ using UnityEngine;
 [Serializable]
 public sealed class TutorialFlowMessageStep : TutorialFlowStep
 {
-    [SerializeField, TextArea(2, 5)] private string text;
+    [SerializeField, TextArea(2, 8)] private string text;
+    [NonSerialized] private TutorialFlowStepMessageOverlay messageOverlay;
 
+    /// <summary>Gets the message text displayed for this step.</summary>
     public string Text => text;
 
     /// <summary>Creates an empty message step for Unity serialization.</summary>
@@ -17,8 +19,21 @@ public sealed class TutorialFlowMessageStep : TutorialFlowStep
 
     /// <summary>Creates a message step with the provided text.</summary>
 
-    public TutorialFlowMessageStep(string text)
+    public TutorialFlowMessageStep(string text, TutorialFlowMessagePosition messagePosition = TutorialFlowMessagePosition.Top)
     {
         this.text = text;
+        MessagePosition = messagePosition;
+    }
+
+    protected override void OnEnter()
+    {
+        messageOverlay = UnityEngine.Object.FindFirstObjectByType<TutorialFlowStepMessageOverlay>();
+        messageOverlay?.ShowMessage(text);
+    }
+
+    protected override void OnExit()
+    {
+        messageOverlay?.ClearMessage();
+        messageOverlay = null;
     }
 }

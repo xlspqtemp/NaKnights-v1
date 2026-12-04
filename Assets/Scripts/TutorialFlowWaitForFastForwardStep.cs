@@ -10,6 +10,7 @@ public sealed class TutorialFlowWaitForFastForwardStep : TutorialFlowStep, ITuto
     [SerializeField, TextArea(2, 5)] private string messageText;
     [SerializeReference] private TutorialFlowTargetResolver targetResolver;
     [SerializeField] private TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto;
+    [SerializeField] private bool resetSpeedBeforeWaiting;
 
     [NonSerialized] private TutorialPointer tutorialPointer;
     [NonSerialized] private TutorialFlowRuntime tutorialFlowRuntime;
@@ -23,16 +24,19 @@ public sealed class TutorialFlowWaitForFastForwardStep : TutorialFlowStep, ITuto
         messageText = string.Empty;
         targetResolver = null;
         pointerDirection = TutorialPointerDirection.Auto;
+        resetSpeedBeforeWaiting = false;
     }
 
-    /// <summary>Creates a fast-forward wait step with an optional UI target to indicate.</summary>
+    /// <summary>Creates a fast-forward wait step with an optional UI target and speed reset.</summary>
     public TutorialFlowWaitForFastForwardStep(string messageText,
         TutorialFlowTargetResolver targetResolver = null,
-        TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto)
+        TutorialPointerDirection pointerDirection = TutorialPointerDirection.Auto,
+        bool resetSpeedBeforeWaiting = false)
     {
         this.messageText = messageText ?? string.Empty;
         this.targetResolver = targetResolver;
         this.pointerDirection = pointerDirection;
+        this.resetSpeedBeforeWaiting = resetSpeedBeforeWaiting;
     }
 
     /// <summary>Gets the message shown while waiting for fast-forward.</summary>
@@ -44,8 +48,9 @@ public sealed class TutorialFlowWaitForFastForwardStep : TutorialFlowStep, ITuto
         tutorialFlowRuntime = UnityEngine.Object.FindFirstObjectByType<TutorialFlowRuntime>();
         tutorialFlowRuntime?.Register(this);
         messageOverlay = UnityEngine.Object.FindFirstObjectByType<TutorialFlowStepMessageOverlay>();
-        if (messageOverlay != null)
-            messageOverlay.ShowMessage(messageText);
+        messageOverlay?.ShowMessage(messageText);
+        if (resetSpeedBeforeWaiting)
+            GameplaySpeed.SetMode(0);
 
         nextPollTime = Time.unscaledTime;
         TickFlowStep();

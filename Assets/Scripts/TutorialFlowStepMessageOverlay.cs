@@ -1,44 +1,276 @@
 using UnityEngine;
 
-/// <summary>Displays the active click or wait step's message without changing the existing flow overlay.</summary>
+/// <summary>Displays tutorial messages and in-panel navigation controls.</summary>
 public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
 {
-    private const float PanelWidth = 640f;
-    private const float PanelHeight = 58f;
-    private const float VerticalScreenPosition = 0.34f;
-    private const float ScreenEdgePadding = 12f;
-    private const int FontSize = 20;
+    private const float MaximumPanelWidth = 450f;
+    private const float MinimumPanelHeight = 118f;
+    private const float PanelScreenPadding = 14f;
+    private const float TopScreenFraction = 0.10f;
+    private const float BottomScreenFraction = 0.10f;
+    private const float FadeDuration = 0.22f;
+    private const float BorderThickness = 1.5f;
+    private const float PanelPadding = 14f;
+    private const float CounterStripHeight = 22f;
+    private const float ButtonHeight = 34f;
+    private const float ButtonGap = 6f;
+    private const int MessageFontSize = 16;
+    private const int ButtonFontSize = 12;
+    private const int CounterFontSize = 11;
+    private static readonly Color PanelBorderColor = new Color(0.0f, 0.87f, 0.84f, 0.95f);
+    private static readonly Color PanelBackgroundColor = new Color(0.012f, 0.10f, 0.13f, 0.96f);
+    private static readonly Color PrimaryButtonColor = new Color(0.0f, 0.67f, 0.65f, 1f);
+    private static readonly Color SecondaryButtonColor = new Color(0.025f, 0.31f, 0.33f, 1f);
+    private static readonly Color CounterColor = new Color(0.31f, 0.96f, 0.91f, 1f);
+
+    [SerializeField] private TutorialFlowManager tutorialFlowManager;
+    [SerializeField] private TutorialFlowDebugOverlay buttonRouter;
+    [SerializeField] private Font panelFont;
 
     private string message;
+    private string pendingMessage;
+    private TutorialFlowMessagePosition messagePosition = TutorialFlowMessagePosition.Top;
+    private TutorialFlowMessagePosition pendingMessagePosition = TutorialFlowMessagePosition.Top;
+    private float fadeAlpha;
+    private bool fadingOut;
+    private GUIStyle messageStyle;
+    private GUIStyle buttonLabelStyle;
+    private GUIStyle counterStyle;
 
     /// <summary>Shows the supplied step message.</summary>
     public void ShowMessage(string text)
     {
-        message = text;
+        if (string.IsNullOrEmpty(text))
+        {
+            ClearMessage();
+            return;
+        }
+
+        TutorialFlowMessagePosition requestedPosition = tutorialFlowManager != null && tutorialFlowManager.CurrentStep != null
+            ? tutorialFlowManager.CurrentStep.MessagePosition
+            : TutorialFlowMessagePosition.Top;
+
+        if (string.IsNullOrEmpty(message) || (fadeAlpha <= 0f && !fadingOut))
+        {
+            message = text;
+            messagePosition = requestedPosition;
+            fadeAlpha = 0f;
+            fadingOut = false;
+            pendingMessage = null;
+            return;
+        }
+
+        if (message == text && messagePosition == requestedPosition && !fadingOut)
+            return;
+
+        pendingMessage = text;
+        pendingMessagePosition = requestedPosition;
+        fadingOut = true;
     }
 
-    /// <summary>Hides the step message.</summary>
+    /// <summary>Fades out and hides the current step message.</summary>
     public void ClearMessage()
     {
-        message = null;
+        pendingMessage = null;
+        if (!string.IsNullOrEmpty(message))
+            fadingOut = true;
+    }
+
+    private void Awake()
+    {
+        if (tutorialFlowManager == null)
+            tutorialFlowManager = GetComponent<TutorialFlowManager>();
+        if (tutorialFlowManager == null)
+            tutorialFlowManager = FindFirstObjectByType<TutorialFlowManager>();
+        if (buttonRouter == null)
+            buttonRouter = GetComponent<TutorialFlowDebugOverlay>();
+    }
+
+    private void Update()
+    {
+        float fadeStep = Time.unscaledDeltaTime / FadeDuration;
+        if (fadingOut)
+        {
+            fadeAlpha = Mathf.MoveTowards(fadeAlpha, 0f, fadeStep);
+            if (fadeAlpha <= 0f)
+            {
+                if (!string.IsNullOrEmpty(pendingMessage))
+                {
+                    message = pendingMessage;
+                    messagePosition = pendingMessagePosition;
+                    pendingMessage = null;
+                    fadingOut = false;
+                }
+                else
+                {
+                    message = null;
+                    fadingOut = false;
+                }
+            }
+        }
+        else if (!string.IsNullOrEmpty(message))
+        {
+            fadeAlpha = Mathf.MoveTowards(fadeAlpha, 1f, fadeStep);
+        }
     }
 
     private void OnGUI()
     {
-        if (string.IsNullOrEmpty(message) || Event.current.type != EventType.Repaint)
+        if (string.IsNullOrEmpty(message) || fadeAlpha <= 0f)
             return;
 
-        float left = Mathf.Max(ScreenEdgePadding, (Screen.width - PanelWidth) * 0.5f);
-        float top = Mathf.Clamp(Screen.height * VerticalScreenPosition, ScreenEdgePadding,
-            Mathf.Max(ScreenEdgePadding, Screen.height - PanelHeight - ScreenEdgePadding));
-        Rect messageRect = new Rect(left, top, PanelWidth, PanelHeight);
-        GUI.Box(messageRect, GUIContent.none);
-        GUIStyle labelStyle = new GUIStyle(GUI.skin.label)
+        EnsureStyles();
+        TutorialFlowMessagePosition position = messagePosition;
+
+        float panelWidth = Mathf.Min(MaximumPanelWidth, Screen.width - PanelScreenPadding * 2f);
+        float contentWidth = Mathf.Max(160f, panelWidth - PanelPadding * 2f);
+        float contentHeight = messageStyle.CalcHeight(new GUIContent(message), contentWidth);
+        float panelHeight = Mathf.Max(MinimumPanelHeight,
+            CounterStripHeight + contentHeight + ButtonGap + ButtonHeight + PanelPadding * 2f);
+        Rect panelRect = GetPanelRect(panelWidth, panelHeight, position);
+
+        Color previousGuiColor = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, fadeAlpha);
+        if (position == TutorialFlowMessagePosition.Center)
+            DrawFilledRect(new Rect(0f, 0f, Screen.width, Screen.height), Color.black, 0.48f);
+
+        DrawPanel(panelRect);
+        DrawMessageAndCounter(panelRect, contentHeight);
+        DrawButtons(panelRect);
+        GUI.color = previousGuiColor;
+    }
+
+    private Rect GetPanelRect(float panelWidth, float panelHeight, TutorialFlowMessagePosition position)
+    {
+        float left = (Screen.width - panelWidth) * 0.5f;
+        float top;
+        switch (position)
         {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = FontSize,
-            wordWrap = true
-        };
-        GUI.Label(messageRect, message, labelStyle);
+            case TutorialFlowMessagePosition.Bottom:
+                top = Screen.height - panelHeight - Screen.height * BottomScreenFraction;
+                break;
+            case TutorialFlowMessagePosition.Center:
+                top = (Screen.height - panelHeight) * 0.5f;
+                break;
+            default:
+                top = Screen.height * TopScreenFraction;
+                break;
+        }
+
+        top = Mathf.Clamp(top, PanelScreenPadding,
+            Mathf.Max(PanelScreenPadding, Screen.height - panelHeight - PanelScreenPadding));
+        return new Rect(left, top, panelWidth, panelHeight);
+    }
+
+    private void DrawPanel(Rect panelRect)
+    {
+        DrawFilledRect(panelRect, PanelBorderColor, 1f);
+        Rect innerRect = new Rect(panelRect.x + BorderThickness, panelRect.y + BorderThickness,
+            panelRect.width - BorderThickness * 2f, panelRect.height - BorderThickness * 2f);
+        DrawFilledRect(innerRect, PanelBackgroundColor, 1f);
+    }
+
+    private void DrawMessageAndCounter(Rect panelRect, float contentHeight)
+    {
+        Rect messageRect = new Rect(panelRect.x + PanelPadding, panelRect.y + CounterStripHeight,
+            panelRect.width - PanelPadding * 2f, contentHeight);
+        GUI.Label(messageRect, message, messageStyle);
+
+        if (tutorialFlowManager == null || tutorialFlowManager.CurrentChapter == null)
+            return;
+
+        int stepCount = tutorialFlowManager.CurrentChapter.Steps != null
+            ? tutorialFlowManager.CurrentChapter.Steps.Count
+            : 0;
+        if (stepCount <= 0)
+            return;
+
+        string stepCounter = (tutorialFlowManager.CurrentStepIndex + 1) + "/" + stepCount;
+        Rect counterRect = new Rect(panelRect.xMax - PanelPadding - 58f, panelRect.y + 5f, 58f, 22f);
+        GUI.Label(counterRect, stepCounter, counterStyle);
+    }
+
+    private void DrawButtons(Rect panelRect)
+    {
+        TutorialFlowStep currentStep = tutorialFlowManager != null ? tutorialFlowManager.CurrentStep : null;
+        if (currentStep == null || fadingOut || !string.IsNullOrEmpty(pendingMessage))
+            return;
+
+        float rowWidth = panelRect.width - PanelPadding * 2f;
+        float buttonWidth = (rowWidth - ButtonGap * 3f) / 4f;
+        float buttonTop = panelRect.yMax - PanelPadding - ButtonHeight;
+        bool isFirstStepOfChapterOne = tutorialFlowManager.CurrentStepIndex == 0 &&
+            tutorialFlowManager.CurrentChapter != null &&
+            tutorialFlowManager.CurrentChapter.Name == "Train and Deploy!";
+        bool showNext = currentStep is TutorialFlowMessageStep;
+
+        Rect backRect = GetButtonRect(panelRect, buttonTop, buttonWidth, 0);
+        Rect skipChapterRect = GetButtonRect(panelRect, buttonTop, buttonWidth, 1);
+        Rect skipTutorialRect = GetButtonRect(panelRect, buttonTop, buttonWidth, 2);
+        Rect nextRect = GetButtonRect(panelRect, buttonTop, buttonWidth, 3);
+
+        if (!isFirstStepOfChapterOne && DrawButton(backRect, "Back", false))
+            buttonRouter?.RequestBack();
+        if (DrawButton(skipChapterRect, buttonWidth >= 112f ? "Skip chapter" : "Skip", false))
+            buttonRouter?.RequestSkipChapter();
+        if (DrawButton(skipTutorialRect, buttonWidth >= 112f ? "Skip tutorial" : "Skip All", false))
+            buttonRouter?.RequestSkipAll();
+        if (showNext && DrawButton(nextRect, "Next", true))
+            buttonRouter?.RequestNext();
+    }
+
+    private Rect GetButtonRect(Rect panelRect, float top, float width, int index)
+    {
+        return new Rect(panelRect.x + PanelPadding + (width + ButtonGap) * index, top, width, ButtonHeight);
+    }
+
+    private bool DrawButton(Rect buttonRect, string label, bool isPrimary)
+    {
+        DrawFilledRect(buttonRect, isPrimary ? PrimaryButtonColor : SecondaryButtonColor, 1f);
+        bool clicked = GUI.Button(buttonRect, GUIContent.none, GUIStyle.none);
+        GUI.Label(buttonRect, label, buttonLabelStyle);
+        return clicked;
+    }
+
+    private static void DrawFilledRect(Rect rect, Color color, float opacity)
+    {
+        Color previousGuiColor = GUI.color;
+        color.a *= opacity * previousGuiColor.a;
+        GUI.color = color;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = previousGuiColor;
+    }
+
+    private void EnsureStyles()
+    {
+        if (messageStyle == null)
+        {
+            messageStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                font = panelFont,
+                fontSize = MessageFontSize,
+                wordWrap = true,
+                richText = false,
+                normal = { textColor = Color.white }
+            };
+            buttonLabelStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                font = panelFont,
+                fontSize = ButtonFontSize,
+                fontStyle = FontStyle.Bold,
+                wordWrap = false,
+                normal = { textColor = Color.white }
+            };
+            counterStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleRight,
+                font = panelFont,
+                fontSize = CounterFontSize,
+                fontStyle = FontStyle.Bold,
+                normal = { textColor = CounterColor }
+            };
+        }
     }
 }

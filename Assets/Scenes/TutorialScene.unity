@@ -10884,7 +10884,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 905300853}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fa4b078f63155134bb14c646ff8f5d50, type: 3}
   m_Name: 
@@ -20520,6 +20520,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6776a89866ae5dc4bb90c51d83388548, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialFlowStepMessageOverlay
+  panelFont: {fileID: 12800000, guid: d186c59d6ebc35c45b485686353888b8, type: 3}
 --- !u!114 &1737671311
 MonoBehaviour:
   m_ObjectHideFlags: 0

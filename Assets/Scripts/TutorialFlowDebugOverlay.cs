@@ -1,13 +1,8 @@
 using UnityEngine;
 
-/// <summary>Temporary OnGUI controls for testing the TutorialFlowManager.</summary>
+/// <summary>Routes the player-facing tutorial panel buttons to the flow manager.</summary>
 public sealed class TutorialFlowDebugOverlay : MonoBehaviour
 {
-    private const float OverlayLeft = 12f;
-    private const float OverlayTop = 12f;
-    private const float OverlayWidth = 390f;
-    private const float OverlayHeight = 250f;
-
     [SerializeField] private TutorialFlowManager tutorialFlowManager;
 
     private void Awake()
@@ -16,30 +11,27 @@ public sealed class TutorialFlowDebugOverlay : MonoBehaviour
             tutorialFlowManager = GetComponent<TutorialFlowManager>();
     }
 
-    private void OnGUI()
+    /// <summary>Advances a message-only tutorial step.</summary>
+    public void RequestNext()
     {
-        if (tutorialFlowManager == null)
-            return;
+        tutorialFlowManager?.Next();
+    }
 
-        GUILayout.BeginArea(new Rect(OverlayLeft, OverlayTop, OverlayWidth, OverlayHeight), "Tutorial Flow Debug (Temporary)", GUI.skin.window);
-        TutorialFlowChapter chapter = tutorialFlowManager.CurrentChapter;
-        TutorialFlowMessageStep messageStep = tutorialFlowManager.CurrentStep as TutorialFlowMessageStep;
-        GUILayout.Label("Chapter: " + (chapter != null ? chapter.Name : "None"));
-        GUILayout.Label("Step: " + (messageStep != null ? messageStep.Text : "None"));
+    /// <summary>Restarts the current tutorial chapter.</summary>
+    public void RequestBack()
+    {
+        tutorialFlowManager?.Back();
+    }
 
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Next"))
-            tutorialFlowManager.Next();
-        if (GUILayout.Button("Back"))
-            tutorialFlowManager.Back();
-        GUILayout.EndHorizontal();
+    /// <summary>Skips the current chapter.</summary>
+    public void RequestSkipChapter()
+    {
+        tutorialFlowManager?.SkipChapter();
+    }
 
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Skip Chapter"))
-            tutorialFlowManager.SkipChapter();
-        if (GUILayout.Button("Skip All"))
-            tutorialFlowManager.SkipAll();
-        GUILayout.EndHorizontal();
-        GUILayout.EndArea();
+    /// <summary>Finishes the tutorial and loads the game scene.</summary>
+    public void RequestSkipAll()
+    {
+        tutorialFlowManager?.SkipAll();
     }
 }

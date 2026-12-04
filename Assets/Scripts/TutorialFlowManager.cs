@@ -33,7 +33,8 @@ public sealed class TutorialFlowManager : MonoBehaviour
 
     private void Start()
     {
-        PlayFromChapter(0);
+        if (IsValidChapter(0))
+            PlayFromChapter(0);
     }
 
     /// <summary>Adds a chapter at runtime and returns its index.</summary>
@@ -63,44 +64,29 @@ public sealed class TutorialFlowManager : MonoBehaviour
         currentStep.Complete();
     }
 
-    /// <summary>Returns to the prior step for messages, or restarts the chapter for other step types.</summary>
+    /// <summary>Restarts the current chapter from its first step.</summary>
     public void Back()
     {
         if (currentStep == null || !IsValidChapter(currentChapterIndex))
             return;
 
-        if (!(currentStep is TutorialFlowMessageStep))
-        {
-            RestartChapter(currentChapterIndex);
-            return;
-        }
-
-        if (currentStepIndex > 0)
-        {
-            EnterStep(currentChapterIndex, currentStepIndex - 1, false);
-            return;
-        }
-
-        if (currentChapterIndex > 0)
-        {
-            int previousChapterIndex = currentChapterIndex - 1;
-            int previousStepIndex = chapters[previousChapterIndex].Steps.Count - 1;
-            if (previousStepIndex >= 0)
-                EnterStep(previousChapterIndex, previousStepIndex, true);
-        }
-        else
-        {
-            RestartChapter(currentChapterIndex);
-        }
+        RestartChapter(currentChapterIndex);
     }
 
-    /// <summary>Skips the current chapter when it is chapter 2 or later.</summary>
+    /// <summary>Skips to the next chapter, or finishes the tutorial if this is the last chapter.</summary>
     public void SkipChapter()
     {
-        if (currentChapterIndex <= 0 || tutorialFinished)
+        if (!IsValidChapter(currentChapterIndex) || tutorialFinished)
             return;
 
-        BeginChapter(currentChapterIndex + 1);
+        int nextChapterIndex = currentChapterIndex + 1;
+        if (!IsValidChapter(nextChapterIndex))
+        {
+            SkipAll();
+            return;
+        }
+
+        BeginChapter(nextChapterIndex);
     }
 
     /// <summary>Marks the tutorial complete and loads the main game scene.</summary>
@@ -129,25 +115,8 @@ public sealed class TutorialFlowManager : MonoBehaviour
 
     private void EnsureDefaultChapters()
     {
-        if (chapters != null && chapters.Count > 0)
-            return;
-
-        chapters = new List<TutorialFlowChapter>
-        {
-            CreateChapter("Train and Deploy!", "Placeholder: learn how training and deployment work.", "Placeholder: review the training controls."),
-            CreateChapter("Maintaining Barriers!", "Placeholder: learn how barriers protect each system.", "Placeholder: review barrier maintenance."),
-            CreateChapter("Fixing QTEs!", "Placeholder: learn how to respond to QTEs.", "Placeholder: review the available QTE responses."),
-            CreateChapter("The Real Training!", "Placeholder: prepare for the full training run.", "Placeholder: complete the final training overview.")
-        };
-    }
-
-    private TutorialFlowChapter CreateChapter(string name, string firstMessage, string secondMessage)
-    {
-        return new TutorialFlowChapter(name, new List<TutorialFlowStep>
-        {
-            new TutorialFlowMessageStep(firstMessage),
-            new TutorialFlowMessageStep(secondMessage)
-        });
+        if (chapters == null)
+            chapters = new List<TutorialFlowChapter>();
     }
 
     private void BeginChapter(int chapterIndex)
