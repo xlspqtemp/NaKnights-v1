@@ -8,7 +8,7 @@ using UnityEngine.UI;
 /// </summary>
 public class PauseController : MonoBehaviour
 {
-    private const float PauseManualButtonY = -10f;
+    private const float PauseTutorialButtonY = -10f;
     private const float PauseSettingsButtonY = -70f;
     private const float PauseRestartButtonY = -130f;
     private const float PauseMainMenuButtonY = -190f;
@@ -20,7 +20,7 @@ public class PauseController : MonoBehaviour
     private GameObject pauseRaycastBlocker;
     private DayCounterUI dayCounter;
     private HumanSnapshotAnimationDriver humanSnapshotAnimationDriver;
-    private Button pauseManualButton;
+    private Button pauseTutorialButton;
 
     private bool isPaused;
 
@@ -46,12 +46,12 @@ public class PauseController : MonoBehaviour
             mapLegendUI.Initialize(hudCanvas, pauseButtonRect);
         }
 
-        CreatePauseMenuManualButton();
+        CreatePauseMenuTutorialButton();
     }
 
-    private void CreatePauseMenuManualButton()
+    private void CreatePauseMenuTutorialButton()
     {
-        if (pausePanel == null)
+        if (TutorialConfig.IsTutorialModeActive || pausePanel == null)
             return;
 
         Transform pauseCard = pausePanel.transform.Find("PauseCard");
@@ -70,17 +70,19 @@ public class PauseController : MonoBehaviour
         (mainMenuButton as RectTransform).anchoredPosition = new Vector2(0f, PauseMainMenuButtonY);
 
         Transform existingButton = pauseCard.Find("PauseManualButton");
+        if (existingButton == null)
+            existingButton = pauseCard.Find("PauseTutorialButton");
         if (existingButton != null)
             Destroy(existingButton.gameObject);
 
-        GameObject buttonObject = new GameObject("PauseManualButton",
+        GameObject buttonObject = new GameObject("PauseTutorialButton",
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
         buttonObject.transform.SetParent(pauseCard, false);
         RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
         buttonRect.anchorMin = new Vector2(0.5f, 0.5f);
         buttonRect.anchorMax = new Vector2(0.5f, 0.5f);
         buttonRect.pivot = new Vector2(0.5f, 0.5f);
-        buttonRect.anchoredPosition = new Vector2(0f, PauseManualButtonY);
+        buttonRect.anchoredPosition = new Vector2(0f, PauseTutorialButtonY);
         buttonRect.sizeDelta = new Vector2(260f, 48f);
 
         Image buttonImage = buttonObject.GetComponent<Image>();
@@ -93,10 +95,10 @@ public class PauseController : MonoBehaviour
         buttonImage.color = PauseButtonColor;
         buttonImage.raycastTarget = true;
 
-        pauseManualButton = buttonObject.GetComponent<Button>();
-        pauseManualButton.targetGraphic = buttonImage;
-        pauseManualButton.transition = Selectable.Transition.ColorTint;
-        pauseManualButton.colors = new ColorBlock
+        pauseTutorialButton = buttonObject.GetComponent<Button>();
+        pauseTutorialButton.targetGraphic = buttonImage;
+        pauseTutorialButton.transition = Selectable.Transition.ColorTint;
+        pauseTutorialButton.colors = new ColorBlock
         {
             normalColor = PauseButtonColor,
             highlightedColor = PauseButtonHighlightColor,
@@ -106,8 +108,8 @@ public class PauseController : MonoBehaviour
             colorMultiplier = 1f,
             fadeDuration = 0.1f
         };
-        pauseManualButton.navigation = new Navigation { mode = Navigation.Mode.None };
-        pauseManualButton.onClick.AddListener(OpenManualFromPause);
+        pauseTutorialButton.navigation = new Navigation { mode = Navigation.Mode.None };
+        pauseTutorialButton.onClick.AddListener(OpenTutorialFromPause);
 
         GameObject labelObject = new GameObject("Label",
             typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
@@ -124,11 +126,12 @@ public class PauseController : MonoBehaviour
         label.fontStyle = FontStyles.Bold;
         label.alignment = TextAlignmentOptions.Center;
         label.color = new Color(0.82f, 0.95f, 1f, 1f);
-        label.text = "MANUAL";
+        label.text = "TUTORIAL";
         label.raycastTarget = false;
         buttonRect.SetSiblingIndex(settingsButton.GetSiblingIndex());
         ApplyPauseMenuFont(pauseCard);
     }
+
 
     private static void ApplyPauseMenuFont(Transform pauseCard)
     {
@@ -144,35 +147,31 @@ public class PauseController : MonoBehaviour
         }
     }
 
-    /// <summary>Opens the configured manual from the pause menu while keeping gameplay paused.</summary>
-    public void OpenManualFromPause()
+    /// <summary>Starts TutorialScene while preserving this unfinished gameplay session for return.</summary>
+    public void OpenTutorialFromPause()
     {
-        Transform hudCanvas = GameObject.Find("HUDCanvas")?.transform;
-        if (hudCanvas == null || pausePanel == null)
+        if (TutorialConfig.IsTutorialModeActive)
             return;
 
-        SlideshowManualScreen.Closed -= HandleManualClosed;
-        pausePanel.SetActive(false);
-        SlideshowManualScreen.ShowConfigured(hudCanvas);
-        SlideshowManualScreen.Closed += HandleManualClosed;
-    }
-
-    private void HandleManualClosed()
-    {
-        SlideshowManualScreen.Closed -= HandleManualClosed;
-        if (!isPaused || pausePanel == null)
+        if (!RunPersistence.QueueCurrentRunForTutorialResume())
+        {
+            Debug.LogWarning("[Tutorial] Could not preserve the active run, so the tutorial was not opened.");
             return;
+        }
 
-        pausePanel.SetActive(true);
-        pausePanel.transform.SetAsLastSibling();
+        LeaderboardManager.MarkTutorialStartedForActiveSession();
+        SetPaused(false);
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        TutorialSceneTransitionFade.LoadTutorialScene();
     }
 
     private void OnDestroy()
     {
-        SlideshowManualScreen.Closed -= HandleManualClosed;
-        if (pauseManualButton != null)
-            pauseManualButton.onClick.RemoveListener(OpenManualFromPause);
+        if (pauseTutorialButton != null)
+            pauseTutorialButton.onClick.RemoveListener(OpenTutorialFromPause);
     }
+
 
 
     private void CreatePauseRaycastBlocker()

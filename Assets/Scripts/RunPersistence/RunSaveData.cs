@@ -19,6 +19,11 @@ public sealed class RunSaveData
     public float runStartGameMinutes;
     public int gameplaySpeedMode;
     public float wellness;
+    public float digestiveBarrier;
+    public float respiratoryBarrier;
+    public bool hasBarrierState;
+    public int selectedLayer;
+    public bool hasSelectedLayerState;
     public bool criticalWasEntered;
     public bool finalDayWasEvaluated;
     public bool bacteremiaIsActive;
@@ -156,6 +161,8 @@ public static class RunPersistence
     private const int CurrentSchemaVersion = 1;
     private const float AutosaveIntervalSeconds = 15f;
     private const string SaveFilePrefix = "active-run-v1-";
+    private const string DigestiveBarrierObjectName = "Digestive";
+    private const string RespiratoryBarrierObjectName = "Respiratory";
     private static RunSaveData pendingRestore;
     private static bool restoreInProgress;
     private static RunAutosaver autosaver;
@@ -193,6 +200,24 @@ public static class RunPersistence
         if (TutorialConfig.IsTutorialModeActive)
             return false;
 
+        RunSaveData save = ReadValidSave();
+        if (save == null || !save.unfinished)
+            return false;
+
+        pendingRestore = save;
+        restoreInProgress = true;
+        DifficultySettings.SetActiveRunDifficulty(save.difficultyIndex);
+        return true;
+    }
+
+    /// <summary>Captures and queues the active run so it can resume after TutorialScene exits.</summary>
+    public static bool QueueCurrentRunForTutorialResume()
+    {
+        if (TutorialConfig.IsTutorialModeActive || restoreInProgress || pendingRestore != null)
+            return false;
+
+        if (!SaveActiveRun())
+            return false;
         RunSaveData save = ReadValidSave();
         if (save == null || !save.unfinished)
             return false;
@@ -251,6 +276,7 @@ public static class RunPersistence
             if (batchSpawner != null)
                 batchSpawner.RebindRestoredRunStatsUnits(runStats);
         }
+        RestoreResumeNavigationState(save);
 
         dayCounter.SetActive(true);
         restoreInProgress = false;
@@ -260,16 +286,16 @@ public static class RunPersistence
     }
 
     /// <summary>Captures and atomically writes the current unfinished run.</summary>
-    public static void SaveActiveRun()
+    public static bool SaveActiveRun()
     {
         if (TutorialConfig.IsTutorialModeActive || restoreInProgress || pendingRestore != null)
-            return;
+            return false;
 
         WellnessManager wellness = UnityEngine.Object.FindFirstObjectByType<WellnessManager>();
         DayCounterUI dayCounter = UnityEngine.Object.FindFirstObjectByType<DayCounterUI>();
         InfectionSpawner infectionSpawner = UnityEngine.Object.FindFirstObjectByType<InfectionSpawner>();
         if (wellness == null || dayCounter == null || infectionSpawner == null || wellness.HasRunEnded)
-            return;
+            return false;
 
         RunSaveData save = new RunSaveData
         {
@@ -283,6 +309,7 @@ public static class RunPersistence
             gameplaySpeedMode = GameplaySpeed.SelectedModeIndex,
             wellness = wellness.CurrentWellness
         };
+        CaptureResumeNavigationState(save);
         wellness.CaptureRunState(save);
         infectionSpawner.CaptureRunState(save);
         LymphaticBatchSpawner batchSpawner = UnityEngine.Object.FindFirstObjectByType<LymphaticBatchSpawner>();
@@ -317,14 +344,85 @@ public static class RunPersistence
             {
                 File.Move(temporaryPath, path);
             }
+
+            return true;
         }
         catch (Exception exception)
         {
             Debug.LogError("[RunPersistence] Could not write active run save: " + exception.Message);
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
+            return false;
         }
     }
+    private static void CaptureResumeNavigationState(RunSaveData save)
+    {
+        if (save == null)
+            return;
+
+        BarrierHealth digestiveBarrier = FindBarrierHealth(DigestiveBarrierObjectName);
+        if (digestiveBarrier != null)
+        {
+            save.digestiveBarrier = digestiveBarrier.CurrentBarrier;
+            save.hasBarrierState = true;
+        }
+
+        BarrierHealth respiratoryBarrier = FindBarrierHealth(RespiratoryBarrierObjectName);
+        if (respiratoryBarrier != null)
+        {
+            save.respiratoryBarrier = respiratoryBarrier.CurrentBarrier;
+            save.hasBarrierState = true;
+        }
+
+        CameraScript cameraController = UnityEngine.Object.FindFirstObjectByType<CameraScript>();
+        if (cameraController != null)
+        {
+            save.selectedLayer = cameraController.SelectedLayer;
+            save.hasSelectedLayerState = true;
+        }
+    }
+
+    private static void RestoreResumeNavigationState(RunSaveData save)
+    {
+        if (save == null)
+            return;
+
+        if (save.hasBarrierState)
+        {
+            BarrierHealth digestiveBarrier = FindBarrierHealth(DigestiveBarrierObjectName);
+            if (digestiveBarrier != null)
+                digestiveBarrier.CurrentBarrier = Mathf.Clamp(save.digestiveBarrier, 0f, 100f);
+
+            BarrierHealth respiratoryBarrier = FindBarrierHealth(RespiratoryBarrierObjectName);
+            if (respiratoryBarrier != null)
+                respiratoryBarrier.CurrentBarrier = Mathf.Clamp(save.respiratoryBarrier, 0f, 100f);
+        }
+
+        if (save.hasSelectedLayerState)
+        {
+            CameraScript cameraController = UnityEngine.Object.FindFirstObjectByType<CameraScript>();
+            if (cameraController != null)
+                cameraController.SelectLayerWithoutCameraMove(save.selectedLayer);
+        }
+    }
+
+    private static BarrierHealth FindBarrierHealth(string objectName)
+    {
+        BarrierHealth[] barriers = UnityEngine.Object.FindObjectsByType<BarrierHealth>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (BarrierHealth barrier in barriers)
+        {
+            if (barrier != null && string.Equals(barrier.gameObject.name, objectName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return barrier;
+            }
+        }
+
+        return null;
+    }
+
+
 
     /// <summary>Clears the active-save eligibility when a run ends.</summary>
     public static void ClearActiveSave()
