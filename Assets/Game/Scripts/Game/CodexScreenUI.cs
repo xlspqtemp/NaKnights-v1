@@ -13,6 +13,7 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const string ConceptCardIconResourcePath = "UI/Concept card icon";
     private const string PathogenTabIconResourcePath = "UI/Pathogen for codex";
     private const string CellUnitsTabIconResourcePath = "UI/Units for codex";
+    private const string GameplayTabIconResourcePath = "UI/Gameplay icon actual";
     private const string ConceptLockedMessage = "Locked! play the game more!";
     private const string PathogenLockedMessage = "Locked! play the game more! theres more to discover!";
     private const int ConceptCardCount = 10;
@@ -159,7 +160,8 @@ public sealed class CodexScreenUI : MonoBehaviour
         None,
         ConceptCards,
         Pathogens,
-        CellUnits
+        CellUnits,
+        Gameplay
     }
 
     private sealed class CategoryDefinition
@@ -194,15 +196,19 @@ public sealed class CodexScreenUI : MonoBehaviour
     private RectTransform conceptPageRoot;
     private RectTransform pathogenPageRoot;
     private RectTransform cellUnitsPageRoot;
+    private RectTransform gameplayPageRoot;
     private CodexCellUnitsPageUI cellUnitsPageUI;
+    private CodexGameplayPageUI gameplayPageUI;
     private RectTransform modalRoot;
     private TextMeshProUGUI modalMessageLabel;
     private Button conceptTabButton;
     private Button pathogenTabButton;
     private Button cellUnitsTabButton;
+    private Button gameplayTabButton;
     private Image conceptTabBackground;
     private Image pathogenTabBackground;
     private Image cellUnitsTabBackground;
+    private Image gameplayTabBackground;
     private TextMeshProUGUI pathogenProgressLabel;
     private CodexPage activePage;
     private InfectionPathogenType activePathogenCategoryType;
@@ -612,6 +618,10 @@ public sealed class CodexScreenUI : MonoBehaviour
         cellUnitsPageRoot = CreatePageRoot("Cell Units Page", parent);
         cellUnitsPageUI = cellUnitsPageRoot.gameObject.AddComponent<CodexCellUnitsPageUI>();
         cellUnitsPageUI.Initialize(cellUnitsPageRoot, canvasWidth, canvasHeight, sidebarWidth);
+
+        gameplayPageRoot = CreatePageRoot("Gameplay Page", parent);
+        gameplayPageUI = gameplayPageRoot.gameObject.AddComponent<CodexGameplayPageUI>();
+        gameplayPageUI.Initialize(gameplayPageRoot, canvasWidth, canvasHeight, sidebarWidth);
     }
 
     private RectTransform CreatePageRoot(string objectName, Transform parent)
@@ -628,16 +638,21 @@ public sealed class CodexScreenUI : MonoBehaviour
     private void CreateNavigationButtons(RectTransform parent)
     {
         float tabWidth = Mathf.Max(148f, sidebarWidth - 48f);
-        float tabHeight = Mathf.Min(180f, canvasHeight * 0.25f);
+        float slotHeight = canvasHeight / 4f;
+        float tabHeight = Mathf.Min(180f, slotHeight * 0.86f);
+        float topInset = (slotHeight - tabHeight) * 0.5f;
         conceptTabButton = CreateNavigationButton(parent, "Concept Cards Tab", "CONCEPT CARDS",
-            ConceptCardIconResourcePath, 20f, Mathf.Max(82f, canvasHeight * 0.10f), tabWidth, tabHeight,
+            ConceptCardIconResourcePath, 20f, topInset, tabWidth, tabHeight,
             out conceptTabBackground, () => SetPage(CodexPage.ConceptCards));
         pathogenTabButton = CreateNavigationButton(parent, "Pathogens Tab", "PATHOGENS",
-            PathogenTabIconResourcePath, 20f, Mathf.Max(220f, canvasHeight * 0.36f), tabWidth, tabHeight,
+            PathogenTabIconResourcePath, 20f, slotHeight + topInset, tabWidth, tabHeight,
             out pathogenTabBackground, () => SetPage(CodexPage.Pathogens));
         cellUnitsTabButton = CreateNavigationButton(parent, "Cell Units Tab", "CELL UNITS",
-            CellUnitsTabIconResourcePath, 20f, Mathf.Max(360f, canvasHeight * 0.62f), tabWidth, tabHeight,
+            CellUnitsTabIconResourcePath, 20f, slotHeight * 2f + topInset, tabWidth, tabHeight,
             out cellUnitsTabBackground, () => SetPage(CodexPage.CellUnits));
+        gameplayTabButton = CreateNavigationButton(parent, "Gameplay Tab", "GAMEPLAY",
+            GameplayTabIconResourcePath, 20f, slotHeight * 3f + topInset, tabWidth, tabHeight,
+            out gameplayTabBackground, () => SetPage(CodexPage.Gameplay));
     }
 
     private Button CreateNavigationButton(RectTransform parent, string objectName, string label,
@@ -1180,6 +1195,8 @@ public sealed class CodexScreenUI : MonoBehaviour
             if (page != CodexPage.CellUnits && cellUnitsPageUI != null)
                 cellUnitsPageUI.ResetDetailView();
         }
+        if (gameplayPageRoot != null)
+            gameplayPageRoot.gameObject.SetActive(page == CodexPage.Gameplay);
 
         if (page == CodexPage.ConceptCards)
             BuildConceptCards();
@@ -1188,6 +1205,8 @@ public sealed class CodexScreenUI : MonoBehaviour
             UpdatePathogenProgressLabel();
             BuildPathogenRows();
         }
+        else if (page == CodexPage.Gameplay && gameplayPageUI != null)
+            gameplayPageUI.Open();
 
         UpdateTitleAndTabs();
     }
@@ -1196,7 +1215,9 @@ public sealed class CodexScreenUI : MonoBehaviour
     {
         if (titleLabel != null)
         {
-            if (activePage == CodexPage.CellUnits)
+            if (activePage == CodexPage.Gameplay)
+                titleLabel.text = "CODEX - GAMEPLAY";
+            else if (activePage == CodexPage.CellUnits)
                 titleLabel.text = "CODEX - CELL UNITS";
             else if (activePage == CodexPage.Pathogens)
                 titleLabel.text = "CODEX - PATHOGENS";
@@ -1224,6 +1245,10 @@ public sealed class CodexScreenUI : MonoBehaviour
                 : Color.clear;
         if (cellUnitsTabBackground != null)
             cellUnitsTabBackground.color = activePage == CodexPage.CellUnits
+                ? new Color(0.02f, 0.36f, 0.38f, 0.26f)
+                : Color.clear;
+        if (gameplayTabBackground != null)
+            gameplayTabBackground.color = activePage == CodexPage.Gameplay
                 ? new Color(0.02f, 0.36f, 0.38f, 0.26f)
                 : Color.clear;
     }

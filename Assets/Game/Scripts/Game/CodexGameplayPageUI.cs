@@ -1,0 +1,304 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>Builds the Codex gameplay guide with screenshot and explanation steps.</summary>
+public sealed class CodexGameplayPageUI : MonoBehaviour
+{
+    private const int StepsPerTopic = 2;
+    private const int LastIndexOffset = 1;
+    private const int MinimumTextureDimension = 1;
+    private const float ContentLeftInset = 34f;
+    private const float ContentRightInset = 40f;
+    private const float HeaderTop = 72f;
+    private const float HeaderHeight = 64f;
+    private const float ScreenshotTopGap = 16f;
+    private const float ScreenshotBottomGap = 116f;
+    private const float NavigationButtonSize = 68f;
+    private const float ScreenshotPadding = 12f;
+    private const string FontResourcePath = "BankGothicMediumSDF";
+
+    private static readonly Color HeaderColor = new Color(0.015f, 0.43f, 0.22f, 0.98f);
+    private static readonly Color PanelColor = new Color(0.002f, 0.025f, 0.032f, 0.96f);
+    private static readonly Color PanelBorderColor = new Color(0.02f, 0.78f, 0.82f, 0.9f);
+    private static readonly Color TextColor = new Color(0.91f, 0.98f, 0.98f, 1f);
+    private static readonly Color MutedTextColor = new Color(0.56f, 0.75f, 0.77f, 1f);
+    private static readonly Color ButtonColor = new Color(0.02f, 0.55f, 0.60f, 0.94f);
+
+    private static readonly GameplayTopic[] Topics =
+    {
+        new GameplayTopic("TRAINING", "UI/Codex Gameplay/Training",
+            "Open the Lymphatic layer and use the Training Console to prepare a cell batch. Select a cell type and confirm its training options. Some specialized cells require a pathogen choice or an unlocked antigen. When the training timer finishes, the batch is ready to deploy."),
+        new GameplayTopic("DEPLOYING", "UI/Codex Gameplay/Deploying",
+            "Switch to the Circulatory layer and select a completed batch. Choose a compatible infection target to mobilize the cells. The game checks whether the selected unit can respond to that pathogen, so an incompatible target cannot be dispatched."),
+        new GameplayTopic("MAINTAINING BARRIERS", "UI/Codex Gameplay/Maintaining Barriers",
+            "Keep the Respiratory and Digestive barriers from reaching zero. Respond to respiratory threats with Cough, and wind the Digestive barrier with its on-screen control or Space. Incoming events can damage a barrier; act before it is breached."),
+        new GameplayTopic("QTES", "UI/Codex Gameplay/QTEs",
+            "Quick-time events signal an urgent response. Follow the prompt on the relevant body layer and use its action before the threat escalates. Wound-repair QTEs begin when a wound is breached; start Repair to send platelet drones and monitor the repair progress."),
+        new GameplayTopic("HUMAN SNAPSHOT", "UI/Codex Gameplay/Human Snapshot",
+            "Open Human Snapshot from the gameplay icon rail to see the body and its current activity. The snapshot reflects active routines and selected events, helping you connect what is happening in the simulation to the system you are managing."),
+        new GameplayTopic("CONSOLE", "UI/Codex Gameplay/Console",
+            "Open the Console to review timestamped activity. Use the Routines and Random Events tabs to follow system updates and incoming events. The event count and log entries help you track what happened while you were focused on another layer."),
+        new GameplayTopic("CODEX", "UI/Codex Gameplay/Codex",
+            "Use the Codex to review Cell Units, discovered Pathogens, and unlocked Concept Cards. Select a section from the left rail, then explore its entries. Locked concept cards provide hints about the gameplay actions that reveal them.")
+    };
+
+    private RectTransform pageRoot;
+    private float canvasWidth;
+    private float canvasHeight;
+    private float sidebarWidth;
+    private int activeStepIndex;
+    private TMP_FontAsset guideFont;
+
+    /// <summary>Initializes this guide inside the supplied Codex page root.</summary>
+    public void Initialize(RectTransform targetPageRoot, float targetCanvasWidth, float targetCanvasHeight,
+        float targetSidebarWidth)
+    {
+        pageRoot = targetPageRoot;
+        canvasWidth = targetCanvasWidth;
+        canvasHeight = targetCanvasHeight;
+        sidebarWidth = targetSidebarWidth;
+        guideFont = Resources.Load<TMP_FontAsset>(FontResourcePath) ?? TMP_Settings.defaultFontAsset;
+        activeStepIndex = 0;
+        pageRoot.gameObject.SetActive(false);
+        RenderCurrentStep();
+    }
+
+    /// <summary>Resets the guide to the first topic screenshot when the tab opens.</summary>
+    public void Open()
+    {
+        activeStepIndex = 0;
+        RenderCurrentStep();
+    }
+
+    private void RenderCurrentStep()
+    {
+        if (pageRoot == null)
+            return;
+
+        ClearPage();
+        int topicIndex = activeStepIndex / StepsPerTopic;
+        bool isExplanationStep = activeStepIndex % StepsPerTopic == LastIndexOffset;
+        GameplayTopic topic = Topics[topicIndex];
+        float contentLeft = sidebarWidth + ContentLeftInset;
+        float contentWidth = Mathf.Max(200f, canvasWidth - contentLeft - ContentRightInset);
+
+        Image header = CreatePanel("Gameplay Topic Header", contentLeft, HeaderTop, contentWidth, HeaderHeight,
+            HeaderColor, true);
+        TextMeshProUGUI title = CreateText("Gameplay Topic Title", header.transform, topic.Title,
+            30f, TextColor, TextAlignmentOptions.Center, FontStyles.Bold);
+        SetFullRect(title.rectTransform);
+        title.enableAutoSizing = true;
+        title.fontSizeMin = 20f;
+        title.fontSizeMax = 32f;
+
+        float panelTop = HeaderTop + HeaderHeight + ScreenshotTopGap;
+        float panelHeight = Mathf.Max(120f, canvasHeight - panelTop - ScreenshotBottomGap);
+        Image contentPanel = CreatePanel(isExplanationStep ? "Gameplay Explanation Panel" : "Gameplay Screenshot Panel",
+            contentLeft, panelTop, contentWidth, panelHeight, PanelColor, true);
+
+        if (isExplanationStep)
+            CreateExplanation(topic, contentPanel.rectTransform);
+        else
+            CreateScreenshot(topic, contentPanel.rectTransform, contentWidth, panelHeight);
+
+        CreateNavigation(contentLeft, contentWidth, topicIndex, isExplanationStep);
+    }
+
+    private void CreateScreenshot(GameplayTopic topic, RectTransform panelRect, float panelWidth, float panelHeight)
+    {
+        Texture2D screenshot = Resources.Load<Texture2D>(topic.ScreenshotResourcePath);
+        if (screenshot == null)
+        {
+            TextMeshProUGUI placeholder = CreateText("Screenshot Placeholder", panelRect,
+                "SCREENSHOT NOT ADDED\n\nAdd the image at:\nAssets/Resources/" + topic.ScreenshotResourcePath + ".png",
+                22f, MutedTextColor, TextAlignmentOptions.Center, FontStyles.Bold);
+            placeholder.enableAutoSizing = true;
+            placeholder.fontSizeMin = 16f;
+            placeholder.fontSizeMax = 24f;
+            placeholder.textWrappingMode = TextWrappingModes.Normal;
+            SetInsetRect(placeholder.rectTransform, ScreenshotPadding);
+            return;
+        }
+
+        GameObject screenshotObject = new GameObject("Gameplay Topic Screenshot",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(AspectRatioFitter));
+        screenshotObject.transform.SetParent(panelRect, false);
+        RawImage screenshotImage = screenshotObject.GetComponent<RawImage>();
+        screenshotImage.texture = screenshot;
+        screenshotImage.color = Color.white;
+        screenshotImage.raycastTarget = false;
+        RectTransform screenshotRect = screenshotImage.rectTransform;
+        screenshotRect.anchorMin = Vector2.zero;
+        screenshotRect.anchorMax = Vector2.one;
+        screenshotRect.offsetMin = new Vector2(ScreenshotPadding, ScreenshotPadding);
+        screenshotRect.offsetMax = new Vector2(-ScreenshotPadding, -ScreenshotPadding);
+        AspectRatioFitter aspectFitter = screenshotObject.GetComponent<AspectRatioFitter>();
+        aspectFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        aspectFitter.aspectRatio = (float)screenshot.width / Mathf.Max(MinimumTextureDimension, screenshot.height);
+    }
+
+    private void CreateExplanation(GameplayTopic topic, RectTransform panelRect)
+    {
+        TextMeshProUGUI explanation = CreateText("Gameplay Topic Explanation", panelRect, topic.Explanation,
+            30f, TextColor, TextAlignmentOptions.Center, FontStyles.Normal);
+        explanation.enableAutoSizing = true;
+        explanation.fontSizeMin = 20f;
+        explanation.fontSizeMax = 32f;
+        explanation.textWrappingMode = TextWrappingModes.Normal;
+        explanation.margin = new Vector4(40f, 34f, 40f, 34f);
+        SetFullRect(explanation.rectTransform);
+    }
+
+    private void CreateNavigation(float contentLeft, float contentWidth, int topicIndex, bool isExplanationStep)
+    {
+        float navigationY = canvasHeight - 92f;
+        Button previousButton = CreateArrowButton("Gameplay Previous Page", "‹",
+            contentLeft, navigationY, () => MoveStep(-1));
+        previousButton.interactable = activeStepIndex > 0;
+
+        Button nextButton = CreateArrowButton("Gameplay Next Page", "›",
+            contentLeft + contentWidth - NavigationButtonSize, navigationY,
+            () => MoveStep(1));
+        nextButton.interactable = activeStepIndex < Topics.Length * StepsPerTopic - LastIndexOffset;
+
+        string pageKind = isExplanationStep ? "EXPLANATION" : "SCREENSHOT";
+        TextMeshProUGUI pageCounter = CreateText("Gameplay Page Counter", pageRoot,
+            (topicIndex + 1) + " / " + Topics.Length + "  |  " + pageKind,
+            18f, MutedTextColor, TextAlignmentOptions.Center, FontStyles.Bold);
+        SetTopLeftRect(pageCounter.rectTransform,
+            contentLeft + NavigationButtonSize + 16f, navigationY + 10f,
+            Mathf.Max(100f, contentWidth - NavigationButtonSize * 2f - 32f), 48f);
+    }
+
+    private void MoveStep(int direction)
+    {
+        int lastStepIndex = Topics.Length * StepsPerTopic - LastIndexOffset;
+        activeStepIndex = Mathf.Clamp(activeStepIndex + direction, 0, lastStepIndex);
+        RenderCurrentStep();
+    }
+
+    private Button CreateArrowButton(string objectName, string glyph, float left, float top,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject buttonObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(pageRoot, false);
+        SetTopLeftRect(buttonObject.GetComponent<RectTransform>(), left, top,
+            NavigationButtonSize, NavigationButtonSize);
+        Image buttonImage = buttonObject.GetComponent<Image>();
+        buttonImage.color = ButtonColor;
+        buttonImage.raycastTarget = true;
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = buttonImage;
+        button.transition = Selectable.Transition.ColorTint;
+        button.colors = CreateButtonColors();
+        button.onClick.AddListener(onClick);
+
+        TextMeshProUGUI glyphLabel = CreateText("Arrow Glyph", buttonObject.transform, glyph,
+            56f, TextColor, TextAlignmentOptions.Center, FontStyles.Bold);
+        SetFullRect(glyphLabel.rectTransform);
+        glyphLabel.raycastTarget = false;
+        return button;
+    }
+
+    private Image CreatePanel(string objectName, float left, float top, float width, float height,
+        Color color, bool withBorder)
+    {
+        GameObject panelObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        panelObject.transform.SetParent(pageRoot, false);
+        SetTopLeftRect(panelObject.GetComponent<RectTransform>(), left, top, width, height);
+        Image panelImage = panelObject.GetComponent<Image>();
+        panelImage.color = color;
+        panelImage.raycastTarget = false;
+        if (withBorder)
+        {
+            Outline outline = panelObject.AddComponent<Outline>();
+            outline.effectColor = PanelBorderColor;
+            outline.effectDistance = new Vector2(2f, 2f);
+            outline.useGraphicAlpha = true;
+        }
+        return panelImage;
+    }
+
+    private TextMeshProUGUI CreateText(string objectName, Transform parent, string text, float fontSize,
+        Color color, TextAlignmentOptions alignment, FontStyles fontStyle)
+    {
+        GameObject textObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        textObject.transform.SetParent(parent, false);
+        TextMeshProUGUI label = textObject.GetComponent<TextMeshProUGUI>();
+        label.font = guideFont;
+        label.fontSize = fontSize;
+        label.fontStyle = fontStyle;
+        label.alignment = alignment;
+        label.color = color;
+        label.text = text;
+        label.raycastTarget = false;
+        return label;
+    }
+
+    private void ClearPage()
+    {
+        for (int index = pageRoot.childCount - 1; index >= 0; index--)
+        {
+            Transform child = pageRoot.GetChild(index);
+            child.gameObject.SetActive(false);
+            Destroy(child.gameObject);
+        }
+    }
+
+    private static ColorBlock CreateButtonColors()
+    {
+        return new ColorBlock
+        {
+            normalColor = ButtonColor,
+            highlightedColor = new Color(0.04f, 0.79f, 0.82f, 1f),
+            pressedColor = new Color(0.01f, 0.39f, 0.44f, 1f),
+            selectedColor = ButtonColor,
+            disabledColor = new Color(0.22f, 0.32f, 0.34f, 0.7f),
+            colorMultiplier = 1f,
+            fadeDuration = 0.12f
+        };
+    }
+
+    private static void SetFullRect(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static void SetInsetRect(RectTransform rect, float inset)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(inset, inset);
+        rect.offsetMax = new Vector2(-inset, -inset);
+    }
+
+    private static void SetTopLeftRect(RectTransform rect, float left, float top, float width, float height)
+    {
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(left, -top);
+        rect.sizeDelta = new Vector2(width, height);
+    }
+
+    private sealed class GameplayTopic
+    {
+        public readonly string Title;
+        public readonly string ScreenshotResourcePath;
+        public readonly string Explanation;
+
+        public GameplayTopic(string title, string screenshotResourcePath, string explanation)
+        {
+            Title = title;
+            ScreenshotResourcePath = screenshotResourcePath;
+            Explanation = explanation;
+        }
+    }
+}
