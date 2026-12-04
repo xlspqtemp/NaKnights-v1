@@ -1055,6 +1055,89 @@ public sealed class InfectionSpawner : MonoBehaviour
             LogInfection(infectionToSpawn, selectedBodyPart);
     }
 
+    /// <summary>Spawns a named bacterial infection for the tutorial and returns its marker.</summary>
+    public InfectionMarker SpawnTutorialBacterialInfection(string profileName)
+    {
+        if (activeInfectionMarkers.Count >= maxActiveInfections)
+        {
+            Debug.LogWarning("[InfectionSpawner] Cannot spawn a tutorial bacterial infection because the active infection cap has been reached.", this);
+            return null;
+        }
+
+        string requestedProfileName = string.IsNullOrWhiteSpace(profileName) ? "Staph" : profileName.Trim();
+        InfectionData selectedProfile = null;
+        string[] candidateProfileNames = { requestedProfileName, "Staph", "Strep" };
+        List<InfectionData> validEntries = BuildValidInfectionEntries();
+        foreach (string candidateProfileName in candidateProfileNames)
+        {
+            foreach (InfectionData profile in validEntries)
+            {
+                if (profile.pathogenType != InfectionPathogenType.Bacterial)
+                    continue;
+
+                string databaseName = string.IsNullOrWhiteSpace(profile.pathogenDatabaseName)
+                    ? profile.displayName
+                    : profile.pathogenDatabaseName;
+                if (string.Equals(databaseName, candidateProfileName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(profile.displayName, candidateProfileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedProfile = profile;
+                    break;
+                }
+            }
+
+            if (selectedProfile != null)
+                break;
+        }
+
+        if (selectedProfile == null)
+        {
+            Debug.LogWarning($"[InfectionSpawner] Cannot spawn a tutorial bacterial infection because profile '{requestedProfileName}', Staph, and Strep are unavailable.", this);
+            return null;
+        }
+
+        InfectionData infection = CloneInfectionData(selectedProfile);
+        InfectionBodyPartButtonReference bodyPartButton = SelectTutorialBodyPartButton(infection);
+        if (bodyPartButton == null)
+        {
+            Debug.LogWarning("[InfectionSpawner] Cannot spawn a tutorial bacterial infection because no body-part mapping is configured.", this);
+            return null;
+        }
+
+        VesselSpawnPointCache vesselSpawnPointCache = FindFirstObjectByType<VesselSpawnPointCache>();
+        if (vesselSpawnPointCache == null)
+        {
+            Debug.LogWarning("[InfectionSpawner] Cannot spawn a tutorial bacterial infection because VesselSpawnPointCache is missing.", this);
+            return null;
+        }
+
+        IReadOnlyList<Vector3> spawnPoints = vesselSpawnPointCache.WorldSpawnPoints;
+        if (spawnPoints.Count == 0)
+        {
+            Debug.LogWarning("[InfectionSpawner] Cannot spawn a tutorial bacterial infection because VesselSpawnPointCache has no spawn points.", this);
+            return null;
+        }
+
+        int firstCandidate = UnityEngine.Random.Range(0, spawnPoints.Count);
+        for (int offset = 0; offset < spawnPoints.Count; offset++)
+        {
+            int spawnPointIndex = (firstCandidate + offset) % spawnPoints.Count;
+            if (!TryFindAvailablePathogenSpawnPosition(spawnPoints[spawnPointIndex], out Vector3 spawnPosition))
+                continue;
+
+            InfectionMarker marker = SpawnMarker(infection, bodyPartButton, false, spawnPosition, true);
+            if (marker == null)
+                continue;
+
+            marker.vesselSpawnPointIndex = spawnPointIndex;
+            LogInfection(infection, bodyPartButton);
+            return marker;
+        }
+
+        Debug.LogWarning("[InfectionSpawner] Cannot spawn a tutorial bacterial infection because no unoccupied vessel spawn point is available.", this);
+        return null;
+    }
+
     /// <summary>Spawns the named Common Cold viral profile for the tutorial without using weighted pathogen selection.</summary>
     public InfectionMarker SpawnTutorialCommonColdInfection()
     {

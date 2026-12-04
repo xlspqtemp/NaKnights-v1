@@ -13768,7 +13768,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 755701208}
   m_HandleRect: {fileID: 755701207}
   m_Direction: 2
-  m_Value: 0
+  m_Value: 1
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -20456,6 +20456,7 @@ GameObject:
   - component: {fileID: 1737671309}
   - component: {fileID: 1737671311}
   - component: {fileID: 1737671312}
+  - component: {fileID: 1737671313}
   m_Layer: 0
   m_Name: TutorialFlowSystem
   m_TagString: Untagged
@@ -20543,6 +20544,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f9357a043c43c94458c786c87022ba96, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialFlowLayerTestChapter
+--- !u!114 &1737671313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1737671305}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa1346ecd4208cc4fb29bc2380112ccd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialSpawnDebug
+  profileName: Staph
 --- !u!1 &1741678494
 GameObject:
   m_ObjectHideFlags: 0
