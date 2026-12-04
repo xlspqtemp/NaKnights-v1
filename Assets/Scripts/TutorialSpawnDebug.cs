@@ -9,6 +9,9 @@ public sealed class TutorialSpawnDebug : MonoBehaviour
 
     [SerializeField] private string profileName = "Staph";
 
+    /// <summary>Gets the most recent marker created by the F9 tutorial spawn test.</summary>
+    public InfectionSpawner.InfectionMarker LastSpawnedMarker { get; private set; }
+
     private void Update()
     {
         if (!Input.GetKeyDown(SpawnKey))
@@ -28,6 +31,7 @@ public sealed class TutorialSpawnDebug : MonoBehaviour
         }
 
         InfectionSpawner.InfectionMarker marker = infectionSpawner.SpawnTutorialBacterialInfection(profileName);
+        LastSpawnedMarker = marker;
         if (marker != null)
         {
             Debug.Log($"TutorialSpawnDebug spawned {marker.infection.displayName} at {marker.worldPosition}.", this);
