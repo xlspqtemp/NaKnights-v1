@@ -57,6 +57,16 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const string OpsonizationConceptCardTitle = "OPSONIZATION";
     private const string HemostasisConceptCardTitle = "HEMOSTASIS";
     private const string PhysicalBarriersConceptCardTitle = "PHYSICAL & CHEMICAL BARRIERS";
+    private const string InnateConceptCardHint = "Train a cell in the Lymphatic layer and send it out. Your first responders don't need to know the enemy.";
+    private const string ApoptosisConceptCardHint = "Some of your fighters don't last forever. Watch what happens when a deployed unit's time runs out.";
+    private const string PhagocytosisConceptCardHint = "Send a unit against bacteria or fungi and watch how it deals with them. Some cells literally eat their enemies.";
+    private const string ExtracellularPathogensConceptCardHint = "Some invaders float out in the open. Take down a bacterium or fungus and see who's best at the job.";
+    private const string IntracellularPathogensConceptCardHint = "Some enemies hide inside your own cells. Try to clear a virus and see why it won't go away.";
+    private const string DendriticResearchConceptCardHint = "Contain a virus, then wait. Something is being studied in the background, and the result comes back as a reward.";
+    private const string AdaptiveImmuneSystemConceptCardHint = "Use an antigen to train a special T cell. It will only fit one enemy, so choose its target well.";
+    private const string OpsonizationConceptCardHint = "Deploy a B cell against bacteria and watch how it helps the other units.";
+    private const string HemostasisConceptCardHint = "A wound is open and pathogens are lining up. Seal it before they get in.";
+    private const string PhysicalBarriersConceptCardHint = "Watch the cough and vomit gauges. Let one fill up and see what gets through.";
     private const string InnateConceptCardDescription = "Your body's built-in first line of defense, which responds within minutes to any threat without needing to recognize it first. Cells like neutrophils and macrophages attack anything that doesn't belong, but they aren't specialized to a specific pathogen.\n\nIn the game: This is the <color=#0ACFD9>cells</color> you train and <color=#FF3344>deploy</color> yourself.";
     private const string ApoptosisConceptCardDescription = "Apoptosis is the body's controlled, programmed form of cell death, where a cell safely breaks itself down without spilling harmful contents. It clears out old, damaged, or infected cells, and it's why short-lived fighters like neutrophils disappear after their job is done.\n\nIn the game: Use this for units that expire after a deployment.";
     private const string PhagocytosisConceptCardDescription = "Phagocytosis is the process by which a cell engulfs and digests pathogens and cellular debris. Neutrophils and macrophages use it to capture and destroy invading microbes.\n\nIn the game: Macrophages, neutrophils, and their specialized siblings use this to clear pathogen waves.";
@@ -706,6 +716,9 @@ public sealed class CodexScreenUI : MonoBehaviour
             TextAlignmentOptions.Center, FontStyles.Bold, 1.1f);
         SetTopLeftRect(modalMessageLabel.rectTransform, 28f, 30f, panelWidth - 56f, panelHeight - 112f);
         modalMessageLabel.enableAutoSizing = true;
+        modalMessageLabel.richText = true;
+        modalMessageLabel.textWrappingMode = TextWrappingModes.Normal;
+        modalMessageLabel.lineSpacing = 6f;
         modalMessageLabel.fontSizeMin = 20f;
         modalMessageLabel.fontSizeMax = 36f;
 
@@ -1256,7 +1269,7 @@ public sealed class CodexScreenUI : MonoBehaviour
             string buttonName = unlocked ? GetConceptCardTitle(conceptCardId) : "Locked Concept Card " + (currentCardIndex + 1);
             UnityEngine.Events.UnityAction onClick = unlocked
                 ? (UnityEngine.Events.UnityAction)(() => ShowConceptCardModal(conceptCardId, false))
-                : () => ShowLockedMessage(ConceptLockedMessage);
+                : () => ShowLockedConceptMessage(conceptCardId);
             Button cardButton = CreateButton(conceptPageRoot, buttonName,
                 x, y, iconSize, iconSize, Color.clear, ConceptCardIconResourcePath,
                 onClick, unlocked ? Color.white : LockedIconColor, FontStyles.Normal, 0f);
@@ -1687,9 +1700,41 @@ public sealed class CodexScreenUI : MonoBehaviour
         if (modalRoot == null || modalMessageLabel == null)
             return;
 
+        modalMessageLabel.alignment = TextAlignmentOptions.Center;
         modalMessageLabel.text = message;
         modalRoot.gameObject.SetActive(true);
         modalRoot.SetAsLastSibling();
+    }
+
+    private void ShowLockedConceptMessage(string conceptCardId)
+    {
+        if (modalRoot == null || modalMessageLabel == null)
+            return;
+
+        string hint = GetConceptCardHint(conceptCardId);
+        modalMessageLabel.alignment = TextAlignmentOptions.TopLeft;
+        modalMessageLabel.text = "<align=center>LOCKED! PLAY THE GAME MORE!</align>\n\n" +
+            $"<align=left><color=#02D1DF>HINT:</color> {hint}</align>";
+        modalRoot.gameObject.SetActive(true);
+        modalRoot.SetAsLastSibling();
+    }
+
+    private static string GetConceptCardHint(string conceptCardId)
+    {
+        return conceptCardId switch
+        {
+            InnateConceptCardId => InnateConceptCardHint,
+            ApoptosisConceptCardId => ApoptosisConceptCardHint,
+            PhagocytosisConceptCardId => PhagocytosisConceptCardHint,
+            ExtracellularPathogensConceptCardId => ExtracellularPathogensConceptCardHint,
+            IntracellularPathogensConceptCardId => IntracellularPathogensConceptCardHint,
+            DendriticResearchConceptCardId => DendriticResearchConceptCardHint,
+            AdaptiveImmuneSystemConceptCardId => AdaptiveImmuneSystemConceptCardHint,
+            OpsonizationConceptCardId => OpsonizationConceptCardHint,
+            HemostasisConceptCardId => HemostasisConceptCardHint,
+            PhysicalBarriersConceptCardId => PhysicalBarriersConceptCardHint,
+            _ => ConceptLockedMessage
+        };
     }
 
     private void HideLockedMessage()
