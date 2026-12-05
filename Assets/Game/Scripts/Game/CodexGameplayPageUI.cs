@@ -27,20 +27,30 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
 
     private static readonly GameplayTopic[] Topics =
     {
+        new GameplayTopic("MAP LEGEND", "UI/Codex Gameplay/Map Legend",
+            "The Map Legend lists every icon you'll see in the circulatory layer, such as infection markers, bacterial and viral types, and breached (purple) pathogens. Open it if you're unsure what an icon means, so you can read the map at a glance."),
+        new GameplayTopic("CODEX", "UI/Codex Gameplay/Codex",
+            "The Codex is your all-in-one reference. It stores the concept cards you've collected, the pathogens you've encountered, and the entries for your cell units. Entries unlock as you play, so it fills up the more you explore."),
+        new GameplayTopic("PENDING INFECTIONS PANEL", "UI/Codex Gameplay/Pending Infections Panel",
+            "This panel lists every active infection in the body, with colored squares showing whether each one is bacterial or viral. Select an infection here, then deploy a unit to it. Clear them quickly, because unresolved infections escalate and cost you wellness."),
+        new GameplayTopic("HINT SYSTEM", "UI/Codex Gameplay/Hint System",
+            "The Hint System shows on-screen tips whenever you need a nudge, like what to do next or what an indicator means. Toggle it with the \"?\" button, so veterans can switch it off and new players can keep it on."),
+        new GameplayTopic("QTES (QUICK TIME EVENTS)", "UI/Codex Gameplay/QTEs",
+            "QTEs are short, time-sensitive actions that pop up when the body needs urgent help, such as repairing a wound or a lung. Complete them in time for a perk, like the Wellness Shield or Oxygen Boost. Miss them and the problem gets worse, and a new infection can spawn."),
+        new GameplayTopic("RANDOM EVENTS", "UI/Codex Gameplay/Random Events",
+            "Random events are everyday things happening to the body, like getting nicked by something sharp, eating spoiled food, drinking contaminated water or contact with someone who coughs. These are what bring named pathogens into the game, so watch the events to anticipate what's coming."),
+        new GameplayTopic("UNIT COMMANDS", "UI/Codex Gameplay/Unit Commands",
+            "<b>Follow:</b> Locks the camera onto the selected unit so you can watch it work.\n\n<b>Abort Target:</b> Cancels the unit's current target so you can send it somewhere else.\n\n<b>Destroy Batch:</b> Removes the whole unit batch from the field."),
         new GameplayTopic("TRAINING", "UI/Codex Gameplay/Training",
             "Open the Lymphatic layer and use the Training Console to prepare a cell batch. Select a cell type and confirm its training options. Some specialized cells require a pathogen choice or an unlocked antigen. When the training timer finishes, the batch is ready to deploy."),
         new GameplayTopic("DEPLOYING", "UI/Codex Gameplay/Deploying",
             "Switch to the Circulatory layer and select a completed batch. Choose a compatible infection target to mobilize the cells. The game checks whether the selected unit can respond to that pathogen, so an incompatible target cannot be dispatched."),
         new GameplayTopic("MAINTAINING BARRIERS", "UI/Codex Gameplay/Maintaining Barriers",
             "Keep the Respiratory and Digestive barriers from reaching zero. Respond to respiratory threats with Cough, and wind the Digestive barrier with its on-screen control or Space. Incoming events can damage a barrier; act before it is breached."),
-        new GameplayTopic("QTES", "UI/Codex Gameplay/QTEs",
-            "Quick-time events signal an urgent response. Follow the prompt on the relevant body layer and use its action before the threat escalates. Wound-repair QTEs begin when a wound is breached; start Repair to send platelet drones and monitor the repair progress."),
         new GameplayTopic("HUMAN SNAPSHOT", "UI/Codex Gameplay/Human Snapshot",
             "Open Human Snapshot from the gameplay icon rail to see the body and its current activity. The snapshot reflects active routines and selected events, helping you connect what is happening in the simulation to the system you are managing."),
         new GameplayTopic("CONSOLE", "UI/Codex Gameplay/Console",
-            "Open the Console to review timestamped activity. Use the Routines and Random Events tabs to follow system updates and incoming events. The event count and log entries help you track what happened while you were focused on another layer."),
-        new GameplayTopic("CODEX", "UI/Codex Gameplay/Codex",
-            "Use the Codex to review Cell Units, discovered Pathogens, and unlocked Concept Cards. Select a section from the left rail, then explore its entries. Locked concept cards provide hints about the gameplay actions that reveal them.")
+            "Open the Console to review timestamped activity. Use the Routines and Random Events tabs to follow system updates and incoming events. The event count and log entries help you track what happened while you were focused on another layer.")
     };
 
     private RectTransform pageRoot;

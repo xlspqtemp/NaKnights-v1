@@ -205,6 +205,7 @@ public sealed class CodexScreenUI : MonoBehaviour
     private Button pathogenTabButton;
     private Button cellUnitsTabButton;
     private Button gameplayTabButton;
+    private Button mainCloseButton;
     private Image conceptTabBackground;
     private Image pathogenTabBackground;
     private Image cellUnitsTabBackground;
@@ -703,9 +704,9 @@ public sealed class CodexScreenUI : MonoBehaviour
         float buttonHeight = Mathf.Clamp(canvasHeight * 0.06f, 52f, 72f);
         float x = canvasWidth - buttonWidth - 40f;
         float y = canvasHeight - buttonHeight - 32f;
-        Button closeButton = CreateButton(parent, "Codex Close Button", x, y, buttonWidth, buttonHeight,
+        mainCloseButton = CreateButton(parent, "Codex Close Button", x, y, buttonWidth, buttonHeight,
             CloseButtonColor, null, Close, Color.white, FontStyles.Bold, 1.2f);
-        SetButtonLabel(closeButton, "CLOSE", 19f, Color.white);
+        SetButtonLabel(mainCloseButton, "CLOSE", 19f, Color.white);
     }
 
     private void CreateLockedMessageModal(RectTransform parent)
@@ -1185,6 +1186,8 @@ public sealed class CodexScreenUI : MonoBehaviour
     private void SetPage(CodexPage page)
     {
         activePage = page;
+        if (mainCloseButton != null)
+            mainCloseButton.gameObject.SetActive(page != CodexPage.Gameplay);
         if (conceptPageRoot != null)
             conceptPageRoot.gameObject.SetActive(page == CodexPage.ConceptCards);
         if (pathogenPageRoot != null)
