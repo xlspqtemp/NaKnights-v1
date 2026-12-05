@@ -8,6 +8,7 @@ using UnityEngine.UI;
 /// <summary>Runs the first-day gameplay tutorial and restores HUD visibility and pause state afterward.</summary>
 public sealed class FirstDayTutorial : MonoBehaviour
 {
+    private const bool AutoStartFirstDayTutorial = false;
     private const string GameplaySceneName = "Game";
     private const string HudCanvasName = "HUDCanvas";
     private const string RuntimeObjectName = "FirstDayTutorialRuntime";
@@ -242,7 +243,7 @@ public sealed class FirstDayTutorial : MonoBehaviour
 
     private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name != GameplaySceneName)
+        if (!AutoStartFirstDayTutorial || scene.name != GameplaySceneName)
             return;
         if (suppressTutorialOnNextGameLoad)
         {

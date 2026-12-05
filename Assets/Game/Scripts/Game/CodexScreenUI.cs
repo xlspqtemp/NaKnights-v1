@@ -1439,7 +1439,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         float imageY = 100f;
         float imageWidth = imageColumnWidth - 38f;
         float imageHeight = Mathf.Min(panelHeight * 0.43f, imageWidth * 1.04f);
-        GameObject imageContainer = CreateImageObject("Empty Pathogen Image Container", panelRect);
+        GameObject imageContainer = CreateImageObject("Pathogen Type Icon Container", panelRect);
         RectTransform imageRect = imageContainer.GetComponent<RectTransform>();
         SetTopLeftRect(imageRect, imageX, imageY, imageWidth, imageHeight);
         Image imageBackground = imageContainer.GetComponent<Image>();
@@ -1450,7 +1450,15 @@ public sealed class CodexScreenUI : MonoBehaviour
         imageOutline.effectDistance = new Vector2(2f, -2f);
         imageOutline.useGraphicAlpha = true;
 
-        TextMeshProUGUI imageCaption = CreateText("Pathogen Image Caption", panelRect, "PATHOGEN IMAGE", 18f,
+        Image pathogenTypeIcon = CreateChildImage(imageContainer.transform, "Pathogen Type Icon",
+            GetPathogenTypeIconResourcePath(infection.pathogenType));
+        float pathogenIconSize = Mathf.Min(imageWidth, imageHeight) * 0.68f;
+        SetTopLeftRect(pathogenTypeIcon.rectTransform,
+            (imageWidth - pathogenIconSize) * 0.5f,
+            (imageHeight - pathogenIconSize) * 0.5f,
+            pathogenIconSize, pathogenIconSize);
+
+        TextMeshProUGUI imageCaption = CreateText("Pathogen Image Caption", panelRect, "PATHOGEN TYPE ICON", 18f,
             AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.6f);
         SetTopLeftRect(imageCaption.rectTransform, imageX, imageY + imageHeight + 8f, imageWidth, 30f);
         CreatePathogenGameplayFacts(panelRect, infection, imageX, imageY + imageHeight + 48f, imageWidth);
@@ -1655,6 +1663,18 @@ public sealed class CodexScreenUI : MonoBehaviour
         unitLabel.fontSizeMin = 10f;
         unitLabel.fontSizeMax = 13f;
     }
+
+    private static string GetPathogenTypeIconResourcePath(InfectionPathogenType pathogenType)
+    {
+        foreach (CategoryDefinition category in Categories)
+        {
+            if (category.Type == pathogenType)
+                return category.IconResourcePath;
+        }
+
+        return string.Empty;
+    }
+
 
     private static string GetPathogenDescription(string pathogenName)
     {

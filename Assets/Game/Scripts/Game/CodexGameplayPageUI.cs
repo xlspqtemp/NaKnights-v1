@@ -49,7 +49,7 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
             "Keep the Respiratory and Digestive barriers from reaching zero. Respond to respiratory threats with Cough, and wind the Digestive barrier with its on-screen control or Space. Incoming events can damage a barrier; act before it is breached."),
         new GameplayTopic("HUMAN SNAPSHOT", "Gameplay screenshots/Human snapshot",
             "Open Human Snapshot from the gameplay icon rail to see the body and its current activity. The snapshot reflects active routines and selected events, helping you connect what is happening in the simulation to the system you are managing."),
-        new GameplayTopic("CONSOLE", "UI/Codex Gameplay/Console",
+        new GameplayTopic("CONSOLE", "Gameplay screenshots/Console",
             "Open the Console to review timestamped activity. Use the Routines and Random Events tabs to follow system updates and incoming events. The event count and log entries help you track what happened while you were focused on another layer.")
     };
 
