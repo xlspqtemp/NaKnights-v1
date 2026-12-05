@@ -19,6 +19,9 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const float ConceptVideoPlayButtonHeightRatio = 0.065f;
     private const float ConceptVideoPlayButtonMinimumSize = 40f;
     private const float ConceptVideoPlayButtonMaximumSize = 68f;
+    private const float ConceptVideoPlayButtonVerticalLift = 72f;
+    private const float ConceptVideoPlayButtonPulseSpeed = 3f;
+    private const float ConceptVideoPlayButtonPulseAmount = 0.12f;
     private const float ConceptVideoPlayerFrameTop = 112f;
     private const float ConceptVideoPlayerFrameBottomPadding = 86f;
     private const string PathogenTabIconResourcePath = "UI/Pathogen for codex";
@@ -233,6 +236,7 @@ public sealed class CodexScreenUI : MonoBehaviour
     private TextMeshProUGUI conceptModalTitleLabel;
     private TextMeshProUGUI conceptModalDescriptionLabel;
     private TextMeshProUGUI conceptModalActionLabel;
+    private RectTransform conceptModalVideoButtonRect;
     private RectTransform conceptVideoPlayerViewRoot;
     private TextMeshProUGUI conceptVideoCardTitleLabel;
     private TextMeshProUGUI conceptVideoHeadingLabel;
@@ -326,6 +330,19 @@ public sealed class CodexScreenUI : MonoBehaviour
             ShowPendingConceptCard(PhysicalBarriersConceptCardId, CodexProgress.PhysicalBarriersConceptCardWorldPosition);
     }
 
+    private void UpdateConceptVideoPlayButtonPulse()
+    {
+        if (conceptModalVideoButtonRect == null)
+            return;
+
+        bool shouldPulse = conceptModalRoot != null && conceptModalRoot.gameObject.activeSelf &&
+            conceptModalPanelRoot != null && conceptModalPanelRoot.gameObject.activeSelf;
+        float scale = shouldPulse
+            ? 1f + Mathf.Sin(Time.unscaledTime * ConceptVideoPlayButtonPulseSpeed) * ConceptVideoPlayButtonPulseAmount
+            : 1f;
+        conceptModalVideoButtonRect.localScale = Vector3.one * scale;
+    }
+
     private void Update()
     {
         if (TutorialConfig.IsTutorialModeActive)
@@ -342,6 +359,7 @@ public sealed class CodexScreenUI : MonoBehaviour
             return;
         }
 
+        UpdateConceptVideoPlayButtonPulse();
         if (conceptCardFlightInProgress)
             return;
 
@@ -822,7 +840,8 @@ public sealed class CodexScreenUI : MonoBehaviour
         float actionHeight = Mathf.Clamp(canvasHeight * 0.09f, 64f, 82f);
         float playButtonSize = Mathf.Clamp(canvasHeight * ConceptVideoPlayButtonHeightRatio,
             ConceptVideoPlayButtonMinimumSize, ConceptVideoPlayButtonMaximumSize);
-        float playButtonTop = panelHeight - actionHeight - playButtonSize - 18f;
+        float playButtonTop = panelHeight - actionHeight - playButtonSize - 18f -
+            ConceptVideoPlayButtonVerticalLift;
         float descriptionHeight = Mathf.Max(52f, playButtonTop - 204f - 12f);
 
         conceptModalDescriptionLabel = CreateText("Innate Concept Card Description", panelRect,
@@ -836,10 +855,11 @@ public sealed class CodexScreenUI : MonoBehaviour
         conceptModalDescriptionLabel.overflowMode = TextOverflowModes.Truncate;
         conceptModalDescriptionLabel.lineSpacing = 6f;
 
-        CreateButton(panelRect, "Concept Card Video Play Button",
+        Button conceptVideoButton = CreateButton(panelRect, "Concept Card Video Play Button",
             (panelWidth - playButtonSize) * 0.5f, playButtonTop, playButtonSize, playButtonSize,
             Color.clear, ConceptVideoPlayIconResourcePath, HandleConceptVideoButtonClicked,
             Color.white, FontStyles.Bold, 0f);
+        conceptModalVideoButtonRect = conceptVideoButton.GetComponent<RectTransform>();
 
         Button actionButton = CreateButton(panelRect, "Innate Concept Card Action",
             (panelWidth - actionWidth) * 0.5f, panelHeight - actionHeight - 18f,
