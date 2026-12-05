@@ -56,9 +56,10 @@ internal static class LayerSelectionHUD
     private const float MinimumWellnessNoticeGap = 30f;
     private const float BarrierAlertNoticeGap = 12f;
     private const float BarrierNoticeSlideSpeed = 720f;
-    private const float CirculatoryBarrierIntegrityHorizontalInset = 0.04f;
-    private const float CirculatoryBarrierIntegritySingleLineHeight = 76f;
-    private const float CirculatoryBarrierIntegrityMultiLineHeight = 112f;
+    private const float CirculatoryBarrierIntegrityPreferredWidth = 746f;
+    private const float CirculatoryBarrierIntegrityHorizontalMargin = 24f;
+    private const float CirculatoryBarrierIntegritySingleLineHeight = 46f;
+    private const float CirculatoryBarrierIntegrityMultiLineHeight = 92f;
     private const float CirculatoryBarrierIntegrityFontSize = 26f;
     private const float CirculatoryBarrierIntegrityMinimumFontSize = 14f;
     private const float CirculatoryUnitCountRefreshInterval = 0.5f;
@@ -843,11 +844,12 @@ internal static class LayerSelectionHUD
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         messageObject.transform.SetParent(canvasRect, false);
         RectTransform messageRect = messageObject.GetComponent<RectTransform>();
-        messageRect.anchorMin = new Vector2(CirculatoryBarrierIntegrityHorizontalInset, 1f);
-        messageRect.anchorMax = new Vector2(1f - CirculatoryBarrierIntegrityHorizontalInset, 1f);
+        messageRect.anchorMin = new Vector2(0.5f, 1f);
+        messageRect.anchorMax = new Vector2(0.5f, 1f);
         messageRect.pivot = new Vector2(0.5f, 1f);
         messageRect.anchoredPosition = Vector2.zero;
-        messageRect.sizeDelta = new Vector2(0f, CirculatoryBarrierIntegritySingleLineHeight);
+        messageRect.sizeDelta = new Vector2(GetCirculatoryBarrierIntegrityMessageWidth(canvasRect),
+            CirculatoryBarrierIntegritySingleLineHeight);
         circulatoryBarrierIntegrityMessageRect = messageRect;
         circulatoryHudCanvasRect = canvasRect;
 
@@ -881,6 +883,17 @@ internal static class LayerSelectionHUD
         circulatoryBarrierIntegrityMessage = messageObject;
     }
 
+    private static float GetCirculatoryBarrierIntegrityMessageWidth(RectTransform canvasRect)
+    {
+        if (canvasRect == null)
+            return CirculatoryBarrierIntegrityPreferredWidth;
+
+        float availableWidth = Mathf.Max(0f,
+            canvasRect.rect.width - (2f * CirculatoryBarrierIntegrityHorizontalMargin));
+        return Mathf.Min(CirculatoryBarrierIntegrityPreferredWidth, availableWidth);
+    }
+
+
     private static void RefreshCirculatoryBarrierIntegrityMessage()
     {
         if (circulatoryBarrierIntegrityMessage == null || circulatoryBarrierIntegrityMessageLabel == null)
@@ -900,7 +913,7 @@ internal static class LayerSelectionHUD
                 ? CirculatoryBarrierIntegrityMultiLineHeight
                 : CirculatoryBarrierIntegritySingleLineHeight;
             circulatoryBarrierIntegrityMessageRect.sizeDelta =
-                new Vector2(0f, messageHeight);
+                new Vector2(circulatoryBarrierIntegrityMessageRect.sizeDelta.x, messageHeight);
         }
 
         bool shouldShow = ShouldShowCirculatoryBarrierIntegrityMessage(alertCount);
@@ -938,6 +951,13 @@ internal static class LayerSelectionHUD
             circulatoryBarrierIntegrityMessage.SetActive(shouldShow);
         if (!shouldShow)
             return;
+
+        float targetWidth = GetCirculatoryBarrierIntegrityMessageWidth(circulatoryHudCanvasRect);
+        Vector2 currentSize = circulatoryBarrierIntegrityMessageRect.sizeDelta;
+        if (Mathf.Abs(currentSize.x - targetWidth) > 0.5f)
+        {
+            circulatoryBarrierIntegrityMessageRect.sizeDelta = new Vector2(targetWidth, currentSize.y);
+        }
 
         float wellnessBottomLocalY = float.PositiveInfinity;
         RectTransform wellnessBarRect = circulatoryHudCanvasRect.Find("GameProgressBar") as RectTransform;

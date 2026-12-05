@@ -20,7 +20,7 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
     private const float PageJumpButtonWidth = 76f;
     private const float PageJumpControlHeight = 48f;
     private const float PageJumpTopOffset = 10f;
-    private const float ScreenshotPadding = 12f;
+    private const float ScreenshotPadding = 0f;
     private const string FontResourcePath = "BankGothicMediumSDF";
 
     private static readonly Color HeaderColor = new Color(0.015f, 0.43f, 0.22f, 0.98f);
@@ -32,19 +32,19 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
 
     private static readonly GameplayTopic[] Topics =
     {
-        new GameplayTopic("MAP LEGEND", "Gameplay screenshots/Map legend",
+        new GameplayTopic("MAP LEGEND", "Gameplay screenshots/Map Legend HD (2)",
             "The Map Legend lists every icon you'll see in the circulatory layer, such as infection markers, bacterial and viral types, and breached (purple) pathogens. Open it if you're unsure what an icon means, so you can read the map at a glance."),
         new GameplayTopic("CODEX", "Gameplay screenshots/Codex",
             "The Codex is your all-in-one reference. It stores the concept cards you've collected, the pathogens you've encountered, and the entries for your cell units. Entries unlock as you play, so it fills up the more you explore."),
-        new GameplayTopic("PENDING INFECTIONS PANEL", "Gameplay screenshots/Pending infections",
+        new GameplayTopic("PENDING INFECTIONS PANEL", "Gameplay screenshots/Pending infection panel HD",
             "This panel lists every active infection in the body, with colored squares showing whether each one is bacterial or viral. Select an infection here, then deploy a unit to it. Clear them quickly, because unresolved infections escalate and cost you wellness."),
-        new GameplayTopic("HINT SYSTEM", "Gameplay screenshots/Hint system",
+        new GameplayTopic("HINT SYSTEM", "Gameplay screenshots/Hint system HD",
             "The Hint System shows on-screen tips whenever you need a nudge, like what to do next or what an indicator means. Toggle it with the \"?\" button, so veterans can switch it off and new players can keep it on."),
         new GameplayTopic("QTES (QUICK TIME EVENTS)", "Gameplay screenshots/QTE",
             "QTEs are short, time-sensitive actions that pop up when the body needs urgent help, such as repairing a wound or a lung. Complete them in time for a perk, like the Wellness Shield or Oxygen Boost. Miss them and the problem gets worse, and a new infection can spawn."),
-        new GameplayTopic("RANDOM EVENTS", "Gameplay screenshots/Random events",
+        new GameplayTopic("RANDOM EVENTS", "Gameplay screenshots/Random events HD",
             "Random events are everyday things happening to the body, like getting nicked by something sharp, eating spoiled food, drinking contaminated water or contact with someone who coughs. These are what bring named pathogens into the game, so watch the events to anticipate what's coming."),
-        new GameplayTopic("UNIT COMMANDS", "Gameplay screenshots/Unit command",
+        new GameplayTopic("UNIT COMMANDS", "Gameplay screenshots/Unit command HD",
             "<b>Follow:</b> Locks the camera onto the selected unit so you can watch it work.\n\n<b>Abort Target:</b> Cancels the unit's current target so you can send it somewhere else.\n\n<b>Destroy Batch:</b> Removes the whole unit batch from the field."),
         new GameplayTopic("TRAINING", "Gameplay screenshots/Trainin",
             "Open the Lymphatic layer and use the Training Console to prepare a cell batch. Select a cell type and confirm its training options. Some specialized cells require a pathogen choice or an unlocked antigen. When the training timer finishes, the batch is ready to deploy."),
@@ -138,8 +138,22 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
             return;
         }
 
+        float imageAspectRatio = (float)screenshot.width / Mathf.Max(MinimumTextureDimension, screenshot.height);
+        float availableImageWidth = Mathf.Max(MinimumTextureDimension, panelWidth - ScreenshotPadding * 2f);
+        float availableImageHeight = Mathf.Max(MinimumTextureDimension, panelHeight - ScreenshotPadding * 2f);
+        float availableAspectRatio = availableImageWidth / availableImageHeight;
+        float imageWidth = availableAspectRatio > imageAspectRatio
+            ? availableImageHeight * imageAspectRatio
+            : availableImageWidth;
+        float imageHeight = imageWidth / imageAspectRatio;
+        float fittedPanelWidth = imageWidth + ScreenshotPadding * 2f;
+        float fittedPanelHeight = imageHeight + ScreenshotPadding * 2f;
+        float panelLeft = panelRect.anchoredPosition.x + (panelWidth - fittedPanelWidth) * 0.5f;
+        float panelTop = -panelRect.anchoredPosition.y + (panelHeight - fittedPanelHeight) * 0.5f;
+        SetTopLeftRect(panelRect, panelLeft, panelTop, fittedPanelWidth, fittedPanelHeight);
+
         GameObject screenshotObject = new GameObject("Gameplay Topic Screenshot",
-            typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(AspectRatioFitter));
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
         screenshotObject.transform.SetParent(panelRect, false);
         RawImage screenshotImage = screenshotObject.GetComponent<RawImage>();
         screenshotImage.texture = screenshot;
@@ -150,9 +164,6 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
         screenshotRect.anchorMax = Vector2.one;
         screenshotRect.offsetMin = new Vector2(ScreenshotPadding, ScreenshotPadding);
         screenshotRect.offsetMax = new Vector2(-ScreenshotPadding, -ScreenshotPadding);
-        AspectRatioFitter aspectFitter = screenshotObject.GetComponent<AspectRatioFitter>();
-        aspectFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-        aspectFitter.aspectRatio = (float)screenshot.width / Mathf.Max(MinimumTextureDimension, screenshot.height);
     }
 
     private void CreateExplanation(GameplayTopic topic, RectTransform panelRect)
