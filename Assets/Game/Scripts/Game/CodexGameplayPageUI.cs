@@ -15,6 +15,11 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
     private const float ScreenshotTopGap = 16f;
     private const float ScreenshotBottomGap = 116f;
     private const float NavigationButtonSize = 68f;
+    private const float PageJumpRowWidth = 294f;
+    private const float PageJumpInputWidth = 96f;
+    private const float PageJumpButtonWidth = 76f;
+    private const float PageJumpControlHeight = 48f;
+    private const float PageJumpTopOffset = 10f;
     private const float ScreenshotPadding = 12f;
     private const string FontResourcePath = "BankGothicMediumSDF";
 
@@ -59,6 +64,8 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
     private float sidebarWidth;
     private int activeStepIndex;
     private TMP_FontAsset guideFont;
+    private TMP_InputField pageJumpInput;
+    private GameObject pageJumpControlRoot;
 
     /// <summary>Initializes this guide inside the supplied Codex page root.</summary>
     public void Initialize(RectTransform targetPageRoot, float targetCanvasWidth, float targetCanvasHeight,
@@ -173,12 +180,128 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
         nextButton.interactable = activeStepIndex < Topics.Length * StepsPerTopic - LastIndexOffset;
 
         string pageKind = isExplanationStep ? "EXPLANATION" : "SCREENSHOT";
-        TextMeshProUGUI pageCounter = CreateText("Gameplay Page Counter", pageRoot,
+        Button pageCounterButton = CreateTextButton("Gameplay Page Counter", pageRoot,
             (topicIndex + 1) + " / " + Topics.Length + "  |  " + pageKind,
-            18f, MutedTextColor, TextAlignmentOptions.Center, FontStyles.Bold);
-        SetTopLeftRect(pageCounter.rectTransform,
-            contentLeft + NavigationButtonSize + 16f, navigationY + 10f,
-            Mathf.Max(100f, contentWidth - NavigationButtonSize * 2f - 32f), 48f);
+            TextColor, TextAlignmentOptions.Center, FontStyles.Bold,
+            () => OpenPageJump(contentLeft, contentWidth, navigationY));
+        SetTopLeftRect(pageCounterButton.GetComponent<RectTransform>(),
+            contentLeft + NavigationButtonSize + 16f, navigationY + PageJumpTopOffset,
+            Mathf.Max(100f, contentWidth - NavigationButtonSize * 2f - 32f), PageJumpControlHeight);
+    }
+
+    private Button CreateTextButton(string objectName, Transform parent, string labelText, Color labelColor,
+        TextAlignmentOptions alignment, FontStyles style, UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject buttonObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(parent, false);
+        Image background = buttonObject.GetComponent<Image>();
+        background.color = Color.clear;
+        background.raycastTarget = true;
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = background;
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(onClick);
+        TextMeshProUGUI label = CreateText("Label", buttonObject.transform, labelText,
+            18f, labelColor, alignment, style);
+        SetFullRect(label.rectTransform);
+        label.raycastTarget = false;
+        return button;
+    }
+
+    private void OpenPageJump(float contentLeft, float contentWidth, float navigationY)
+    {
+        if (pageJumpControlRoot != null)
+        {
+            pageJumpControlRoot.SetActive(true);
+            if (pageJumpInput != null)
+                pageJumpInput.ActivateInputField();
+            return;
+        }
+
+        float rowLeft = contentLeft + (contentWidth - PageJumpRowWidth) * 0.5f;
+        pageJumpControlRoot = new GameObject("Gameplay Page Jump Controls",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        pageJumpControlRoot.transform.SetParent(pageRoot, false);
+        SetTopLeftRect(pageJumpControlRoot.GetComponent<RectTransform>(), rowLeft,
+            navigationY + PageJumpTopOffset, PageJumpRowWidth, PageJumpControlHeight);
+        Image rowBackground = pageJumpControlRoot.GetComponent<Image>();
+        rowBackground.color = PanelColor;
+        rowBackground.raycastTarget = true;
+
+        GameObject inputObject = new GameObject("Gameplay Page Number Input",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(TMP_InputField));
+        inputObject.transform.SetParent(pageJumpControlRoot.transform, false);
+        SetTopLeftRect(inputObject.GetComponent<RectTransform>(), 0f, 0f,
+            PageJumpInputWidth, PageJumpControlHeight);
+        Image inputBackground = inputObject.GetComponent<Image>();
+        inputBackground.color = new Color(0.01f, 0.12f, 0.14f, 1f);
+        inputBackground.raycastTarget = true;
+
+        GameObject textAreaObject = new GameObject("Text Area", typeof(RectTransform), typeof(RectMask2D));
+        textAreaObject.transform.SetParent(inputObject.transform, false);
+        RectTransform textAreaRect = textAreaObject.GetComponent<RectTransform>();
+        SetInsetRect(textAreaRect, 5f);
+
+        TextMeshProUGUI inputText = CreateText("Text", textAreaObject.transform, string.Empty,
+            20f, TextColor, TextAlignmentOptions.Center, FontStyles.Bold);
+        SetFullRect(inputText.rectTransform);
+        inputText.raycastTarget = true;
+        TextMeshProUGUI placeholder = CreateText("Placeholder", textAreaObject.transform, "1-" + Topics.Length,
+            18f, MutedTextColor, TextAlignmentOptions.Center, FontStyles.Normal);
+        SetFullRect(placeholder.rectTransform);
+        placeholder.raycastTarget = false;
+
+        pageJumpInput = inputObject.GetComponent<TMP_InputField>();
+        pageJumpInput.textViewport = textAreaRect;
+        pageJumpInput.textComponent = inputText;
+        pageJumpInput.placeholder = placeholder;
+        pageJumpInput.targetGraphic = inputBackground;
+        pageJumpInput.contentType = TMP_InputField.ContentType.IntegerNumber;
+        pageJumpInput.lineType = TMP_InputField.LineType.SingleLine;
+        pageJumpInput.characterLimit = Topics.Length.ToString().Length;
+
+        Button goButton = CreateTextButton("Gameplay Page Jump Go", pageJumpControlRoot.transform,
+            "GO", TextColor, TextAlignmentOptions.Center, FontStyles.Bold, SubmitPageJump);
+        RectTransform goRect = goButton.GetComponent<RectTransform>();
+        SetTopLeftRect(goRect, PageJumpInputWidth + 6f, 0f, PageJumpButtonWidth, PageJumpControlHeight);
+        Image goBackground = goButton.GetComponent<Image>();
+        goBackground.color = ButtonColor;
+        ColorBlock goColors = CreateButtonColors();
+        goButton.colors = goColors;
+        goButton.transition = Selectable.Transition.ColorTint;
+
+        Button cancelButton = CreateTextButton("Gameplay Page Jump Cancel", pageJumpControlRoot.transform,
+            "X", MutedTextColor, TextAlignmentOptions.Center, FontStyles.Bold, ClosePageJump);
+        SetTopLeftRect(cancelButton.GetComponent<RectTransform>(),
+            PageJumpInputWidth + PageJumpButtonWidth + 12f, 0f,
+            PageJumpControlHeight, PageJumpControlHeight);
+        pageJumpInput.ActivateInputField();
+    }
+
+    private void SubmitPageJump()
+    {
+        if (pageJumpInput == null || !int.TryParse(pageJumpInput.text, out int pageNumber) ||
+            pageNumber < 1 || pageNumber > Topics.Length)
+        {
+            if (pageJumpInput != null)
+            {
+                pageJumpInput.text = string.Empty;
+                pageJumpInput.ActivateInputField();
+            }
+            return;
+        }
+
+        activeStepIndex = (pageNumber - 1) * StepsPerTopic;
+        RenderCurrentStep();
+    }
+
+    private void ClosePageJump()
+    {
+        if (pageJumpControlRoot != null)
+            Destroy(pageJumpControlRoot);
+        pageJumpControlRoot = null;
+        pageJumpInput = null;
     }
 
     private void MoveStep(int direction)
@@ -251,6 +374,8 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
 
     private void ClearPage()
     {
+        pageJumpControlRoot = null;
+        pageJumpInput = null;
         for (int index = pageRoot.childCount - 1; index >= 0; index--)
         {
             Transform child = pageRoot.GetChild(index);
