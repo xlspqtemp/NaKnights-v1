@@ -32,6 +32,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private const float MinimumPathogenSpawnSeparation = 1.5f;
     private const int PathogenSpawnSearchAttempts = 32;
     private static readonly int[] NonViralPathogenWaveSizes = { 2, 3, 5 };
+    private const bool ShowPathogenWaveIndicators = false;
     private const string PathogenWaveIndicatorObjectName = "Pathogen Wave Indicator";
     private const string PathogenWaveIndicatorFontResourcePath = "BankGothicMediumSDF";
     private const float PathogenWaveIndicatorCanvasScale = 0.01f;
@@ -6296,7 +6297,7 @@ public sealed class InfectionSpawner : MonoBehaviour
 
     private void CreatePathogenWaveIndicator(InfectionMarker marker)
     {
-        if (!IsWaveBasedInfection(marker))
+        if (!ShowPathogenWaveIndicators || !IsWaveBasedInfection(marker))
             return;
 
         GameObject canvasObject = new GameObject(
@@ -6358,7 +6359,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         if (marker == null || marker.waveIndicatorCanvas == null || marker.waveIndicatorLabel == null)
             return;
 
-        marker.waveIndicatorCanvas.enabled = marker.waveIndicatorUnlocked;
+        marker.waveIndicatorCanvas.enabled = ShowPathogenWaveIndicators && marker.waveIndicatorUnlocked;
         int livingCount = CountLivingPathogens(marker);
         marker.waveIndicatorLabel.text = marker.allWavesCleared
             ? "ALL WAVES CLEARED"

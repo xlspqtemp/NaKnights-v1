@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 /// <summary>Builds and manages the gameplay Codex overlay.</summary>
 public sealed class CodexScreenUI : MonoBehaviour
@@ -11,6 +12,15 @@ public sealed class CodexScreenUI : MonoBehaviour
     private const string RootObjectName = "CodexScreenRoot";
     private const string CodexIconResourcePath = "UI/Codex icon";
     private const string ConceptCardIconResourcePath = "UI/Concept card icon";
+    private const string ConceptVideoPlayIconResourcePath = "UI/Play button";
+    private const string ConceptVideoResourceFolder = "Concept card videos";
+    private const int ConceptVideoTextureWidth = 1280;
+    private const int ConceptVideoTextureHeight = 720;
+    private const float ConceptVideoPlayButtonHeightRatio = 0.065f;
+    private const float ConceptVideoPlayButtonMinimumSize = 40f;
+    private const float ConceptVideoPlayButtonMaximumSize = 68f;
+    private const float ConceptVideoPlayerFrameTop = 112f;
+    private const float ConceptVideoPlayerFrameBottomPadding = 86f;
     private const string PathogenTabIconResourcePath = "UI/Pathogen for codex";
     private const string CellUnitsTabIconResourcePath = "UI/Units for codex";
     private const string GameplayTabIconResourcePath = "UI/Gameplay icon actual";
@@ -219,9 +229,16 @@ public sealed class CodexScreenUI : MonoBehaviour
     private float sidebarWidth;
     private TMP_FontAsset codexFont;
     private RectTransform conceptModalRoot;
+    private RectTransform conceptModalPanelRoot;
     private TextMeshProUGUI conceptModalTitleLabel;
     private TextMeshProUGUI conceptModalDescriptionLabel;
     private TextMeshProUGUI conceptModalActionLabel;
+    private RectTransform conceptVideoPlayerViewRoot;
+    private TextMeshProUGUI conceptVideoCardTitleLabel;
+    private TextMeshProUGUI conceptVideoHeadingLabel;
+    private VideoPlayer conceptVideoPlayer;
+    private RawImage conceptVideoImage;
+    private RenderTexture conceptVideoRenderTexture;
     private readonly Dictionary<string, FloatingConceptCard> floatingConceptCards = new Dictionary<string, FloatingConceptCard>();
     private string activeConceptCardId;
     private bool conceptModalIsCollectMode;
@@ -509,6 +526,18 @@ public sealed class CodexScreenUI : MonoBehaviour
         CodexProgress.OpsonizationConceptCardPending -= HandleOpsonizationConceptCardPending;
         CodexProgress.HemostasisConceptCardPending -= HandleHemostasisConceptCardPending;
         CodexProgress.PhysicalBarriersConceptCardPending -= HandlePhysicalBarriersConceptCardPending;
+        StopConceptCardVideo();
+        if (conceptVideoPlayer != null)
+        {
+            conceptVideoPlayer.prepareCompleted -= HandleConceptVideoPrepared;
+            conceptVideoPlayer.errorReceived -= HandleConceptVideoError;
+            Destroy(conceptVideoPlayer);
+        }
+        if (conceptVideoRenderTexture != null)
+        {
+            conceptVideoRenderTexture.Release();
+            Destroy(conceptVideoRenderTexture);
+        }
     }
 
     /// <summary>Opens the Codex on its landing view and blocks input to the HUD beneath it.</summary>
@@ -773,6 +802,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         panelImage.raycastTarget = true;
 
         float contentPadding = Mathf.Clamp(panelWidth * 0.035f, 28f, 44f);
+        conceptModalPanelRoot = panelRect;
         Image cardIcon = CreateChildImage(panelRect, "Innate Concept Card Icon", ConceptCardIconResourcePath);
         SetTopLeftRect(cardIcon.rectTransform, (panelWidth - 90f) * 0.5f, 18f, 90f, 90f);
         cardIcon.preserveAspect = true;
@@ -788,17 +818,29 @@ public sealed class CodexScreenUI : MonoBehaviour
         SetTopLeftRect(accentObject.GetComponent<RectTransform>(), contentPadding, 180f, panelWidth - contentPadding * 2f, 3f);
         accentObject.GetComponent<Image>().color = ConceptModalAccentColor;
 
+        float actionWidth = Mathf.Clamp(panelWidth * 0.20f, 180f, 230f);
+        float actionHeight = Mathf.Clamp(canvasHeight * 0.09f, 64f, 82f);
+        float playButtonSize = Mathf.Clamp(canvasHeight * ConceptVideoPlayButtonHeightRatio,
+            ConceptVideoPlayButtonMinimumSize, ConceptVideoPlayButtonMaximumSize);
+        float playButtonTop = panelHeight - actionHeight - playButtonSize - 18f;
+        float descriptionHeight = Mathf.Max(52f, playButtonTop - 204f - 12f);
+
         conceptModalDescriptionLabel = CreateText("Innate Concept Card Description", panelRect,
             InnateConceptCardDescription, InnateConceptDescriptionFontSize, AvailableTextColor, TextAlignmentOptions.TopLeft,
             FontStyles.Normal, 0.7f);
         SetTopLeftRect(conceptModalDescriptionLabel.rectTransform, contentPadding, 204f,
-            panelWidth - contentPadding * 2f, panelHeight - 292f);
+            panelWidth - contentPadding * 2f, descriptionHeight);
         conceptModalDescriptionLabel.alignment = TextAlignmentOptions.Top;
         conceptModalDescriptionLabel.richText = true;
+        conceptModalDescriptionLabel.textWrappingMode = TextWrappingModes.Normal;
+        conceptModalDescriptionLabel.overflowMode = TextOverflowModes.Truncate;
         conceptModalDescriptionLabel.lineSpacing = 6f;
 
-        float actionWidth = Mathf.Clamp(panelWidth * 0.20f, 180f, 230f);
-        float actionHeight = Mathf.Clamp(canvasHeight * 0.09f, 64f, 82f);
+        CreateButton(panelRect, "Concept Card Video Play Button",
+            (panelWidth - playButtonSize) * 0.5f, playButtonTop, playButtonSize, playButtonSize,
+            Color.clear, ConceptVideoPlayIconResourcePath, HandleConceptVideoButtonClicked,
+            Color.white, FontStyles.Bold, 0f);
+
         Button actionButton = CreateButton(panelRect, "Innate Concept Card Action",
             (panelWidth - actionWidth) * 0.5f, panelHeight - actionHeight - 18f,
             actionWidth, actionHeight, new Color(0.015f, 0.40f, 0.41f, 1f), null,
@@ -806,7 +848,80 @@ public sealed class CodexScreenUI : MonoBehaviour
         conceptModalActionLabel = CreateText("Innate Concept Card Action Label", actionButton.transform,
             "COLLECT", 23f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.9f);
         SetFullRect(conceptModalActionLabel.rectTransform);
+        CreateConceptVideoPlayerView(conceptModalRoot, panelX, panelY, panelWidth, panelHeight);
         conceptModalRoot.gameObject.SetActive(false);
+    }
+
+    private void CreateConceptVideoPlayerView(RectTransform modalRoot, float panelX, float panelY,
+        float panelWidth, float panelHeight)
+    {
+        GameObject videoPanelObject = CreateImageObject("Concept Card Video Player", modalRoot);
+        conceptVideoPlayerViewRoot = videoPanelObject.GetComponent<RectTransform>();
+        SetTopLeftRect(conceptVideoPlayerViewRoot, panelX, panelY, panelWidth, panelHeight);
+        Image panelBackground = videoPanelObject.GetComponent<Image>();
+        panelBackground.color = ConceptModalBackgroundColor;
+        panelBackground.raycastTarget = true;
+
+        conceptVideoCardTitleLabel = CreateText("Concept Video Card Title", conceptVideoPlayerViewRoot,
+            string.Empty, 27f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 1.2f);
+        SetTopLeftRect(conceptVideoCardTitleLabel.rectTransform, 12f, 18f, panelWidth - 24f, 42f);
+
+        conceptVideoHeadingLabel = CreateText("Concept Video Heading", conceptVideoPlayerViewRoot,
+            "VIDEO PLAYS HERE", 24f, AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.8f);
+        SetTopLeftRect(conceptVideoHeadingLabel.rectTransform, 12f, 62f, panelWidth - 24f, 38f);
+
+        float framePadding = Mathf.Clamp(panelWidth * 0.025f, 18f, 32f);
+        float frameHeight = Mathf.Max(120f, panelHeight - ConceptVideoPlayerFrameBottomPadding - ConceptVideoPlayerFrameTop);
+        GameObject videoFrameObject = CreateImageObject("Concept Video Frame", conceptVideoPlayerViewRoot);
+        SetTopLeftRect(videoFrameObject.GetComponent<RectTransform>(), framePadding, ConceptVideoPlayerFrameTop,
+            panelWidth - framePadding * 2f, frameHeight);
+        Image videoFrameBackground = videoFrameObject.GetComponent<Image>();
+        videoFrameBackground.color = Color.black;
+        videoFrameBackground.raycastTarget = false;
+
+        GameObject videoImageObject = new GameObject("Concept Video Image",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+        videoImageObject.transform.SetParent(videoFrameObject.transform, false);
+        RectTransform videoImageRect = videoImageObject.GetComponent<RectTransform>();
+        videoImageRect.anchorMin = Vector2.zero;
+        videoImageRect.anchorMax = Vector2.one;
+        videoImageRect.offsetMin = Vector2.zero;
+        videoImageRect.offsetMax = Vector2.zero;
+        conceptVideoImage = videoImageObject.GetComponent<RawImage>();
+        conceptVideoImage.raycastTarget = false;
+
+        conceptVideoRenderTexture = new RenderTexture(ConceptVideoTextureWidth, ConceptVideoTextureHeight, 0,
+            RenderTextureFormat.ARGB32)
+        {
+            name = "Concept Card Video Render Texture",
+            useMipMap = false,
+            autoGenerateMips = false
+        };
+        conceptVideoRenderTexture.Create();
+        conceptVideoImage.texture = conceptVideoRenderTexture;
+
+        conceptVideoPlayer = videoPanelObject.AddComponent<VideoPlayer>();
+        conceptVideoPlayer.playOnAwake = false;
+        conceptVideoPlayer.isLooping = true;
+        conceptVideoPlayer.waitForFirstFrame = true;
+        conceptVideoPlayer.skipOnDrop = true;
+        conceptVideoPlayer.source = VideoSource.VideoClip;
+        conceptVideoPlayer.renderMode = VideoRenderMode.RenderTexture;
+        conceptVideoPlayer.targetTexture = conceptVideoRenderTexture;
+        conceptVideoPlayer.aspectRatio = VideoAspectRatio.FitInside;
+        conceptVideoPlayer.audioOutputMode = VideoAudioOutputMode.None;
+        conceptVideoPlayer.prepareCompleted += HandleConceptVideoPrepared;
+        conceptVideoPlayer.errorReceived += HandleConceptVideoError;
+
+        float backButtonWidth = Mathf.Clamp(panelWidth * 0.19f, 150f, 205f);
+        float backButtonHeight = Mathf.Clamp(canvasHeight * 0.075f, 58f, 72f);
+        Button backButton = CreateButton(conceptVideoPlayerViewRoot, "Concept Video Back Button",
+            panelWidth - backButtonWidth - 20f, panelHeight - backButtonHeight - 14f,
+            backButtonWidth, backButtonHeight, CloseButtonColor, null, HandleConceptVideoBackToCard,
+            Color.white, FontStyles.Bold, 0.9f);
+        SetButtonLabel(backButton, "BACK TO CARD", 20f, Color.white);
+
+        videoPanelObject.SetActive(false);
     }
 
     private void HandleInnateConceptCardPending(Vector3 worldPosition)
@@ -1056,6 +1171,11 @@ public sealed class CodexScreenUI : MonoBehaviour
 
         activeConceptCardId = conceptCardId;
         conceptModalIsCollectMode = collectMode;
+        StopConceptCardVideo();
+        if (conceptVideoPlayerViewRoot != null)
+            conceptVideoPlayerViewRoot.gameObject.SetActive(false);
+        if (conceptModalPanelRoot != null)
+            conceptModalPanelRoot.gameObject.SetActive(true);
         conceptModalTitleLabel.text = GetConceptCardTitle(conceptCardId);
         conceptModalDescriptionLabel.text = GetConceptCardDescription(conceptCardId);
         conceptModalActionLabel.text = collectMode ? "COLLECT" : "CLOSE";
@@ -1072,6 +1192,98 @@ public sealed class CodexScreenUI : MonoBehaviour
         }
     }
 
+    private void HandleConceptVideoButtonClicked()
+    {
+        if (conceptVideoPlayer == null || conceptVideoPlayerViewRoot == null ||
+            conceptModalPanelRoot == null || string.IsNullOrEmpty(activeConceptCardId))
+        {
+            return;
+        }
+
+        string videoFileName = GetConceptCardVideoFileName(activeConceptCardId);
+        if (string.IsNullOrEmpty(videoFileName))
+        {
+            Debug.LogWarning("No concept-card video is mapped for " + activeConceptCardId + ".", this);
+            return;
+        }
+
+        string videoResourcePath = ConceptVideoResourceFolder + "/" + videoFileName;
+        VideoClip videoClip = Resources.Load<VideoClip>(videoResourcePath);
+        if (videoClip == null)
+        {
+            Debug.LogWarning("Concept-card video was not found at Resources/" + videoResourcePath + ".mp4", this);
+            return;
+        }
+
+        StopConceptCardVideo();
+        conceptVideoCardTitleLabel.text = GetConceptCardTitle(activeConceptCardId);
+        conceptVideoHeadingLabel.text = "VIDEO PLAYS HERE";
+        conceptVideoPlayer.clip = videoClip;
+        conceptVideoPlayer.isLooping = true;
+        conceptVideoPlayer.audioOutputMode = VideoAudioOutputMode.None;
+        conceptModalPanelRoot.gameObject.SetActive(false);
+        conceptVideoPlayerViewRoot.gameObject.SetActive(true);
+        conceptVideoPlayerViewRoot.SetAsLastSibling();
+        conceptVideoPlayer.Prepare();
+    }
+
+    private static string GetConceptCardVideoFileName(string conceptCardId)
+    {
+        switch (conceptCardId)
+        {
+            case InnateConceptCardId: return "Innate immune system ";
+            case ApoptosisConceptCardId: return "Apoptosis ";
+            case PhagocytosisConceptCardId: return "Phagocytosis ";
+            case ExtracellularPathogensConceptCardId: return "Extracellular pathogens ";
+            case IntracellularPathogensConceptCardId: return "Intracellular pathogens actual ";
+            case DendriticResearchConceptCardId: return "Dentritic research and antigen presentation ";
+            case AdaptiveImmuneSystemConceptCardId: return "Specific immune system ";
+            case OpsonizationConceptCardId: return "Opsonization ";
+            case HemostasisConceptCardId: return "Hemostasis";
+            case PhysicalBarriersConceptCardId: return "Physical and chemical barriers 1 ";
+            default: return null;
+        }
+    }
+
+    private void HandleConceptVideoPrepared(VideoPlayer source)
+    {
+        if (source == conceptVideoPlayer && conceptVideoPlayerViewRoot != null &&
+            conceptVideoPlayerViewRoot.gameObject.activeInHierarchy)
+        {
+            source.Play();
+        }
+    }
+
+    private void HandleConceptVideoError(VideoPlayer source, string message)
+    {
+        if (source != conceptVideoPlayer)
+            return;
+
+        Debug.LogError("Concept-card video playback failed: " + message, this);
+        if (conceptVideoHeadingLabel != null)
+            conceptVideoHeadingLabel.text = "VIDEO COULD NOT BE PLAYED";
+    }
+
+    private void HandleConceptVideoBackToCard()
+    {
+        StopConceptCardVideo();
+        if (conceptVideoPlayerViewRoot != null)
+            conceptVideoPlayerViewRoot.gameObject.SetActive(false);
+        if (conceptModalPanelRoot != null)
+            conceptModalPanelRoot.gameObject.SetActive(true);
+        if (conceptModalRoot != null)
+            conceptModalRoot.SetAsLastSibling();
+    }
+
+    private void StopConceptCardVideo()
+    {
+        if (conceptVideoPlayer == null)
+            return;
+
+        conceptVideoPlayer.Stop();
+        conceptVideoPlayer.clip = null;
+    }
+
     private void HandleConceptModalAction()
     {
         if (conceptModalIsCollectMode)
@@ -1085,6 +1297,9 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private void HideConceptCardModal()
     {
+        StopConceptCardVideo();
+        if (conceptVideoPlayerViewRoot != null)
+            conceptVideoPlayerViewRoot.gameObject.SetActive(false);
         if (conceptModalRoot != null)
             conceptModalRoot.gameObject.SetActive(false);
         foreach (KeyValuePair<string, FloatingConceptCard> entry in floatingConceptCards)
