@@ -118,7 +118,7 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
         button.onClick.AddListener(ToggleObjectivesPanel);
 
         HudHoverTooltip tooltip = buttonObject.AddComponent<HudHoverTooltip>();
-        tooltip.Initialize(canvasRect, objectivesButtonRect, "Codex");
+        tooltip.Initialize(canvasRect, objectivesButtonRect, "Objectives");
     }
 
     private void CreateObjectivesPanel()
