@@ -8,9 +8,13 @@ public sealed class TutorialFlowManager : MonoBehaviour
 {
     private const string GameSceneName = "Game";
     private const string TutorialCompletedPreferenceKey = "tutorialCompleted";
+    private const string TutorialStepCompleteAudioResourcePath = "SFX/TutorialStepComplete";
     private const float CompletionFeedbackDuration = 0.6f;
 
     [SerializeReference] private List<TutorialFlowChapter> chapters = new List<TutorialFlowChapter>();
+    [SerializeField] private AudioClip completedStepSfx;
+
+    private AudioSource completionAudioSource;
 
     private int currentChapterIndex = -1;
     private int currentStepIndex = -1;
@@ -32,6 +36,13 @@ public sealed class TutorialFlowManager : MonoBehaviour
     private void Awake()
     {
         EnsureDefaultChapters();
+        completionAudioSource = GetComponent<AudioSource>();
+        if (completionAudioSource == null)
+            completionAudioSource = gameObject.AddComponent<AudioSource>();
+        completionAudioSource.playOnAwake = false;
+        completionAudioSource.spatialBlend = 0f;
+        if (completedStepSfx == null)
+            completedStepSfx = Resources.Load<AudioClip>(TutorialStepCompleteAudioResourcePath);
     }
 
     private void Start()
@@ -192,6 +203,8 @@ public sealed class TutorialFlowManager : MonoBehaviour
 
         stepWaitingForAdvance = completedStep;
         advanceAtUnscaledTime = Time.unscaledTime + CompletionFeedbackDuration;
+        if (completedStepSfx != null && completionAudioSource != null)
+            completionAudioSource.PlayOneShot(completedStepSfx);
     }
 
     private void AdvanceAfterCompletedStep(TutorialFlowStep completedStep)

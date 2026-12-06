@@ -22,10 +22,10 @@ public sealed class TutorialFlowStepMessageOverlay : MonoBehaviour
     private const float WelcomeAccentWidth = 0.52f;
     private const float WelcomeAccentHeightFraction = 0.003f;
     private const float WelcomeButtonLabelFontSize = 18f;
-    private const float WelcomeFontSizeFraction = 0.020f;
-    private const int MessageFontSize = 16;
-    private const int MinimumWelcomeFontSize = 16;
-    private const int MaximumWelcomeFontSize = 28;
+    private const float WelcomeFontSizeFraction = 0.030f;
+    private const int MessageFontSize = 24;
+    private const int MinimumWelcomeFontSize = 24;
+    private const int MaximumWelcomeFontSize = 42;
     private const int ButtonFontSize = 12;
     private const int CounterFontSize = 11;
     private const int ChapterLabelFontSize = 12;
