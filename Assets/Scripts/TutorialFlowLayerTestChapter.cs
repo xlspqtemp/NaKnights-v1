@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 /// <summary>Builds and starts the playable tutorial chapter flows in TutorialScene.</summary>
 public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
@@ -18,7 +19,13 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
     private const string FastForwardButtonName = "FastForwardButton";
     private const string InfectionProfileName = "Staph";
     private const string InfectionIntelCloseButtonName = "Infection Intel Close Button";
+    private const string DesktopNavigationInstruction =
+        "Use the right mouse button to pan the camera, then scroll up to zoom in and down to zoom out.";
+    private const string MobileNavigationInstruction =
+        "Swipe with one finger to pan the camera. Pinch out to zoom in and pinch in to zoom out.";
     private const float MousePanMovementThreshold = 1.5f;
+    private const float TouchPanMovementThreshold = 24f;
+    private const float TouchPinchMovementThreshold = 20f;
     private const float SpawnRetryInterval = 2f;
 
     private TutorialFlowManager tutorialFlowManager;
@@ -88,6 +95,14 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
             return tutorialMarker;
         };
 
+        bool useTouchNavigation = Application.isMobilePlatform;
+        string navigationInstruction = useTouchNavigation
+            ? MobileNavigationInstruction
+            : DesktopNavigationInstruction;
+        Func<bool> navigationCondition = useTouchNavigation
+            ? () => HasCompletedTouchNavigation(chapterRuntimeState)
+            : () => HasCompletedDesktopNavigation(chapterRuntimeState);
+
         TutorialFlowChapter chapter = new TutorialFlowChapter(ChapterName, new List<TutorialFlowStep>
         {
             new TutorialFlowMessageStep(
@@ -96,27 +111,7 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 "In this tutorial, you'll learn to train, deploy,\n" +
                 "and keep the body healthy.",
                 TutorialFlowMessagePosition.Center),
-            new TutorialFlowWaitStep(
-                "Use the right mouse button to pan the camera, then scroll up to zoom in and down to zoom out.",
-                () =>
-                {
-                    Vector3 currentMousePosition = Input.mousePosition;
-                    if (Input.GetMouseButton(1) &&
-                        Vector3.Distance(currentMousePosition, chapterRuntimeState.PreviousMousePosition) >= MousePanMovementThreshold)
-                    {
-                        chapterRuntimeState.HasPannedCamera = true;
-                    }
-
-                    float scrollDelta = Input.mouseScrollDelta.y;
-                    if (scrollDelta > 0.01f)
-                        chapterRuntimeState.HasZoomedIn = true;
-                    else if (scrollDelta < -0.01f)
-                        chapterRuntimeState.HasZoomedOut = true;
-
-                    chapterRuntimeState.PreviousMousePosition = currentMousePosition;
-                    return chapterRuntimeState.HasPannedCamera && chapterRuntimeState.HasZoomedIn &&
-                           chapterRuntimeState.HasZoomedOut;
-                }),
+            new TutorialFlowWaitStep(navigationInstruction, navigationCondition),
             new TutorialFlowWaitForInfectionClickStep(
                 "Click the infection icon to inspect the pathogen.",
                 getTutorialMarkerForClick,
@@ -301,12 +296,138 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         return null;
     }
 
+    private static bool HasCompletedDesktopNavigation(TutorialFlowLayerChapterRuntimeState state)
+    {
+        Vector3 currentMousePosition = Input.mousePosition;
+        if (Input.GetMouseButton(1) &&
+            Vector3.Distance(currentMousePosition, state.PreviousMousePosition) >= MousePanMovementThreshold)
+        {
+            state.HasPannedCamera = true;
+        }
+
+        float scrollDelta = Input.mouseScrollDelta.y;
+        if (scrollDelta > 0.01f)
+            state.HasZoomedIn = true;
+        else if (scrollDelta < -0.01f)
+            state.HasZoomedOut = true;
+
+        state.PreviousMousePosition = currentMousePosition;
+        return HasCompletedAllNavigationInputs(state);
+    }
+
+    private static bool HasCompletedTouchNavigation(TutorialFlowLayerChapterRuntimeState state)
+    {
+        UpdateTouchPanProgress(state);
+        UpdateTouchPinchProgress(state);
+        return HasCompletedAllNavigationInputs(state);
+    }
+
+    private static void UpdateTouchPanProgress(TutorialFlowLayerChapterRuntimeState state)
+    {
+        if (Input.touchCount != 1)
+        {
+            state.TouchPanFingerId = -1;
+            state.TouchPanStartedOverWorld = false;
+            return;
+        }
+
+        Touch touch = Input.GetTouch(0);
+        if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+        {
+            state.TouchPanFingerId = -1;
+            state.TouchPanStartedOverWorld = false;
+            return;
+        }
+
+        if (touch.phase == TouchPhase.Began || state.TouchPanFingerId != touch.fingerId)
+        {
+            state.TouchPanFingerId = touch.fingerId;
+            state.TouchPanStartedOverWorld = !IsTouchOverUi(touch);
+            state.TouchPanStartPosition = touch.position;
+        }
+
+        if (state.TouchPanStartedOverWorld && touch.phase == TouchPhase.Moved &&
+            Vector2.Distance(state.TouchPanStartPosition, touch.position) >= TouchPanMovementThreshold)
+        {
+            state.HasPannedCamera = true;
+        }
+    }
+
+    private static void UpdateTouchPinchProgress(TutorialFlowLayerChapterRuntimeState state)
+    {
+        if (Input.touchCount < 2)
+        {
+            state.IsTouchPinching = false;
+            state.TouchPinchStartedOverWorld = false;
+            state.AccumulatedPinchDistanceDelta = 0f;
+            return;
+        }
+
+        Touch firstTouch = Input.GetTouch(0);
+        Touch secondTouch = Input.GetTouch(1);
+        if (firstTouch.phase == TouchPhase.Ended || firstTouch.phase == TouchPhase.Canceled ||
+            secondTouch.phase == TouchPhase.Ended || secondTouch.phase == TouchPhase.Canceled)
+        {
+            state.IsTouchPinching = false;
+            state.TouchPinchStartedOverWorld = false;
+            state.AccumulatedPinchDistanceDelta = 0f;
+            return;
+        }
+
+        float pinchDistance = Vector2.Distance(firstTouch.position, secondTouch.position);
+        bool pinchStartedThisFrame = !state.IsTouchPinching ||
+            firstTouch.phase == TouchPhase.Began || secondTouch.phase == TouchPhase.Began;
+        if (pinchStartedThisFrame)
+        {
+            state.IsTouchPinching = true;
+            state.PreviousPinchDistance = pinchDistance;
+            state.AccumulatedPinchDistanceDelta = 0f;
+            state.TouchPinchStartedOverWorld = !IsTouchOverUi(firstTouch) && !IsTouchOverUi(secondTouch);
+            return;
+        }
+
+        float pinchDistanceDelta = pinchDistance - state.PreviousPinchDistance;
+        state.PreviousPinchDistance = pinchDistance;
+        if (!state.TouchPinchStartedOverWorld)
+            return;
+
+        state.AccumulatedPinchDistanceDelta += pinchDistanceDelta;
+        if (state.AccumulatedPinchDistanceDelta >= TouchPinchMovementThreshold)
+        {
+            state.HasZoomedIn = true;
+            state.AccumulatedPinchDistanceDelta = 0f;
+        }
+        else if (state.AccumulatedPinchDistanceDelta <= -TouchPinchMovementThreshold)
+        {
+            state.HasZoomedOut = true;
+            state.AccumulatedPinchDistanceDelta = 0f;
+        }
+    }
+
+    private static bool IsTouchOverUi(Touch touch)
+    {
+        return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(touch.fingerId);
+    }
+
+    private static bool HasCompletedAllNavigationInputs(TutorialFlowLayerChapterRuntimeState state)
+    {
+        return state.HasPannedCamera && state.HasZoomedIn && state.HasZoomedOut;
+    }
+
+
     private sealed class TutorialFlowLayerChapterRuntimeState
     {
         public bool HasPannedCamera;
         public bool HasZoomedIn;
         public bool HasZoomedOut;
         public Vector3 PreviousMousePosition;
+        public int TouchPanFingerId;
+        public bool TouchPanStartedOverWorld;
+        public Vector2 TouchPanStartPosition;
+        public bool IsTouchPinching;
+        public bool TouchPinchStartedOverWorld;
+        public float PreviousPinchDistance;
+        public float AccumulatedPinchDistanceDelta;
         public bool CirculatorySwitchRequested;
         public bool TutorialInfectionFocusRequested;
         public float NextSpawnAttemptTime;
@@ -322,6 +443,13 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
             HasZoomedIn = false;
             HasZoomedOut = false;
             PreviousMousePosition = currentMousePosition;
+            TouchPanFingerId = -1;
+            TouchPanStartedOverWorld = false;
+            TouchPanStartPosition = Vector2.zero;
+            IsTouchPinching = false;
+            TouchPinchStartedOverWorld = false;
+            PreviousPinchDistance = 0f;
+            AccumulatedPinchDistanceDelta = 0f;
             CirculatorySwitchRequested = false;
             TutorialInfectionFocusRequested = false;
             NextSpawnAttemptTime = 0f;
