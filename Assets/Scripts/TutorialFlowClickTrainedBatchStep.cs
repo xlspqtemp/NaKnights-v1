@@ -47,6 +47,7 @@ public sealed class TutorialFlowClickTrainedBatchStep : TutorialFlowStep, ITutor
         messageOverlay = UnityEngine.Object.FindFirstObjectByType<TutorialFlowStepMessageOverlay>();
         messageOverlay?.ShowMessage(messageText);
         nextPollTime = Time.unscaledTime;
+        batches.Clear();
         TryBindTargetButton();
     }
 
@@ -66,12 +67,12 @@ public sealed class TutorialFlowClickTrainedBatchStep : TutorialFlowStep, ITutor
         tutorialFlowRuntime?.Unregister(this);
         tutorialPointer?.Hide();
         messageOverlay?.ClearMessage();
-        trainedUnitTypeGetter = null;
         batches.Clear();
         batchSpawner = null;
         tutorialPointer = null;
         tutorialFlowRuntime = null;
         messageOverlay = null;
+        nextPollTime = 0f;
     }
 
     private void TryBindTargetButton()

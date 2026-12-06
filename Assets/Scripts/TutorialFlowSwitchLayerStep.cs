@@ -135,7 +135,8 @@ public sealed class TutorialFlowSwitchLayerStep : TutorialFlowStep, ITutorialFlo
         selectorObject = null;
         dropdownController = null;
         hasDropdownState = false;
-        onEnterCondition = null;
+        lastDropdownExpanded = false;
+        nextResolveTime = 0f;
         enterConditionComplete = false;
     }
 

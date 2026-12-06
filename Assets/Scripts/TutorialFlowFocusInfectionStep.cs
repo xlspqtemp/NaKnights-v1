@@ -154,12 +154,15 @@ public sealed class TutorialFlowFocusInfectionStep : TutorialFlowStep, ITutorial
         if (messageOverlay != null)
             messageOverlay.ClearMessage();
 
-        infectionMarkerGetter = null;
         focusedMarker = null;
         cameraScript = null;
         tutorialPointer = null;
         tutorialFlowRuntime = null;
         messageOverlay = null;
+        nextPollTime = 0f;
+        focusStartedTime = 0f;
+        lastFocusAttemptTime = 0f;
+        focusTargetPosition = Vector3.zero;
         focusStarted = false;
         pointerTargetResolved = false;
     }

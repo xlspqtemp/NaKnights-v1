@@ -115,6 +115,8 @@ public sealed class TutorialFlowManager : MonoBehaviour
         if (!IsValidChapter(index) || tutorialFinished)
             return;
 
+        ExitCurrentStep();
+        chapters[index].ResetRuntimeStateForRestart();
         BeginChapter(index);
     }
 
@@ -168,6 +170,7 @@ public sealed class TutorialFlowManager : MonoBehaviour
                 if (currentStep == null)
                     return;
 
+                currentStep.OnCompleted -= HandleStepCompleted;
                 currentStep.OnCompleted += HandleStepCompleted;
                 currentStep.Enter();
                 OnStepChanged?.Invoke(currentStep);

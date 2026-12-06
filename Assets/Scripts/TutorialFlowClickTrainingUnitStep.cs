@@ -70,7 +70,6 @@ public sealed class TutorialFlowClickTrainingUnitStep : TutorialFlowStep, ITutor
         tutorialFlowRuntime?.Unregister(this);
         tutorialPointer?.Hide();
         messageOverlay?.ClearMessage();
-        selectedUnitCallback = null;
         tutorialPointer = null;
         tutorialFlowRuntime = null;
         messageOverlay = null;
@@ -79,6 +78,7 @@ public sealed class TutorialFlowClickTrainingUnitStep : TutorialFlowStep, ITutor
         neutrophilClickListener = null;
         macrophageClickListener = null;
         pointerWasSet = false;
+        nextPollTime = 0f;
     }
 
     private void ResolveButtons()

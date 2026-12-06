@@ -23,6 +23,7 @@ public abstract class TutorialFlowStep
     }
 
     public bool IsComplete { get; private set; }
+    private bool isEntered;
 
     /// <summary>Gets whether this step should expose the Next button.</summary>
     public virtual bool CanAdvanceWithNext => false;
@@ -32,14 +33,38 @@ public abstract class TutorialFlowStep
     /// <summary>Enters the step and resets its completion state.</summary>
     public void Enter()
     {
+        if (isEntered)
+            Exit();
+
         IsComplete = false;
-        OnEnter();
+        isEntered = true;
+        try
+        {
+            OnEnter();
+        }
+        catch
+        {
+            Exit();
+            throw;
+        }
     }
 
-    /// <summary>Exits the step.</summary>
+    /// <summary>Exits the step and releases its transient runtime state.</summary>
     public void Exit()
     {
-        OnExit();
+        try
+        {
+            if (!isEntered)
+                return;
+
+            isEntered = false;
+            OnExit();
+        }
+        finally
+        {
+            IsComplete = false;
+            OnCompleted = null;
+        }
     }
 
     /// <summary>Marks the step complete and notifies its flow manager.</summary>

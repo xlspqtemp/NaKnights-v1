@@ -42,6 +42,7 @@ public sealed class TutorialFlowWaitForInfectionClearedStep : TutorialFlowStep, 
             messageOverlay.ShowMessage(messageText);
 
         nextPollTime = Time.unscaledTime;
+        TickFlowStep();
     }
 
     /// <summary>Polls wave completion and marker removal at a fixed interval.</summary>
@@ -70,9 +71,9 @@ public sealed class TutorialFlowWaitForInfectionClearedStep : TutorialFlowStep, 
         if (messageOverlay != null)
             messageOverlay.ClearMessage();
 
-        infectionMarkerGetter = null;
         infectionSpawner = null;
         tutorialFlowRuntime = null;
         messageOverlay = null;
+        nextPollTime = 0f;
     }
 }

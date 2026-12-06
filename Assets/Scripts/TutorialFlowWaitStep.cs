@@ -66,6 +66,7 @@ public sealed class TutorialFlowWaitStep : TutorialFlowStep, ITutorialFlowTickab
             messageOverlay.ShowMessage(messageText);
         nextResolveTime = Time.unscaledTime;
         TryResolveTarget();
+        TickFlowStep();
     }
 
     public void TickFlowStep()
@@ -98,6 +99,7 @@ public sealed class TutorialFlowWaitStep : TutorialFlowStep, ITutorialFlowTickab
         tutorialPointer = null;
         tutorialFlowRuntime = null;
         messageOverlay = null;
+        nextResolveTime = 0f;
     }
 
     private void TryResolveTarget()

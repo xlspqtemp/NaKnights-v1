@@ -89,6 +89,7 @@ public sealed class TutorialFlowWaitForFastForwardStep : TutorialFlowStep, ITuto
         tutorialFlowRuntime = null;
         messageOverlay = null;
         resolvedTarget = null;
+        nextPollTime = 0f;
     }
 
     private void TryResolveTarget()

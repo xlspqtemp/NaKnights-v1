@@ -44,13 +44,13 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
             yield break;
         }
 
-        bool hasPannedCamera = false;
-        bool hasZoomedIn = false;
-        bool hasZoomedOut = false;
-        Vector3 previousMousePosition = Input.mousePosition;
-        bool circulatorySwitchRequested = false;
-        bool tutorialInfectionFocusRequested = false;
-        float nextSpawnAttemptTime = 0f;
+        TutorialFlowLayerChapterRuntimeState chapterRuntimeState =
+            new TutorialFlowLayerChapterRuntimeState(Input.mousePosition);
+        Action resetChapterRuntimeState = () =>
+        {
+            chapterRuntimeState.Reset(Input.mousePosition);
+            tutorialMarker = FindActiveTutorialMarker();
+        };
         WoundRepairPoint tutorialWound = null;
         LungInfectionResponse tutorialLung = null;
         Func<InfectionSpawner.InfectionMarker> getTutorialMarkerForClick = () =>
@@ -59,9 +59,9 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
             if (cameraScript == null)
                 return null;
 
-            if (!circulatorySwitchRequested)
+            if (!chapterRuntimeState.CirculatorySwitchRequested)
             {
-                circulatorySwitchRequested = true;
+                chapterRuntimeState.CirculatorySwitchRequested = true;
                 cameraScript.SelectLayer(2);
             }
 
@@ -70,19 +70,19 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
 
             if (tutorialMarker == null || !infectionSpawner.IsInfectionActive(tutorialMarker))
             {
-                if (Time.unscaledTime < nextSpawnAttemptTime)
+                if (Time.unscaledTime < chapterRuntimeState.NextSpawnAttemptTime)
                     return null;
 
-                nextSpawnAttemptTime = Time.unscaledTime + SpawnRetryInterval;
+                chapterRuntimeState.NextSpawnAttemptTime = Time.unscaledTime + SpawnRetryInterval;
                 tutorialMarker = infectionSpawner.SpawnTutorialBacterialInfection(InfectionProfileName);
                 if (tutorialMarker == null || !infectionSpawner.IsInfectionActive(tutorialMarker))
                     return null;
             }
 
-            if (!tutorialInfectionFocusRequested)
+            if (!chapterRuntimeState.TutorialInfectionFocusRequested)
             {
                 cameraScript.FocusOnWorldPosition(tutorialMarker.worldPosition);
-                tutorialInfectionFocusRequested = true;
+                chapterRuntimeState.TutorialInfectionFocusRequested = true;
             }
 
             return tutorialMarker;
@@ -102,19 +102,20 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
                 {
                     Vector3 currentMousePosition = Input.mousePosition;
                     if (Input.GetMouseButton(1) &&
-                        Vector3.Distance(currentMousePosition, previousMousePosition) >= MousePanMovementThreshold)
+                        Vector3.Distance(currentMousePosition, chapterRuntimeState.PreviousMousePosition) >= MousePanMovementThreshold)
                     {
-                        hasPannedCamera = true;
+                        chapterRuntimeState.HasPannedCamera = true;
                     }
 
                     float scrollDelta = Input.mouseScrollDelta.y;
                     if (scrollDelta > 0.01f)
-                        hasZoomedIn = true;
+                        chapterRuntimeState.HasZoomedIn = true;
                     else if (scrollDelta < -0.01f)
-                        hasZoomedOut = true;
+                        chapterRuntimeState.HasZoomedOut = true;
 
-                    previousMousePosition = currentMousePosition;
-                    return hasPannedCamera && hasZoomedIn && hasZoomedOut;
+                    chapterRuntimeState.PreviousMousePosition = currentMousePosition;
+                    return chapterRuntimeState.HasPannedCamera && chapterRuntimeState.HasZoomedIn &&
+                           chapterRuntimeState.HasZoomedOut;
                 }),
             new TutorialFlowWaitForInfectionClickStep(
                 "Click the infection icon to inspect the pathogen.",
@@ -155,7 +156,7 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
             new TutorialFlowMessageStep(
                 "Congratulations! You have learned the basics of training and deployment.",
                 TutorialFlowMessagePosition.Bottom)
-        });
+        }, resetChapterRuntimeState);
 
         TutorialFlowChapter barriersChapter = new TutorialFlowChapter("Maintaining Barriers!", new List<TutorialFlowStep>
         {
@@ -270,6 +271,63 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         tutorialFlowManager.PlayFromChapter(chapterIndex);
     }
 
+    private InfectionSpawner.InfectionMarker FindActiveTutorialMarker()
+    {
+        if (infectionSpawner == null)
+            return null;
+
+        IReadOnlyList<InfectionSpawner.InfectionMarker> activeMarkers = infectionSpawner.ActiveInfections;
+        for (int index = 0; index < activeMarkers.Count; index++)
+        {
+            InfectionSpawner.InfectionMarker marker = activeMarkers[index];
+            if (marker == null || !marker.isTutorialMarker || !infectionSpawner.IsInfectionActive(marker) ||
+                marker.infection == null || marker.infection.pathogenType != InfectionPathogenType.Bacterial)
+            {
+                continue;
+            }
+
+            string profileName = string.IsNullOrWhiteSpace(marker.infection.pathogenDatabaseName)
+                ? marker.infection.displayName
+                : marker.infection.pathogenDatabaseName;
+            bool isMatchingTutorialProfile =
+                string.Equals(profileName, InfectionProfileName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(marker.infection.displayName, InfectionProfileName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(profileName, "Strep", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(marker.infection.displayName, "Strep", StringComparison.OrdinalIgnoreCase);
+            if (isMatchingTutorialProfile)
+                return marker;
+        }
+
+        return null;
+    }
+
+    private sealed class TutorialFlowLayerChapterRuntimeState
+    {
+        public bool HasPannedCamera;
+        public bool HasZoomedIn;
+        public bool HasZoomedOut;
+        public Vector3 PreviousMousePosition;
+        public bool CirculatorySwitchRequested;
+        public bool TutorialInfectionFocusRequested;
+        public float NextSpawnAttemptTime;
+
+        public TutorialFlowLayerChapterRuntimeState(Vector3 initialMousePosition)
+        {
+            Reset(initialMousePosition);
+        }
+
+        public void Reset(Vector3 currentMousePosition)
+        {
+            HasPannedCamera = false;
+            HasZoomedIn = false;
+            HasZoomedOut = false;
+            PreviousMousePosition = currentMousePosition;
+            CirculatorySwitchRequested = false;
+            TutorialInfectionFocusRequested = false;
+            NextSpawnAttemptTime = 0f;
+        }
+    }
+
     private bool PrepareTutorialBarrierSetup()
     {
         GameObject respiratoryRoot = GameObject.Find(RespiratoryBarrierPath);
@@ -365,6 +423,9 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
             tutorialFlowRuntime = null;
             tutorialPointer = null;
             messageOverlay = null;
+            triggeredEventCount = 0;
+            nextEventTriggerTime = 0f;
+            eventSequence = null;
             pointedEventIcon = null;
         }
 

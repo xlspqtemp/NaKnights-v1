@@ -84,6 +84,7 @@ public sealed class TutorialFlowClickStep : TutorialFlowStep, ITutorialFlowTicka
         tutorialPointer = null;
         tutorialFlowRuntime = null;
         messageOverlay = null;
+        nextResolveTime = 0f;
     }
 
     private void TryResolveTarget()

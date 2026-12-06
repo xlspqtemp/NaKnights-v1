@@ -115,7 +115,6 @@ public sealed class TutorialFlowWaitForInfectionClickStep : TutorialFlowStep, IT
         tutorialFlowRuntime?.Unregister(this);
         tutorialPointer?.Hide();
         messageOverlay?.ClearMessage();
-        infectionMarkerGetter = null;
         infectionSpawner = null;
         notificationManager = null;
         infectionIntelPopup = null;
@@ -123,6 +122,7 @@ public sealed class TutorialFlowWaitForInfectionClickStep : TutorialFlowStep, IT
         tutorialFlowRuntime = null;
         messageOverlay = null;
         pointedMarker = null;
+        nextPollTime = 0f;
     }
 
     private void SubscribeToIconClick()

@@ -67,6 +67,7 @@ public sealed class TutorialFlowWaitForDeployStep : TutorialFlowStep, ITutorialF
         batches.Clear();
         nextPollTime = Time.unscaledTime;
         TryResolveTarget();
+        TickFlowStep();
     }
 
     /// <summary>Polls deployment state and refreshes an optional pointer target without intercepting clicks.</summary>
@@ -105,13 +106,13 @@ public sealed class TutorialFlowWaitForDeployStep : TutorialFlowStep, ITutorialF
             messageOverlay.ClearMessage();
 
         batches.Clear();
-        infectionMarkerGetter = null;
         infectionSpawner = null;
         batchSpawner = null;
         tutorialPointer = null;
         tutorialFlowRuntime = null;
         messageOverlay = null;
         resolvedTarget = null;
+        nextPollTime = 0f;
     }
 
     private bool IsBatchWorking(InfectionSpawner.InfectionMarker marker)

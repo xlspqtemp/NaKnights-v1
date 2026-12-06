@@ -68,6 +68,7 @@ public sealed class TutorialFlowWaitForTrainingStep : TutorialFlowStep, ITutoria
 
         nextPollTime = Time.unscaledTime;
         TryResolveTarget();
+        TickFlowStep();
     }
 
     /// <summary>Polls for a newly completed batch and refreshes the optional pointer target.</summary>
@@ -128,6 +129,7 @@ public sealed class TutorialFlowWaitForTrainingStep : TutorialFlowStep, ITutoria
         messageOverlay = null;
         resolvedTarget = null;
         hasCapturedInitialBatches = false;
+        nextPollTime = 0f;
     }
 
     private void CaptureInitialBatches()
@@ -136,14 +138,21 @@ public sealed class TutorialFlowWaitForTrainingStep : TutorialFlowStep, ITutoria
             return;
 
         batchSpawner.GetBatches(currentBatches);
+        bool hasMatchingReadyBatch = false;
         for (int index = 0; index < currentBatches.Count; index++)
         {
             LymphaticBatchGroup batch = currentBatches[index];
-            if (batch != null)
-                previouslyCompletedBatches.Add(batch);
+            if (batch == null)
+                continue;
+
+            previouslyCompletedBatches.Add(batch);
+            if (batch.Status == LymphaticBatchGroup.BatchStatus.Ready && MatchesRequestedUnitType(batch.UnitType))
+                hasMatchingReadyBatch = true;
         }
 
         hasCapturedInitialBatches = true;
+        if (hasMatchingReadyBatch)
+            Complete();
     }
 
     private bool MatchesRequestedUnitType(string completedUnitType)
