@@ -81,6 +81,12 @@ public sealed class WoundRepairPoint : MonoBehaviour
     /// <summary>Gets whether this access point currently has an unrepaired breach.</summary>
     public bool IsBreached => isBreached;
 
+    /// <summary>Gets whether this wound is currently registered as an active wound QTE.</summary>
+    public bool IsWoundQteActive => isActiveAndEnabled && isBreached && isWoundQteActive;
+
+    /// <summary>Gets the currently enabled wound access points so the snapshot can reflect active wound QTEs.</summary>
+    public static IReadOnlyList<WoundRepairPoint> RegisteredWoundPoints => ActivePoints;
+
     /// <summary>Gets whether repair is currently underway at this access point.</summary>
     public bool IsRepairing => isRepairing;
 
@@ -179,6 +185,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
     private bool isTutorialForcedBreach;
     private bool isWaitingForInfectionClear;
     private bool breachTriggersQte;
+    private bool isWoundQteActive;
     private float breachElapsed;
     private float repairProgress;
     private float repairAttemptElapsed;
@@ -569,6 +576,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
         isTutorialForcedBreach = allowDuringTutorial;
         isWaitingForInfectionClear = false;
         breachTriggersQte = triggersQte;
+        isWoundQteActive = triggersQte;
         breachElapsed = 0f;
         repairProgress = 0f;
         repairAttemptElapsed = 0f;
@@ -649,6 +657,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
         }
 
         QTETracker.Unregister(QTETracker.CirculatoryLayerIndex, wellnessEventKey);
+        isWoundQteActive = false;
         if (WellnessManager.Instance != null && !string.IsNullOrWhiteSpace(wellnessEventKey))
         {
             WellnessManager.Instance.ResolveEventQTE(wellnessEventKey);
@@ -742,6 +751,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
         if (breachTriggersQte)
         {
             QTETracker.Register(QTETracker.CirculatoryLayerIndex, wellnessEventKey);
+            isWoundQteActive = true;
             WoundBreachQtePopupUI.ShowFor(this);
         }
 
@@ -1129,6 +1139,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
         }
 
         QTETracker.Unregister(QTETracker.CirculatoryLayerIndex, wellnessEventKey);
+        isWoundQteActive = false;
         if (completedRepairQte)
         {
             RunStats.RecordWoundRepairSuccess();

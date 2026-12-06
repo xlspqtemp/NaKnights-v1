@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>Maps supported routine and random events to one-shot Human Snapshot animation states.</summary>
@@ -29,6 +30,18 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
     private Quaternion characterBaseWorldRotation;
     private float minimumOrthographicSize = DefaultOrthographicSize;
     private bool sleepingPresentation;
+    private readonly Dictionary<string, WoundHighlight> woundHighlights =
+        new Dictionary<string, WoundHighlight>(System.StringComparer.OrdinalIgnoreCase);
+    private Material woundHighlightMaterial;
+    private static readonly Color WoundHighlightColor = new Color(1f, 0.025f, 0.035f, 1f);
+
+    private sealed class WoundHighlight
+    {
+        public Transform primaryBone;
+        public Transform secondaryBone;
+        public GameObject markerObject;
+        public float markerRadius;
+    }
 
     /// <summary>Returns the Animator that drives the 3D Human Snapshot model.</summary>
     public Animator CharacterAnimator => characterAnimator;
@@ -58,6 +71,7 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
         if (previewCamera != null && previewCamera.orthographic)
             minimumOrthographicSize = previewCamera.orthographicSize;
 
+        BuildWoundHighlights();
         ApplyGameplaySpeed();
     }
 
@@ -134,6 +148,138 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
         }
     }
 
+    private void BuildWoundHighlights()
+    {
+        if (characterAnimator == null)
+            return;
+
+        Transform[] characterBones = characterAnimator.GetComponentsInChildren<Transform>(true);
+        woundHighlightMaterial = CreateWoundHighlightMaterial();
+        if (woundHighlightMaterial == null)
+        {
+            Debug.LogWarning("Human Snapshot wound highlights could not create a red marker material.", this);
+            return;
+        }
+
+        CreateWoundHighlight("Left Hand", FindBone(characterBones, "mixamorig:LeftHand"), null, 0.36f);
+        CreateWoundHighlight("Right Hand", FindBone(characterBones, "mixamorig:RightHand"), null, 0.36f);
+        CreateWoundHighlight("Left Arm", FindBone(characterBones, "mixamorig:LeftArm"),
+            FindBone(characterBones, "mixamorig:LeftForeArm"), 0.46f);
+        CreateWoundHighlight("Right Arm", FindBone(characterBones, "mixamorig:RightArm"),
+            FindBone(characterBones, "mixamorig:RightForeArm"), 0.46f);
+        CreateWoundHighlight("Left Leg", FindBone(characterBones, "mixamorig:LeftUpLeg"),
+            FindBone(characterBones, "mixamorig:LeftLeg"), 0.62f);
+        CreateWoundHighlight("Right Leg", FindBone(characterBones, "mixamorig:RightUpLeg"),
+            FindBone(characterBones, "mixamorig:RightLeg"), 0.62f);
+    }
+
+    private void CreateWoundHighlight(string woundPointName, Transform primaryBone,
+        Transform secondaryBone, float markerRadius)
+    {
+        if (primaryBone == null)
+        {
+            Debug.LogWarning("Human Snapshot is missing the bone needed to mark " + woundPointName + " wounds.", this);
+            return;
+        }
+
+        GameObject markerObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        markerObject.name = "Human Snapshot Wound QTE Marker - " + woundPointName;
+        markerObject.layer = characterAnimator.gameObject.layer;
+        markerObject.transform.localScale = Vector3.one * (markerRadius * 2f);
+        Collider markerCollider = markerObject.GetComponent<Collider>();
+        if (markerCollider != null)
+            Destroy(markerCollider);
+
+        Renderer markerRenderer = markerObject.GetComponent<Renderer>();
+        markerRenderer.sharedMaterial = woundHighlightMaterial;
+        markerRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        markerRenderer.receiveShadows = false;
+        markerObject.SetActive(false);
+
+        woundHighlights[woundPointName] = new WoundHighlight
+        {
+            primaryBone = primaryBone,
+            secondaryBone = secondaryBone,
+            markerObject = markerObject,
+            markerRadius = markerRadius
+        };
+    }
+
+    private static Transform FindBone(Transform[] characterBones, string boneName)
+    {
+        for (int index = 0; index < characterBones.Length; index++)
+        {
+            if (characterBones[index] != null && characterBones[index].name == boneName)
+                return characterBones[index];
+        }
+
+        return null;
+    }
+
+    private static Material CreateWoundHighlightMaterial()
+    {
+        Shader markerShader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (markerShader == null)
+            markerShader = Shader.Find("Unlit/Color");
+        if (markerShader == null)
+            return null;
+
+        Material markerMaterial = new Material(markerShader)
+        {
+            name = "Human Snapshot Wound QTE Red Marker",
+            hideFlags = HideFlags.DontSave
+        };
+        if (markerMaterial.HasProperty("_BaseColor"))
+            markerMaterial.SetColor("_BaseColor", WoundHighlightColor);
+        if (markerMaterial.HasProperty("_Color"))
+            markerMaterial.SetColor("_Color", WoundHighlightColor);
+        return markerMaterial;
+    }
+
+    private void UpdateWoundHighlights()
+    {
+        foreach (WoundHighlight highlight in woundHighlights.Values)
+        {
+            if (highlight.markerObject != null && highlight.markerObject.activeSelf)
+                highlight.markerObject.SetActive(false);
+        }
+
+        IReadOnlyList<WoundRepairPoint> woundPoints = WoundRepairPoint.RegisteredWoundPoints;
+        for (int index = 0; index < woundPoints.Count; index++)
+        {
+            WoundRepairPoint woundPoint = woundPoints[index];
+            if (woundPoint == null || !woundPoint.IsWoundQteActive ||
+                !woundHighlights.TryGetValue(woundPoint.name, out WoundHighlight highlight) ||
+                highlight.markerObject == null)
+            {
+                continue;
+            }
+
+            Vector3 woundPosition = highlight.primaryBone.position;
+            if (highlight.secondaryBone != null)
+                woundPosition = (woundPosition + highlight.secondaryBone.position) * 0.5f;
+
+            woundPosition -= previewCamera.transform.forward * (highlight.markerRadius * 0.75f);
+            highlight.markerObject.transform.position = woundPosition;
+            highlight.markerObject.transform.localScale = Vector3.one * (highlight.markerRadius * 2f);
+            highlight.markerObject.SetActive(true);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        foreach (WoundHighlight highlight in woundHighlights.Values)
+        {
+            if (highlight.markerObject != null)
+                Destroy(highlight.markerObject);
+        }
+        woundHighlights.Clear();
+
+        if (woundHighlightMaterial != null)
+            Destroy(woundHighlightMaterial);
+    }
+
+
     private void PlayState(int stateHash)
     {
         if (characterAnimator == null || lastRequestedStateHash == stateHash)
@@ -166,6 +312,8 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
         {
             characterTransform.rotation = characterBaseWorldRotation;
         }
+
+        UpdateWoundHighlights();
 
         Bounds combinedBounds = default;
         bool hasBounds = false;
