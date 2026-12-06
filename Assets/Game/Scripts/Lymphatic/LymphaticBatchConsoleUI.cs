@@ -1184,6 +1184,7 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
                 deployedUnitType = BasophilDisplayName;
         }
         RunStats.RecordDeployment(deployedUnitType, marker, selectedBatch != null ? selectedBatch.Members : null);
+        infectionSpawner?.NotifyInfectionResponded(marker);
         int deployedBatchId = selectedBatchId;
         if (deployedBatchId > 0 && deployedBatchId <= slots.Length)
             slots[deployedBatchId - 1].ClearedReady = false;

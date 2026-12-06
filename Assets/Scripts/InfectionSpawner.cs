@@ -942,6 +942,12 @@ public sealed class InfectionSpawner : MonoBehaviour
     /// <summary>Raised when the player clicks a live infection row or map icon while assigning a batch target.</summary>
     public event Action<InfectionMarker> OnInfectionTargetClicked;
     public event Action<InfectionMarker> OnInfectionMapIconClicked;
+    /// <summary>Raised after a new non-restored infection marker is created.</summary>
+    public event Action<InfectionMarker> OnInfectionSpawned;
+    /// <summary>Raised after a successful unit deployment responds to an active infection.</summary>
+    public event Action<InfectionMarker> OnInfectionResponded;
+    /// <summary>Raised when an active infection is actually cleared.</summary>
+    public event Action<InfectionMarker> OnInfectionCleared;
     /// <summary>Raised when deployment target selection is cancelled from the map.</summary>
     public event Action OnDeploymentTargetSelectionCancelled;
 
@@ -954,6 +960,14 @@ public sealed class InfectionSpawner : MonoBehaviour
         OnInfectionTargetClicked?.Invoke(marker);
         if (awaitingInfectionTargetSelection)
             RequestDispatchToInfection(marker);
+    }
+
+    public void NotifyInfectionResponded(InfectionMarker marker)
+    {
+        if (marker == null || marker.isRemoving || !activeInfectionMarkers.Contains(marker))
+            return;
+
+        OnInfectionResponded?.Invoke(marker);
     }
 
     /// <summary>Returns the world-space average position of each deployed squad with at least one living unit.</summary>
@@ -2863,6 +2877,8 @@ public sealed class InfectionSpawner : MonoBehaviour
             infectionTarget = infectionTarget
         });
         RunStats.RecordDeployment(NeutrophilDisplayName, infectionTarget, idleSquad);
+        if (infectionTarget != null)
+            NotifyInfectionResponded(infectionTarget);
         SpendLeukocyteSupply(deployCost);
         idleSquad[0].GetComponent<WbcVoiceLines>()?.PlayDeploymentAccepted();
         idleSquad = null;
@@ -4666,6 +4682,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         LogWbcSquadMessage($"Opsonization: immune cells cleared {marker.infection.displayName}.", ConsoleLogUI.LogType.Success);
         ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
         RecordCodexPathogenClear(marker);
+        OnInfectionCleared?.Invoke(marker);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -5183,6 +5200,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         LogWbcSquadMessage($"Phagocytosis: WBC engulfed {marker.infection.displayName}. Infection cleared.", ConsoleLogUI.LogType.Success);
         ShowPathogenResolution(marker.infection.displayName, marker.infection.pathogenType, false);
         RecordCodexPathogenClear(marker);
+        OnInfectionCleared?.Invoke(marker);
         BeginRemovingInfectionMarker(marker);
     }
 
@@ -6239,6 +6257,8 @@ public sealed class InfectionSpawner : MonoBehaviour
 
         activeInfectionMarkers.Add(marker);
         RunStats.RecordInfectionSpawn(marker);
+        if (!isRestoring && !isTutorialMarker)
+            OnInfectionSpawned?.Invoke(marker);
         if (!isRestoring && adaptiveResponsePopup == null)
             CreateAdaptiveResponsePopup();
         if (!isRestoring && adaptiveResponsePopup != null)
