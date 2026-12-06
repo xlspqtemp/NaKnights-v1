@@ -5068,6 +5068,7 @@ GameObject:
   - component: {fileID: 447793136}
   - component: {fileID: 447793137}
   - component: {fileID: 447793138}
+  - component: {fileID: 447793139}
   m_Layer: 0
   m_Name: HUDCanvas
   m_TagString: Untagged
@@ -5184,6 +5185,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f0b1abc3ce71b044a5438da774f4fea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LymphaticTrainingConsoleUI
+--- !u!114 &447793139
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 447793133}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12f5574435c4a754e9bb5c87d709eb40, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectiveStatus
 --- !u!1 &449769103
 GameObject:
   m_ObjectHideFlags: 0

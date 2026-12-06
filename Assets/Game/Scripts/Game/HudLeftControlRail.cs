@@ -74,7 +74,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private Button consoleIconButton;
     private Button codexIconButton;
     private CodexScreenUI codexScreen;
-
+    private HudObjectivesPanelUI objectivesPanelUI;
     private Button layerSelectionButton;
     private Image qteBadgeBackground;
     private TextMeshProUGUI qteBadgeLabel;
@@ -174,6 +174,10 @@ public sealed class HudLeftControlRail : MonoBehaviour
         if (codexScreen == null)
             codexScreen = hudCanvas.gameObject.AddComponent<CodexScreenUI>();
         codexScreen.Initialize(canvasRect);
+        objectivesPanelUI = hudCanvas.GetComponent<HudObjectivesPanelUI>();
+        if (objectivesPanelUI == null)
+            objectivesPanelUI = hudCanvas.gameObject.AddComponent<HudObjectivesPanelUI>();
+        objectivesPanelUI.Initialize(canvasRect, codexIconButton.transform as RectTransform);
         CreateCodexDiscoveryBadge();
         CodexProgress.UnreadPathogenCountChanged -= HandleCodexUnreadPathogenCountChanged;
         CodexProgress.UnreadPathogenCountChanged += HandleCodexUnreadPathogenCountChanged;

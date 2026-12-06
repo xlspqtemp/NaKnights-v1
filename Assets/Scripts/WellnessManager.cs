@@ -851,6 +851,8 @@ public class WellnessManager : MonoBehaviour
             return;
 
         runHasEnded = true;
+        bool isWin = result == WellnessRunResult.PerfectWin || result == WellnessRunResult.Win;
+        ObjectiveTracker.Instance?.FinalizeBarrierObjectivesAtRunEnd(isWin);
         GameplaySpeed.ResetForRunEnd();
         Time.timeScale = 0f;
         if (dayCounter != null)

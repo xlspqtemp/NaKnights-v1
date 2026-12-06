@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /// <summary>Tracks the remaining protective barrier for a body system.</summary>
 public sealed class BarrierHealth : MonoBehaviour
@@ -10,11 +11,36 @@ public sealed class BarrierHealth : MonoBehaviour
     public AudioClip breachSfx;
     [SerializeField] private AudioSource breachAudioSource;
 
-    public float CurrentBarrier = MaximumBarrier;
+    [FormerlySerializedAs("CurrentBarrier")]
+    [SerializeField] private float currentBarrier = MaximumBarrier;
+
+    public float CurrentBarrier
+    {
+        get => currentBarrier;
+        set
+        {
+            if (currentBarrier == value)
+                return;
+
+            float previousBarrier = currentBarrier;
+            currentBarrier = value;
+            OnBarrierValueChanged?.Invoke(previousBarrier, currentBarrier);
+        }
+    }
+
     public bool IsBreached { get; private set; }
 
     /// <summary>Raised when positive damage actually reduces this barrier's current value.</summary>
     public event System.Action<float> OnBarrierDamaged;
+
+    /// <summary>Raised when restoration actually increases the current barrier value.</summary>
+    public event System.Action<float> OnBarrierRestored;
+
+    /// <summary>Raised when the barrier transitions from unbreached to breached.</summary>
+    public event System.Action OnBarrierBreached;
+
+    /// <summary>Raised when the current barrier value changes, with its previous and new values.</summary>
+    public event System.Action<float, float> OnBarrierValueChanged;
 
     public AudioClip BreachSfx => breachSfx;
 
@@ -65,8 +91,13 @@ public sealed class BarrierHealth : MonoBehaviour
     /// <summary>Restores the barrier without exceeding its maximum value.</summary>
     public void RestoreBarrier(float amount)
     {
+        float previousBarrier = CurrentBarrier;
         if (amount > 0f)
             CurrentBarrier = Mathf.Clamp(CurrentBarrier + amount, 0f, MaximumBarrier);
+
+        float restoredAmount = CurrentBarrier - previousBarrier;
+        if (restoredAmount > 0f)
+            OnBarrierRestored?.Invoke(restoredAmount);
 
         RefreshBreachState();
     }
@@ -77,6 +108,7 @@ public sealed class BarrierHealth : MonoBehaviour
         if (isCurrentlyBreached && !IsBreached)
         {
             IsBreached = true;
+            OnBarrierBreached?.Invoke();
             Debug.LogWarning($"[Barrier] {name} Barrier has been breached! Next day pathogens will be severely mutated.", this);
         }
         else if (!isCurrentlyBreached)

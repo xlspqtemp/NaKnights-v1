@@ -21,6 +21,9 @@ public sealed class ObjectiveTracker : MonoBehaviour
     public const string ClearThreeBacteriaId = "clear-3-bacteria";
     public const string RespondWithinTwentySecondsId = "respond-within-20-seconds";
     public const string DayWithoutWellnessDrainId = "day-with-no-wellness-drain";
+    public const string PreventBarrierBreachesId = "prevent-barrier-breaches";
+    public const string DigestiveBarrierAbove70FullDayId = "digestive-barrier-above-70-for-a-full-day";
+    public const string RestoreDamagedBarrierId = "restore-a-damaged-barrier";
 
     private const string EasyDifficultyName = "Easy";
     private const string NormalDifficultyName = "Normal";
@@ -28,6 +31,9 @@ public sealed class ObjectiveTracker : MonoBehaviour
     private const float ResponseTimeLimitSeconds = 20f;
     private const int MinutesPerGameDay = 24 * 60;
     private const float WellnessDecreaseEpsilon = 0.0001f;
+    private const float DigestiveBarrierDailyMinimum = 70f;
+    private const float FullBarrierValue = 100f;
+    private const float BarrierValueEpsilon = 0.0001f;
 
     /// <summary>One objective definition and its runtime completion state.</summary>
     public sealed class Objective
@@ -36,6 +42,7 @@ public sealed class ObjectiveTracker : MonoBehaviour
         public string DisplayName { get; }
         public ObjectiveMetric Metric { get; }
         public bool Completed { get; private set; }
+        public bool InProgress { get; private set; }
         public int EasyPoints { get; }
         public int NormalPoints { get; }
         public int HardPoints { get; }
@@ -54,11 +61,19 @@ public sealed class ObjectiveTracker : MonoBehaviour
         internal void MarkComplete()
         {
             Completed = true;
+            InProgress = false;
+        }
+
+        internal void SetInProgress(bool inProgress)
+        {
+            if (!Completed)
+                InProgress = inProgress;
         }
 
         internal void ResetCompletion()
         {
             Completed = false;
+            InProgress = false;
         }
     }
 
@@ -71,16 +86,28 @@ public sealed class ObjectiveTracker : MonoBehaviour
     private InfectionSpawner infectionSpawner;
     private WellnessManager wellnessManager;
     private DayCounterUI dayCounter;
+    private BarrierHealth digestiveBarrier;
+    private BarrierHealth respiratoryBarrier;
     private float lastObservedWellness;
     private int trackedGameMinute;
+    private int trackedDigestiveBarrierDay;
     private int clearedBacterialInfectionCount;
     private bool wellnessBaselineInitialized;
     private bool timeTrackingInitialized;
+    private bool digestiveBarrierDayTrackingInitialized;
+    private bool digestiveBarrierStayedAboveThreshold;
+    private bool barrierBreachOccurred;
+    private bool barrierObjectivesFinalized;
     private bool wellnessDrainDuringTrackedDay;
     private bool waitingForRunRestore;
     private bool subscribedToInfectionEvents;
     private bool subscribedToWellnessEvents;
     private bool subscribedToTimeEvents;
+    private bool subscribedToDayEvents;
+    private bool subscribedToBarrierEvents;
+
+    /// <summary>Raised when any objective completion or progress state changes.</summary>
+    public event Action ObjectivesChanged;
 
     /// <summary>Gets the active run's objective tracker.</summary>
     public static ObjectiveTracker Instance { get; private set; }
@@ -109,6 +136,23 @@ public sealed class ObjectiveTracker : MonoBehaviour
         {
             EnsureInitialized();
             return readOnlyObjectives;
+        }
+    }
+
+    /// <summary>Gets the number of objectives completed during this run.</summary>
+    public int CompletedObjectiveCount
+    {
+        get
+        {
+            EnsureInitialized();
+            int completedCount = 0;
+            foreach (Objective objective in objectives)
+            {
+                if (objective.Completed)
+                    completedCount++;
+            }
+
+            return completedCount;
         }
     }
 
@@ -180,9 +224,38 @@ public sealed class ObjectiveTracker : MonoBehaviour
         Objective objective = FindObjective(id);
         if (objective == null)
             return false;
+        if (objective.Completed)
+            return true;
 
         objective.MarkComplete();
+        ObjectivesChanged?.Invoke();
         return true;
+    }
+
+    /// <summary>Updates whether an objective is currently being tracked.</summary>
+    public bool SetInProgress(string id, bool inProgress)
+    {
+        Objective objective = FindObjective(id);
+        if (objective == null || objective.Completed || objective.InProgress == inProgress)
+            return objective != null;
+
+        objective.SetInProgress(inProgress);
+        ObjectivesChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>Finalizes the no-barrier-breach objective once the run ends.</summary>
+    public void FinalizeBarrierObjectivesAtRunEnd(bool isWin)
+    {
+        if (barrierObjectivesFinalized)
+            return;
+
+        barrierObjectivesFinalized = true;
+        SetInProgress(DigestiveBarrierAbove70FullDayId, false);
+        if (isWin && !barrierBreachOccurred)
+            Complete(PreventBarrierBreachesId);
+        else
+            SetInProgress(PreventBarrierBreachesId, false);
     }
 
     /// <summary>Returns whether the objective with the specified ID is complete.</summary>
@@ -252,9 +325,16 @@ public sealed class ObjectiveTracker : MonoBehaviour
         infectionSpawnTimes.Clear();
         countedBacterialClears.Clear();
         clearedBacterialInfectionCount = 0;
+        trackedDigestiveBarrierDay = 0;
+        digestiveBarrierDayTrackingInitialized = false;
+        digestiveBarrierStayedAboveThreshold = false;
+        barrierBreachOccurred = false;
+        barrierObjectivesFinalized = false;
         wellnessDrainDuringTrackedDay = false;
         wellnessBaselineInitialized = false;
         timeTrackingInitialized = false;
+        FindObjective(PreventBarrierBreachesId)?.SetInProgress(true);
+        ObjectivesChanged?.Invoke();
     }
 
     private void SubscribeToSources()
@@ -286,11 +366,18 @@ public sealed class ObjectiveTracker : MonoBehaviour
             dayCounter.OnTimeChanged += HandleTimeChanged;
             subscribedToTimeEvents = true;
         }
+        if (dayCounter != null && !subscribedToDayEvents)
+        {
+            dayCounter.OnDayAdvanced += HandleDayAdvanced;
+            subscribedToDayEvents = true;
+        }
         if (dayCounter != null && !timeTrackingInitialized)
         {
             trackedGameMinute = GetCurrentGameMinute();
             timeTrackingInitialized = true;
         }
+
+        RefreshBarrierSubscriptions();
     }
 
     private void UnsubscribeFromSources()
@@ -310,6 +397,12 @@ public sealed class ObjectiveTracker : MonoBehaviour
         if (dayCounter != null && subscribedToTimeEvents)
             dayCounter.OnTimeChanged -= HandleTimeChanged;
         subscribedToTimeEvents = false;
+
+        if (dayCounter != null && subscribedToDayEvents)
+            dayCounter.OnDayAdvanced -= HandleDayAdvanced;
+        subscribedToDayEvents = false;
+
+        UnsubscribeFromBarrierEvents();
     }
 
     private void InitializeRunObservation()
@@ -326,8 +419,152 @@ public sealed class ObjectiveTracker : MonoBehaviour
             lastObservedWellness = wellnessManager.CurrentWellness;
             wellnessBaselineInitialized = true;
         }
+        InitializeDigestiveBarrierDayTracking();
+        SetInProgress(PreventBarrierBreachesId, true);
     }
 
+
+    private void HandleDayAdvanced(int newDay)
+    {
+        if (TutorialConfig.IsTutorialModeActive || RunPersistence.IsRestorePending || waitingForRunRestore ||
+            dayCounter == null || barrierObjectivesFinalized)
+        {
+            return;
+        }
+
+        if (!digestiveBarrierDayTrackingInitialized)
+        {
+            InitializeDigestiveBarrierDayTracking();
+            return;
+        }
+
+        if (newDay <= trackedDigestiveBarrierDay)
+            return;
+
+        if (newDay == trackedDigestiveBarrierDay + 1 && digestiveBarrierStayedAboveThreshold)
+            Complete(DigestiveBarrierAbove70FullDayId);
+
+        trackedDigestiveBarrierDay = newDay;
+        digestiveBarrierStayedAboveThreshold = digestiveBarrier != null &&
+            digestiveBarrier.CurrentBarrier >= DigestiveBarrierDailyMinimum;
+    }
+
+    private void InitializeDigestiveBarrierDayTracking()
+    {
+        if (dayCounter == null || digestiveBarrier == null || RunPersistence.IsRestorePending || waitingForRunRestore)
+            return;
+
+        trackedDigestiveBarrierDay = dayCounter.CurrentDay;
+        digestiveBarrierStayedAboveThreshold = dayCounter.CurrentHour == 0 && dayCounter.CurrentMinute == 0 &&
+            digestiveBarrier.CurrentBarrier >= DigestiveBarrierDailyMinimum;
+        digestiveBarrierDayTrackingInitialized = true;
+        SetInProgress(DigestiveBarrierAbove70FullDayId, true);
+    }
+
+    private void RefreshBarrierSubscriptions()
+    {
+        BarrierHealth foundDigestiveBarrier = null;
+        BarrierHealth foundRespiratoryBarrier = null;
+        BarrierHealth[] barriers = FindObjectsByType<BarrierHealth>(FindObjectsSortMode.None);
+        foreach (BarrierHealth barrier in barriers)
+        {
+            if (barrier == null)
+                continue;
+
+            if (foundDigestiveBarrier == null &&
+                string.Equals(barrier.gameObject.name, "Digestive", StringComparison.OrdinalIgnoreCase))
+            {
+                foundDigestiveBarrier = barrier;
+            }
+            else if (foundRespiratoryBarrier == null &&
+                string.Equals(barrier.gameObject.name, "Respiratory", StringComparison.OrdinalIgnoreCase))
+            {
+                foundRespiratoryBarrier = barrier;
+            }
+        }
+
+        if (digestiveBarrier != foundDigestiveBarrier || respiratoryBarrier != foundRespiratoryBarrier)
+        {
+            UnsubscribeFromBarrierEvents();
+            digestiveBarrier = foundDigestiveBarrier;
+            respiratoryBarrier = foundRespiratoryBarrier;
+        }
+
+        if (!subscribedToBarrierEvents)
+        {
+            if (digestiveBarrier != null)
+            {
+                digestiveBarrier.OnBarrierBreached += HandleBarrierBreached;
+                digestiveBarrier.OnBarrierRestored += HandleDigestiveBarrierRestored;
+                digestiveBarrier.OnBarrierValueChanged += HandleDigestiveBarrierValueChanged;
+            }
+            if (respiratoryBarrier != null)
+            {
+                respiratoryBarrier.OnBarrierBreached += HandleBarrierBreached;
+                respiratoryBarrier.OnBarrierRestored += HandleRespiratoryBarrierRestored;
+            }
+            subscribedToBarrierEvents = true;
+        }
+
+        if ((digestiveBarrier != null && digestiveBarrier.IsBreached) ||
+            (respiratoryBarrier != null && respiratoryBarrier.IsBreached))
+        {
+            barrierBreachOccurred = true;
+        }
+
+        if (!digestiveBarrierDayTrackingInitialized)
+            InitializeDigestiveBarrierDayTracking();
+    }
+
+    private void UnsubscribeFromBarrierEvents()
+    {
+        if (!subscribedToBarrierEvents)
+            return;
+
+        if (digestiveBarrier != null)
+        {
+            digestiveBarrier.OnBarrierBreached -= HandleBarrierBreached;
+            digestiveBarrier.OnBarrierRestored -= HandleDigestiveBarrierRestored;
+            digestiveBarrier.OnBarrierValueChanged -= HandleDigestiveBarrierValueChanged;
+        }
+        if (respiratoryBarrier != null)
+        {
+            respiratoryBarrier.OnBarrierBreached -= HandleBarrierBreached;
+            respiratoryBarrier.OnBarrierRestored -= HandleRespiratoryBarrierRestored;
+        }
+        subscribedToBarrierEvents = false;
+    }
+
+    private void HandleBarrierBreached()
+    {
+        barrierBreachOccurred = true;
+    }
+
+    private void HandleDigestiveBarrierRestored(float restoredAmount)
+    {
+        if (TutorialConfig.IsTutorialModeActive || restoredAmount <= 0f || digestiveBarrier == null)
+            return;
+
+        float previousBarrier = digestiveBarrier.CurrentBarrier - restoredAmount;
+        if (previousBarrier < FullBarrierValue - BarrierValueEpsilon)
+            Complete(RestoreDamagedBarrierId);
+    }
+
+    private void HandleRespiratoryBarrierRestored(float restoredAmount)
+    {
+        if (TutorialConfig.IsTutorialModeActive || restoredAmount <= 0f || respiratoryBarrier == null)
+            return;
+
+        float previousBarrier = respiratoryBarrier.CurrentBarrier - restoredAmount;
+        if (previousBarrier < FullBarrierValue - BarrierValueEpsilon)
+            Complete(RestoreDamagedBarrierId);
+    }
+
+    private void HandleDigestiveBarrierValueChanged(float previousValue, float currentValue)
+    {
+        if (digestiveBarrierDayTrackingInitialized && currentValue < DigestiveBarrierDailyMinimum)
+            digestiveBarrierStayedAboveThreshold = false;
+    }
     private void HandleTimeChanged(int hour, int minute)
     {
         if (TutorialConfig.IsTutorialModeActive || RunPersistence.IsRestorePending || waitingForRunRestore || dayCounter == null)
