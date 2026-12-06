@@ -264,6 +264,7 @@ public sealed class CodexScreenUI : MonoBehaviour
     private TextMeshProUGUI pathogenProgressLabel;
     private CodexPage activePage;
     private InfectionPathogenType activePathogenCategoryType;
+    private bool isPathogenDetailView;
     private bool transitionInProgress;
     private float canvasWidth;
     private float canvasHeight;
@@ -774,10 +775,10 @@ public sealed class CodexScreenUI : MonoBehaviour
         SetTopLeftRect(labelText.rectTransform, 4f, height - 40f, width - 8f, 34f);
         if (objectName == "Pathogens Tab")
         {
-            SetTopLeftRect(labelText.rectTransform, 4f, height - 52f, width - 8f, 28f);
+            SetTopLeftRect(labelText.rectTransform, 4f, height - 75f, width - 8f, 27f);
             pathogenProgressLabel = CreateText("Pathogen Discovery Count", buttonRect, string.Empty,
-                11f, AccentColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.4f);
-            SetTopLeftRect(pathogenProgressLabel.rectTransform, 4f, height - 25f, width - 8f, 20f);
+                16.5f, AccentColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.4f);
+            SetTopLeftRect(pathogenProgressLabel.rectTransform, 4f, height - 44f, width - 8f, 28f);
             UpdatePathogenProgressLabel();
         }
         return button;
@@ -790,7 +791,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         float x = canvasWidth - buttonWidth - 40f;
         float y = canvasHeight - buttonHeight - 32f;
         mainCloseButton = CreateButton(parent, "Codex Close Button", x, y, buttonWidth, buttonHeight,
-            CloseButtonColor, null, Close, Color.white, FontStyles.Bold, 1.2f);
+            CloseButtonColor, null, HandleMainCloseButton, Color.white, FontStyles.Bold, 1.2f);
         SetButtonLabel(mainCloseButton, "CLOSE", 19f, Color.white);
     }
 
@@ -1611,6 +1612,7 @@ public sealed class CodexScreenUI : MonoBehaviour
 
     private void BuildPathogenRows()
     {
+        isPathogenDetailView = false;
         ClearChildren(pathogenPageRoot);
         InfectionSpawner infectionSpawner = FindFirstObjectByType<InfectionSpawner>();
         List<InfectionData> namedEntries = infectionSpawner != null
@@ -1679,6 +1681,7 @@ public sealed class CodexScreenUI : MonoBehaviour
 
         ClearChildren(pathogenPageRoot);
         BuildPathogenDetailsView(infection, pathogenName);
+        isPathogenDetailView = true;
     }
 
     private void BuildPathogenDetailsView(InfectionData infection, string pathogenName)
@@ -2076,6 +2079,18 @@ public sealed class CodexScreenUI : MonoBehaviour
             modalRoot.gameObject.SetActive(false);
     }
 
+    private void HandleMainCloseButton()
+    {
+        if (activePage == CodexPage.Pathogens && isPathogenDetailView)
+        {
+            BuildPathogenRows();
+            UpdatePathogenProgressLabel();
+            return;
+        }
+
+        Close();
+    }
+
     private void Close()
     {
         if (rootObject == null || !rootObject.activeSelf || transitionInProgress)
@@ -2104,6 +2119,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         HideLockedMessage();
         rootObject.SetActive(false);
         activePage = CodexPage.None;
+        isPathogenDetailView = false;
         transitionInProgress = false;
     }
 
