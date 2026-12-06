@@ -179,13 +179,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
         RoutineSystem.OnRoutineActivityChanged += HandleRoutineActivityChanged;
         RandomEventSystem.OnRandomEventTriggered += HandleRandomEventTriggered;
         LungInfectionResponse.RepairQTEStateChanged += HandleRespiratoryRepairQteStateChanged;
-        GameplayHints.VisibilityChanged += HandleGameplayHintsVisibilityChanged;
-    }
-
-    private void HandleGameplayHintsVisibilityChanged(bool hintsEnabled)
-    {
-        if (barrierInstructionRoot != null)
-            barrierInstructionRoot.SetActive(hintsEnabled);
     }
 
     private void Start()
@@ -337,7 +330,7 @@ public sealed class DigestiveSystemController : MonoBehaviour
         barrierInstructionRoot = existingInstruction.gameObject;
         if (legacyLabel != null && legacyLabel != barrierInstructionLabel)
             Destroy(legacyLabel);
-        barrierInstructionRoot.SetActive(GameplayHints.AreEnabled);
+        barrierInstructionRoot.SetActive(false);
 
         Transform hudCanvas = GameObject.Find("/Event Handlers/HUDCanvas")?.transform;
         wellnessBarRect = hudCanvas != null
@@ -1226,7 +1219,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
         RoutineSystem.OnRoutineActivityChanged -= HandleRoutineActivityChanged;
         RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
         LungInfectionResponse.RepairQTEStateChanged -= HandleRespiratoryRepairQteStateChanged;
-        GameplayHints.VisibilityChanged -= HandleGameplayHintsVisibilityChanged;
         windPointerHeld = false;
         if (barrierWarningAudioSource != null && barrierWarningAudioSource.isPlaying)
             barrierWarningAudioSource.Stop();

@@ -9,6 +9,7 @@ using UnityEngine.UI;
 public class PauseController : MonoBehaviour
 {
     private const float HudIconScale = 1.5f;
+    private const float PauseMenuScale = 2f;
     private const float PauseTutorialButtonY = -10f;
     private const float PauseSettingsButtonY = -70f;
     private const float PauseRestartButtonY = -130f;
@@ -34,6 +35,11 @@ public class PauseController : MonoBehaviour
 
     private void Start()
     {
+        Transform pauseCard = pausePanel != null ? pausePanel.transform.Find("PauseCard") : null;
+        RectTransform pauseCardRect = pauseCard as RectTransform;
+        if (pauseCardRect != null)
+            pauseCardRect.localScale = Vector3.one * PauseMenuScale;
+
         Transform hudCanvas = GameObject.Find("HUDCanvas")?.transform;
         RectTransform pauseButtonRect = hudCanvas != null
             ? hudCanvas.Find("PauseButton") as RectTransform

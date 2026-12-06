@@ -26,7 +26,14 @@ internal static class LayerSelectionHUD
     private const string RespiratoryGuidanceMessageObjectName = "RespiratoryGuidanceMessage";
     private const string LymphaticTrainingSpeedMessageObjectName = "LymphaticTrainingSpeedMessage";
     private const string LymphaticTrainingSpeedMessageText = "Use the fast forward button to speed up training!";
+    private const string GameplayHintPanelObjectName = "GameplayHintPanel";
+    private const float GameplayHintPanelWidth = 1260f;
+    private const float GameplayHintPanelHeight = 104f;
+    private const float GameplayHintPanelTopOffset = 112f;
+    private const float GameplayHintIconSize = 64f;
     private const int LymphaticLayerNumber = 1;
+    private const int CirculatoryLayerNumber = 2;
+    private const int DigestiveLayerNumber = 3;
     private const string RespiratoryCoughIconResourcePath = "UI/Cough icon final";
     private const int RespiratoryLayerNumber = 4;
     private const float RespiratoryGuidanceMessageWidth = 1200f;
@@ -96,6 +103,32 @@ internal static class LayerSelectionHUD
     private static readonly Color LayerIndicatorBackgroundColor = new Color(0.008f, 0.028f, 0.04f, 0.98f);
     private static readonly Color RespiratoryGuidanceTextColor = new Color(0.72f, 0.96f, 1f, 1f);
     private static readonly Color RespiratoryGuidanceBackgroundColor = new Color(0.008f, 0.028f, 0.04f, 0.94f);
+    private static readonly Color GameplayHintPanelColor = new Color(0.008f, 0.028f, 0.04f, 0.94f);
+    private static readonly Color GameplayHintTextColor = new Color(0.92f, 0.97f, 0.98f, 1f);
+    private static readonly GameplayHintEntry[] LymphaticHints =
+    {
+        new GameplayHintEntry(LymphaticTrainingSpeedMessageText, "UI/FF icon button"),
+        new GameplayHintEntry("Right-click any unit to open its field guide.")
+    };
+    private static readonly GameplayHintEntry[] CirculatoryHints =
+    {
+        new GameplayHintEntry("Right-click a Neutrophil to change its unit type.", "UI/WBC HEADSHOT ICON"),
+        new GameplayHintEntry("Use Follow to track your units.", "UI/Follow command icon White"),
+        new GameplayHintEntry("Use Abort Target to cancel a unit's current pathogen target.", "UI/Abort target icon Yellow"),
+        new GameplayHintEntry("Use Destroy Batch to remove the current unit batch.", "UI/Destroy batches icon"),
+        new GameplayHintEntry("Fix wound QTEs ASAP! If left untreated, they can turn into a bacterial infection."),
+        new GameplayHintEntry("Click a pathogen icon to see its details and which unit is effective against it."),
+        new GameplayHintEntry("You can deploy two units to one pathogen; more units make the fight stronger.")
+    };
+    private static readonly GameplayHintEntry[] DigestiveHints =
+    {
+        new GameplayHintEntry("Watch for random events! Keep the barrier full by winding it up. Breached barrier can cause <color=#C084FC>Severe</color> infections!", "UI/Vomit icon final")
+    };
+    private static readonly GameplayHintEntry[] RespiratoryHints =
+    {
+        new GameplayHintEntry("Keep the gauge full! Use the cough button to restore the barrier. Breached barrier can cause <color=#C65AFF>severe infections!</color>", RespiratoryCoughIconResourcePath)
+    };
+    private static readonly Dictionary<string, Sprite> GameplayHintIconCache = new Dictionary<string, Sprite>();
     private static readonly Color SelectedLayerPointerColor = new Color(0.08f, 0.9f, 1f, 1f);
     private static Color SelectedLayerRowColor = new Color(0.08f, 0.78f, 0.9f, 0.4f);
     private static Color SelectedLayerTextColor = new Color(0.22f, 0.92f, 1f, 1f);
@@ -130,6 +163,10 @@ internal static class LayerSelectionHUD
     private static RectTransform circulatoryBarrierIntegrityMessageRect;
     private static RectTransform circulatoryHudCanvasRect;
     private static TextMeshProUGUI circulatoryBarrierIntegrityMessageLabel;
+    private static GameObject gameplayHintPanel;
+    private static RectTransform gameplayHintPanelRect;
+    private static Image gameplayHintIcon;
+    private static TextMeshProUGUI gameplayHintLabel;
     private static GameObject respiratoryGuidanceMessage;
     private static GameObject lymphaticTrainingSpeedMessage;
     private static RectTransform respiratoryGuidanceMessageRect;
@@ -164,17 +201,21 @@ internal static class LayerSelectionHUD
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
-        GameplayHints.VisibilityChanged -= HandleGameplayHintsVisibilityChanged;
-        GameplayHints.VisibilityChanged += HandleGameplayHintsVisibilityChanged;
+        GameplayHints.StateChanged -= HandleGameplayHintsStateChanged;
+        GameplayHints.StateChanged += HandleGameplayHintsStateChanged;
     }
 
-    private static void HandleGameplayHintsVisibilityChanged(bool hintsEnabled)
+    private static void HandleGameplayHintsStateChanged()
     {
-        if (respiratoryGuidanceMessage != null)
-            respiratoryGuidanceMessage.SetActive(hintsEnabled && selectedLayer == RespiratoryLayerNumber);
-        if (lymphaticTrainingSpeedMessage != null)
-            lymphaticTrainingSpeedMessage.SetActive(hintsEnabled && selectedLayer == LymphaticLayerNumber);
+        RefreshGameplayHintDisplay();
     }
+
+    internal static bool CycleGameplayHint()
+    {
+        return GameplayHints.Cycle(selectedLayer, GetGameplayHintCount(selectedLayer));
+    }
+
+    internal static int SelectedGameplayLayer => selectedLayer;
 
     private static bool IsGameplayScene(Scene scene)
     {
@@ -214,6 +255,10 @@ internal static class LayerSelectionHUD
         circulatoryBarrierIntegrityMessageRect = null;
         circulatoryHudCanvasRect = null;
         circulatoryBarrierIntegrityMessageLabel = null;
+        gameplayHintPanel = null;
+        gameplayHintPanelRect = null;
+        gameplayHintIcon = null;
+        gameplayHintLabel = null;
         respiratoryGuidanceMessage = null;
         lymphaticTrainingSpeedMessage = null;
         respiratoryGuidanceMessageRect = null;
@@ -238,6 +283,7 @@ internal static class LayerSelectionHUD
         layerRowsLastAdjustedWidth = 0f;
         hasLayerRowsAdjustedWidth = false;
         randomEventIconHistoryUI = null;
+        GameplayHints.ResetForScene();
         if (!IsGameplayScene(scene))
             return;
 
@@ -271,6 +317,7 @@ internal static class LayerSelectionHUD
         CreateCirculatoryBarrierIntegrityMessage(canvas.transform as RectTransform);
         CreateRespiratoryGuidanceMessage(canvas.transform as RectTransform);
         CreateLymphaticTrainingSpeedMessage(canvas.transform as RectTransform);
+        CreateGameplayHintPanel(canvas.transform as RectTransform);
 
         HudLeftControlRail controlRail = canvas.GetComponent<HudLeftControlRail>();
         if (controlRail == null)
@@ -587,6 +634,141 @@ internal static class LayerSelectionHUD
         PositionRespiratoryGuidanceMessage();
         messageObject.transform.SetAsLastSibling();
     }
+
+    private static void CreateGameplayHintPanel(RectTransform canvasRect)
+    {
+        if (canvasRect == null)
+            return;
+
+        Transform existingPanel = canvasRect.Find(GameplayHintPanelObjectName);
+        if (existingPanel != null)
+            Object.Destroy(existingPanel.gameObject);
+
+        GameObject panelObject = new GameObject(GameplayHintPanelObjectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        panelObject.transform.SetParent(canvasRect, false);
+        gameplayHintPanel = panelObject;
+        gameplayHintPanelRect = panelObject.GetComponent<RectTransform>();
+        gameplayHintPanelRect.anchorMin = new Vector2(0.5f, 1f);
+        gameplayHintPanelRect.anchorMax = new Vector2(0.5f, 1f);
+        gameplayHintPanelRect.pivot = new Vector2(0.5f, 1f);
+        gameplayHintPanelRect.anchoredPosition = new Vector2(0f, -GameplayHintPanelTopOffset);
+        gameplayHintPanelRect.sizeDelta = new Vector2(GameplayHintPanelWidth, GameplayHintPanelHeight);
+
+        Image panelBackground = panelObject.GetComponent<Image>();
+        panelBackground.color = GameplayHintPanelColor;
+        panelBackground.raycastTarget = false;
+
+        GameObject iconObject = new GameObject("HintIcon",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        iconObject.transform.SetParent(panelObject.transform, false);
+        RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+        iconRect.anchorMin = new Vector2(0f, 0.5f);
+        iconRect.anchorMax = new Vector2(0f, 0.5f);
+        iconRect.pivot = new Vector2(0f, 0.5f);
+        iconRect.anchoredPosition = new Vector2(18f, 0f);
+        iconRect.sizeDelta = new Vector2(GameplayHintIconSize, GameplayHintIconSize);
+        gameplayHintIcon = iconObject.GetComponent<Image>();
+        gameplayHintIcon.preserveAspect = true;
+        gameplayHintIcon.raycastTarget = false;
+
+        GameObject labelObject = new GameObject("HintText",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(panelObject.transform, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(98f, 8f);
+        labelRect.offsetMax = new Vector2(-18f, -8f);
+        gameplayHintLabel = labelObject.GetComponent<TextMeshProUGUI>();
+        gameplayHintLabel.font = Resources.Load<TMP_FontAsset>(BankGothicResourcePath) ?? TMP_Settings.defaultFontAsset;
+        gameplayHintLabel.fontSize = 26f;
+        gameplayHintLabel.fontStyle = FontStyles.Bold;
+        gameplayHintLabel.enableAutoSizing = true;
+        gameplayHintLabel.fontSizeMin = 18f;
+        gameplayHintLabel.fontSizeMax = 26f;
+        gameplayHintLabel.color = GameplayHintTextColor;
+        gameplayHintLabel.alignment = TextAlignmentOptions.Center;
+        gameplayHintLabel.verticalAlignment = VerticalAlignmentOptions.Middle;
+        gameplayHintLabel.textWrappingMode = TextWrappingModes.Normal;
+        gameplayHintLabel.richText = true;
+        gameplayHintLabel.raycastTarget = false;
+        panelObject.SetActive(false);
+        panelObject.transform.SetAsLastSibling();
+    }
+
+    private static void RefreshGameplayHintDisplay()
+    {
+        if (gameplayHintPanel == null || gameplayHintLabel == null || gameplayHintIcon == null)
+            return;
+
+        if (!GameplayHints.IsVisible || GameplayHints.VisibleLayer != selectedLayer)
+        {
+            gameplayHintPanel.SetActive(false);
+            return;
+        }
+
+        GameplayHintEntry[] hints = GetGameplayHints(selectedLayer);
+        if (hints == null || hints.Length == 0)
+        {
+            gameplayHintPanel.SetActive(false);
+            return;
+        }
+
+        int hintIndex = Mathf.Clamp(GameplayHints.VisibleHintIndex, 0, hints.Length - 1);
+        GameplayHintEntry hint = hints[hintIndex];
+        gameplayHintLabel.text = hint.message;
+        Sprite iconSprite = string.IsNullOrEmpty(hint.iconResourcePath)
+            ? null
+            : LoadGameplayHintIcon(hint.iconResourcePath);
+        gameplayHintIcon.sprite = iconSprite;
+        gameplayHintIcon.gameObject.SetActive(iconSprite != null);
+        RectTransform labelRect = gameplayHintLabel.rectTransform;
+        labelRect.offsetMin = new Vector2(iconSprite != null ? 98f : 18f, 8f);
+        gameplayHintPanel.SetActive(true);
+    }
+
+    private static int GetGameplayHintCount(int layerNumber)
+    {
+        GameplayHintEntry[] hints = GetGameplayHints(layerNumber);
+        return hints != null ? hints.Length : 0;
+    }
+
+    private static GameplayHintEntry[] GetGameplayHints(int layerNumber)
+    {
+        switch (layerNumber)
+        {
+            case LymphaticLayerNumber: return LymphaticHints;
+            case CirculatoryLayerNumber: return CirculatoryHints;
+            case DigestiveLayerNumber: return DigestiveHints;
+            case RespiratoryLayerNumber: return RespiratoryHints;
+            default: return null;
+        }
+    }
+
+    private static Sprite LoadGameplayHintIcon(string resourcePath)
+    {
+        if (GameplayHintIconCache.TryGetValue(resourcePath, out Sprite cachedIcon))
+            return cachedIcon;
+
+        Sprite sprite = Resources.Load<Sprite>(resourcePath);
+        if (sprite == null)
+        {
+            Texture2D texture = Resources.Load<Texture2D>(resourcePath);
+            if (texture != null)
+            {
+                sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                    new Vector2(0.5f, 0.5f), 100f);
+                sprite.name = "Gameplay Hint " + resourcePath;
+            }
+        }
+
+        GameplayHintIconCache[resourcePath] = sprite;
+        if (sprite == null)
+            Debug.LogWarning("Gameplay hint icon was not found at Resources/" + resourcePath + ".png");
+        return sprite;
+    }
+
     private static void CreateLymphaticTrainingSpeedMessage(RectTransform canvasRect)
     {
         if (canvasRect == null)
@@ -1869,18 +2051,28 @@ internal static class LayerSelectionHUD
         if (layerNumber < 1 || layerNumber > 4)
             return;
 
+        int previousLayer = selectedLayer;
         selectedLayer = layerNumber;
         layerDropdownController?.SetExpanded(false);
-        bool hintsEnabled = GameplayHints.AreEnabled;
-        if (respiratoryGuidanceMessage != null)
-            respiratoryGuidanceMessage.SetActive(hintsEnabled && layerNumber == RespiratoryLayerNumber);
-        if (lymphaticTrainingSpeedMessage != null)
-            lymphaticTrainingSpeedMessage.SetActive(hintsEnabled && layerNumber == LymphaticLayerNumber);
+        if (previousLayer != layerNumber)
+            GameplayHints.HideForLayerChange();
+        RefreshGameplayHintDisplay();
         RefreshCirculatoryBarrierIntegrityMessage();
         if (randomEventIconHistoryUI != null)
             randomEventIconHistoryUI.SetSelectedLayer(layerNumber);
         RefreshLayerButtonVisuals(Time.unscaledTime);
         KeepLayerRowsClearOfInstructionMessages();
+    }
+    private sealed class GameplayHintEntry
+    {
+        public readonly string message;
+        public readonly string iconResourcePath;
+
+        public GameplayHintEntry(string message, string iconResourcePath = null)
+        {
+            this.message = message;
+            this.iconResourcePath = iconResourcePath;
+        }
     }
 }
 

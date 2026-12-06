@@ -87,7 +87,7 @@ public static class SlideshowManualScreen
     }
 
     /// <summary>
-    /// Adds a placeholder hint button immediately to the left of the gameplay pause button.
+    /// Adds a contextual hint button immediately to the left of the gameplay pause button.
     /// </summary>
     public static void AddGameMenuEntry(Transform canvas, RectTransform pauseButtonRect)
     {
@@ -127,7 +127,7 @@ public static class SlideshowManualScreen
         hintLabel.fontSize = HintIconFontSize;
         hintLabel.fontStyle = FontStyles.Bold;
         hintLabel.alignment = TextAlignmentOptions.Center;
-        hintLabel.color = GameplayHints.AreEnabled ? AccentColor : MutedTextColor;
+        hintLabel.color = GameplayHints.IsVisible ? AccentColor : MutedTextColor;
         hintLabel.text = "?";
         hintLabel.raycastTarget = false;
 
@@ -137,19 +137,12 @@ public static class SlideshowManualScreen
         {
             hoverTooltip = entryObject.AddComponent<HudHoverTooltip>();
             hoverTooltip.Initialize(canvasRect, entryRect,
-                GameplayHints.AreEnabled ? "Hide gameplay hints" : "Show gameplay hints");
+                GameplayHints.IsVisible ? "Hide this hint; the next hint is queued" : "Show the next gameplay hint");
         }
 
-        entryButton.onClick.AddListener(() =>
-        {
-            bool hintsEnabled = GameplayHints.Toggle();
-            hintLabel.color = hintsEnabled ? AccentColor : MutedTextColor;
-            if (hoverTooltip != null && canvasRect != null)
-            {
-                hoverTooltip.Initialize(canvasRect, entryRect,
-                    hintsEnabled ? "Hide gameplay hints" : "Show gameplay hints");
-            }
-        });
+        GameplayHintButtonIndicator hintButtonIndicator = entryObject.AddComponent<GameplayHintButtonIndicator>();
+        hintButtonIndicator.Initialize(hintLabel, hoverTooltip, canvasRect, entryRect);
+        entryButton.onClick.AddListener(() => LayerSelectionHUD.CycleGameplayHint());
     }
 
     /// <summary>
@@ -591,6 +584,52 @@ public static class SlideshowManualScreen
         {
             name = slideName;
             texture = slideTexture;
+        }
+    }
+}
+
+
+/// <summary>Refreshes the hint button's state whenever the visible hint changes.</summary>
+public sealed class GameplayHintButtonIndicator : MonoBehaviour
+{
+    private static readonly Color VisibleHintColor = new Color(0.12f, 0.82f, 0.84f, 1f);
+    private static readonly Color HiddenHintColor = new Color(0.55f, 0.72f, 0.76f, 1f);
+
+    private TextMeshProUGUI hintLabel;
+    private HudHoverTooltip hoverTooltip;
+    private RectTransform canvasRect;
+    private RectTransform buttonRect;
+
+    private void OnEnable()
+    {
+        GameplayHints.StateChanged += Refresh;
+    }
+
+    private void OnDisable()
+    {
+        GameplayHints.StateChanged -= Refresh;
+    }
+
+    /// <summary>Connects the visual state to the button label and hover tooltip.</summary>
+    internal void Initialize(TextMeshProUGUI label, HudHoverTooltip tooltip,
+        RectTransform tooltipCanvas, RectTransform tooltipButton)
+    {
+        hintLabel = label;
+        hoverTooltip = tooltip;
+        canvasRect = tooltipCanvas;
+        buttonRect = tooltipButton;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        bool hintVisible = GameplayHints.IsVisible;
+        if (hintLabel != null)
+            hintLabel.color = hintVisible ? VisibleHintColor : HiddenHintColor;
+        if (hoverTooltip != null && canvasRect != null && buttonRect != null)
+        {
+            hoverTooltip.Initialize(canvasRect, buttonRect,
+                hintVisible ? "Hide this hint; the next hint is queued" : "Show the next gameplay hint");
         }
     }
 }
