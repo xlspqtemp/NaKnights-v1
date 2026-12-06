@@ -609,6 +609,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
         }
 
         isRepairing = true;
+        GameplaySfxManager.Instance?.StartWoundRepairLoop(this);
         if (breachTriggersQte)
             RunStats.RecordWoundRepairAttempt();
         WoundBreachQtePopupUI.HideFor(this);
@@ -632,6 +633,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
             return;
         }
 
+        GameplaySfxManager.Instance?.StopWoundRepairLoop(this);
         isRepairing = false;
         isWaitingForInfectionClear = true;
         WoundBreachQtePopupUI.HideFor(this);
@@ -1108,6 +1110,7 @@ public sealed class WoundRepairPoint : MonoBehaviour
             return;
 
         bool completedRepairQte = breachTriggersQte && isRepairing && repairProgress >= 100f;
+        GameplaySfxManager.Instance?.StopWoundRepairLoop(this);
         WoundBreachQtePopupUI.HideFor(this);
         isBreached = false;
         isRepairing = false;

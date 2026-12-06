@@ -9,7 +9,8 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
     private const string FontResourcePath = "BankGothicMediumSDF";
     private const string ButtonObjectName = "ObjectivesIconButton";
     private const string PanelObjectName = "ObjectivesPanel";
-    private const float IconButtonSize = 72f;
+    private const float HudIconScale = 1.5f;
+    private const float IconButtonSize = 72f * HudIconScale;
     private const float IconButtonSpacing = 116f;
     private const float PanelWidthRatio = 0.92f;
     private const float PanelHeightRatio = 0.90f;

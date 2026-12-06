@@ -45,6 +45,7 @@ public sealed class KillerTCellCombatStats : MonoBehaviour
         CFXR2GroundHitEffect.PlayAtTarget(target);
         UnitAttackImpactEffect.TriggerAttackAnimationAndPlayEffect(gameObject, target);
         targetHealth.TakeDamage(attackDamage);
+        InfectionSpawner.NotifyUnitAttack(gameObject, target, infection);
         Debug.Log($"Killer T-cell {name} hit {target.name} for {attackDamage:0.##} damage; remaining HP={targetHealth.CurrentHp:0.##}.", this);
     }
 

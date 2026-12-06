@@ -778,6 +778,43 @@ public sealed class InfectionSpawner : MonoBehaviour
 
     public IReadOnlyList<InfectionMarker> ActiveInfections => activeInfectionMarkers;
 
+    /// <summary>Starts the positional combat loops for an attacked pathogen, when its infection is known.</summary>
+    public static void NotifyUnitAttack(GameObject attacker, GameObject pathogen, InfectionMarker marker = null)
+    {
+        if (activeInstance == null || attacker == null || pathogen == null)
+            return;
+
+        InfectionMarker targetMarker = marker ?? activeInstance.FindInfectionMarkerForPathogen(pathogen);
+        if (targetMarker != null)
+            GameplaySfxManager.Instance?.StartCombatLoops(targetMarker, attacker, pathogen);
+    }
+
+    private InfectionMarker FindInfectionMarkerForPathogen(GameObject pathogen)
+    {
+        if (pathogen == null)
+            return null;
+
+        foreach (InfectionMarker marker in activeInfectionMarkers)
+        {
+            if (marker == null || marker.isRemoving)
+                continue;
+
+            foreach (GameObject threat in marker.threatVisuals)
+            {
+                if (threat == null)
+                    continue;
+
+                Transform pathogenTransform = pathogen.transform;
+                Transform threatTransform = threat.transform;
+                if (pathogenTransform == threatTransform || pathogenTransform.IsChildOf(threatTransform) ||
+                    threatTransform.IsChildOf(pathogenTransform))
+                    return marker;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Returns whether a deployed unit is awaiting a map destination.</summary>
     public bool IsAwaitingDeploymentTargetSelection => HasPendingDeploymentTargetSelection();
 
@@ -4133,6 +4170,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                     MacrophageScript macrophage = wbc.GetComponent<MacrophageScript>();
                     if (TryApplyCombatHit(wbc, nearestPathogen, wbcHealth, stats.wbcAttack * multiplier, stats.attackIntervalSeconds))
                     {
+                        GameplaySfxManager.Instance?.StartCombatLoops(marker, wbc, nearestPathogen);
                         marker.waveIndicatorUnlocked = true;
                         if (macrophage != null)
                             TriggerMacrophageCombatAnimation(macrophage, nearestPathogen);
@@ -4352,6 +4390,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                 if (TryApplyCombatHit(member, nearestPathogen, memberHealth,
                     marker.isTagged ? float.MaxValue : attackDamage, stats.attackIntervalSeconds))
                 {
+                    GameplaySfxManager.Instance?.StartCombatLoops(marker, member, nearestPathogen);
                     marker.waveIndicatorUnlocked = true;
                     if (macrophage != null)
                         TriggerMacrophageCombatAnimation(macrophage, nearestPathogen);
@@ -4436,6 +4475,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             yield break;
         }
 
+        GameplaySfxManager.Instance?.StartOpsonizationLoop(marker, tagger.transform);
         PlayBCellTagEffect(marker);
         elapsed = 0f;
         while (tagger != null && animator != null && marker != null && !marker.isRemoving)
@@ -4450,6 +4490,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             yield return null;
         }
 
+        GameplaySfxManager.Instance?.StopOpsonizationLoop(marker);
         if (tagger != null && animator != null && marker != null && !marker.isRemoving && marker.infection != null)
         {
             AnimatorStateInfo finalState = animator.GetCurrentAnimatorStateInfo(0);

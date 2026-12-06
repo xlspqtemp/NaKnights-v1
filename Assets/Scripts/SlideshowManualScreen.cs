@@ -19,6 +19,8 @@ public static class SlideshowManualScreen
     private const float TopButtonHeight = 58f;
     private const float MainMenuButtonWidth = 220f;
     private const float ManualBackButtonWidth = 178f;
+    private const float HudIconScale = 1.5f;
+    private const float HintIconFontSize = 28f * HudIconScale;
     private const float ArrowButtonSize = 86f;
 
     private static readonly Color OverlayColor = new Color(0.008f, 0.023f, 0.035f, 0.9f);
@@ -122,7 +124,7 @@ public static class SlideshowManualScreen
 
         TextMeshProUGUI hintLabel = hintLabelObject.GetComponent<TextMeshProUGUI>();
         hintLabel.font = Resources.Load<TMP_FontAsset>("BankGothicMediumSDF") ?? TMP_Settings.defaultFontAsset;
-        hintLabel.fontSize = 28f;
+        hintLabel.fontSize = HintIconFontSize;
         hintLabel.fontStyle = FontStyles.Bold;
         hintLabel.alignment = TextAlignmentOptions.Center;
         hintLabel.color = GameplayHints.AreEnabled ? AccentColor : MutedTextColor;

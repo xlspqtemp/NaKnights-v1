@@ -2763,6 +2763,7 @@ GameObject:
   - component: {fileID: 159395625}
   - component: {fileID: 159395626}
   - component: {fileID: 159395627}
+  - component: {fileID: 159395628}
   m_Layer: 0
   m_Name: RandomEventSystem
   m_TagString: Untagged
@@ -3055,6 +3056,31 @@ MonoBehaviour:
   promptBannerWellnessGap: 30
   promptBannerColor: {r: 0.025, g: 0.045, b: 0.065, a: 0.92}
   promptAutoFadeSeconds: 8
+--- !u!114 &159395628
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 159395624}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d84f8535daa7a249b87221767ba2a00, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameplaySfxManager
+  pathogenDamageClipOne: {fileID: 8300000, guid: c9cf110bcf7be7c47a8817843600b3eb, type: 3}
+  pathogenDamageClipTwo: {fileID: 8300000, guid: 30babf5f37af90344949870573012e09, type: 3}
+  unitsAttackingClip: {fileID: 8300000, guid: 2845a3da5ca429349a096618cb89106e, type: 3}
+  pendingInfectionsPanelClip: {fileID: 8300000, guid: fa65eae67f9b7be4ebbfe022cf9ac7ca, type: 3}
+  hemostasisClip: {fileID: 8300000, guid: 91e7f4dfe4df81d48960a6443bdfcb36, type: 3}
+  macrophageTrainingClip: {fileID: 8300000, guid: 8b1d3ef8d200bcc428d06ccda9edbcc9, type: 3}
+  lymphocyteTrainingClip: {fileID: 8300000, guid: e5631ed904ba8e242b93c823a7e382fb, type: 3}
+  opsonizationClip: {fileID: 8300000, guid: 314912058dbd3cb4da1e3b10b7ffd082, type: 3}
+  digestiveWindingClip: {fileID: 8300000, guid: 99ae5314c5397de4aaf412ef66d2231a, type: 3}
+  respiratoryCoughClip: {fileID: 8300000, guid: 223ab2e31b62dfa4291d439e7b113b56, type: 3}
+  minimumDistance: 2
+  maximumDistance: 20
+  worldVolume: 0.8
 --- !u!1 &179529017
 GameObject:
   m_ObjectHideFlags: 0

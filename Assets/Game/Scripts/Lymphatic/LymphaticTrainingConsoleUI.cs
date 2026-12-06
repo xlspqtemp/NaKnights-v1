@@ -139,6 +139,7 @@ public sealed class LymphaticTrainingConsoleUI : MonoBehaviour
             UpdateTrainingVisuals(slot);
             if (slot.TimeRemaining <= 0f)
             {
+                GameplaySfxManager.Instance?.StopTrainingLoop(slot.ReservedNodeIndex, slot.Unit.Name);
                 slot.IsTraining = false;
                 bool batchCreated = batchSpawner != null && batchSpawner.CompleteReservedBatch(
                     slot.ReservedNodeIndex, slot.Unit.Name, slot.ActiveVariantName);
@@ -293,6 +294,8 @@ public sealed class LymphaticTrainingConsoleUI : MonoBehaviour
         }
 
         slot.ReservedNodeIndex = reservedNodeIndex;
+        if (GameplaySfxManager.Instance != null && batchSpawner.TryGetNodePosition(reservedNodeIndex, out Vector3 trainingWorldPosition))
+            GameplaySfxManager.Instance.StartTrainingLoop(reservedNodeIndex, slot.Unit.Name, trainingWorldPosition);
         slot.IsTraining = true;
         slot.HasCompleted = false;
         slot.TrainingDuration = slot.Unit.TrainingSeconds;

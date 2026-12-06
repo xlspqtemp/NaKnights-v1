@@ -187,5 +187,6 @@ public class NeutrophilScript : MonoBehaviour
             "TakeDamage",
             damage,
             SendMessageOptions.DontRequireReceiver);
+        InfectionSpawner.NotifyUnitAttack(gameObject, bacteria.gameObject);
     }
 }

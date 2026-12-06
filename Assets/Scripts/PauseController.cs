@@ -8,6 +8,7 @@ using UnityEngine.UI;
 /// </summary>
 public class PauseController : MonoBehaviour
 {
+    private const float HudIconScale = 1.5f;
     private const float PauseTutorialButtonY = -10f;
     private const float PauseSettingsButtonY = -70f;
     private const float PauseRestartButtonY = -130f;
@@ -37,6 +38,14 @@ public class PauseController : MonoBehaviour
         RectTransform pauseButtonRect = hudCanvas != null
             ? hudCanvas.Find("PauseButton") as RectTransform
             : null;
+        if (pauseButtonRect != null)
+        {
+            pauseButtonRect.sizeDelta *= HudIconScale;
+            TextMeshProUGUI pauseIconLabel = pauseButtonRect.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (pauseIconLabel != null)
+                pauseIconLabel.fontSize *= HudIconScale;
+        }
+
         SlideshowManualScreen.AddGameMenuEntry(hudCanvas, pauseButtonRect);
         if (hudCanvas != null && pauseButtonRect != null)
         {

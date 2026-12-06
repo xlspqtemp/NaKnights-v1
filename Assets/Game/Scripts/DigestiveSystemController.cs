@@ -692,14 +692,23 @@ public sealed class DigestiveSystemController : MonoBehaviour
 
     private void UpdateDigestiveBarrier(float gameplayDelta)
     {
-        if (barrierHealth == null || gameplayDelta <= 0f)
+        if (barrierHealth == null)
+        {
+            GameplaySfxManager.Instance?.SetDigestiveWindLoop(false, transform);
             return;
+        }
 
         bool respiratoryRepairActive = activeRespiratoryRepairs.Count > 0;
         if (windPointerHeld)
-            windPointerHeldDuration += gameplayDelta;
+            windPointerHeldDuration += Mathf.Max(0f, gameplayDelta);
         bool windRequested = windPointerHeld || (windKey != KeyCode.None && Input.GetKey(windKey));
-        if (windRequested && !respiratoryRepairActive)
+        bool isRestoringBarrier = gameplayDelta > 0f && windRequested && !respiratoryRepairActive &&
+            barrierHealth.CurrentBarrier < BarrierMaximum;
+        GameplaySfxManager.Instance?.SetDigestiveWindLoop(isRestoringBarrier, transform);
+        if (gameplayDelta <= 0f)
+            return;
+
+        if (isRestoringBarrier)
         {
             float currentBarrier = barrierHealth.CurrentBarrier;
             barrierHealth.RestoreBarrier(Mathf.Max(0f, barrierWindRate) * gameplayDelta);

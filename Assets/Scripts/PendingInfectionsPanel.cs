@@ -872,6 +872,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
 
     private void TogglePanelCollapsed()
     {
+        GameplaySfxManager.Instance?.PlayPendingInfectionsPanelClick();
         isCollapsed = !isCollapsed;
         if (collapseButtonLabel != null)
             collapseButtonLabel.text = isCollapsed ? "▶" : "▼";

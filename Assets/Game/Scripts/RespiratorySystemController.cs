@@ -728,6 +728,7 @@ public sealed class RespiratorySystemController : MonoBehaviour
         }
 
         coughCooldownRemaining = CoughCooldownSeconds;
+        GameplaySfxManager.Instance?.PlayRespiratoryCough();
         Transform selectedLung = Random.Range(0, 2) == 0 ? leftLung : rightLung;
         Vector3 conceptCardPosition = selectedLung != null ? selectedLung.position + Vector3.up * 2f : transform.position;
         CodexProgress.RecordPhysicalBarriersAction(RespiratoryLayerNumber, conceptCardPosition);

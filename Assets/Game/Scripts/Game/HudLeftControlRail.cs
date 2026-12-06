@@ -21,8 +21,9 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const string SnapshotCloseButtonObjectName = "HumanSnapshotCloseButton";
     private const float SnapshotWidth = 380f;
     private const float SnapshotHeight = 534f;
-    private const float IconButtonSize = 72f;
-    private const float IconSize = 62f;
+    private const float HudIconScale = 1.5f;
+    private const float IconButtonSize = 72f * HudIconScale;
+    private const float IconSize = 62f * HudIconScale;
     private const float QteBadgeSize = 26f;
     private const int QteBadgeTextureSize = 64;
     private const float QteBadgeCircleInset = 2f;
