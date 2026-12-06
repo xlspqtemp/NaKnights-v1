@@ -13,7 +13,7 @@ public sealed class RandomEventIconHistoryUI : MonoBehaviour
     private const float SlotHeight = 112f;
     private const float StackWidth = 118f;
     private const float RightEdgeOffset = 24f;
-    private const float TopEdgeOffset = 70f;
+    private const float TopEdgeOffset = 120f;
     private const float DefaultEventDurationSeconds = 5f;
     private const float RespiratoryEventDurationSeconds = 5f;
     private const float CountdownBarWidth = 48f;
