@@ -28,6 +28,19 @@ public sealed class RunResultScreen : MonoBehaviour
     private const float ObjectiveSummaryRowFontSize = 16f;
     private const float ObjectiveSummaryTitleHeight = 28f;
     private const float ObjectiveSummaryRowHeight = 24f;
+    private const float ObjectiveResultsHeaderY = 445f;
+    private const float MainObjectiveY = 360f;
+    private const float ObjectiveResultsSectionY = 305f;
+    private const float ObjectiveResultFirstRowY = 250f;
+    private const float ObjectiveResultRowSpacing = 52f;
+    private const float ObjectiveResultTotalY = -285f;
+    private const float ObjectiveResultNextButtonY = -430f;
+    private const float ObjectiveResultLabelX = -120f;
+    private const float ObjectiveResultLabelWidth = 1120f;
+    private const float ObjectiveResultPointsX = 650f;
+    private const float ObjectiveResultPointsWidth = 210f;
+    private const float ObjectiveResultRowFontSize = 25f;
+    private const float ObjectiveResultPointsFontSize = 24f;
     private const string WellnessObjectiveLabel = "Protect the body's wellness";
     private const string BarriersObjectiveLabel = "Maintain barriers";
     private const string InfectionObjectiveLabel = "Clear infections before they escalate";
@@ -41,6 +54,8 @@ public sealed class RunResultScreen : MonoBehaviour
     private static readonly Color RedBarColor = new Color(0.9f, 0.24f, 0.26f, 1f);
     private static readonly Color WinOutcomeColor = new Color(0.08f, 0.86f, 0.91f, 1f);
     private static readonly Color LossOutcomeColor = new Color(0.98f, 0.22f, 0.27f, 1f);
+    private static readonly Color ObjectivePassColor = new Color(0.2f, 0.88f, 0.48f, 1f);
+    private static readonly Color ObjectiveFailColor = new Color(0.98f, 0.3f, 0.34f, 1f);
     private static readonly Color[] ComponentColors =
     {
         new Color(0.1f, 0.82f, 0.71f, 1f),
@@ -72,6 +87,7 @@ public sealed class RunResultScreen : MonoBehaviour
 
     private RectTransform screenRoot;
     private RectTransform introContentRoot;
+    private RectTransform objectivesResultContentRoot;
     private RectTransform ratingContentRoot;
     private TextMeshProUGUI gradeLabel;
     private CanvasGroup gradeCanvasGroup;
@@ -185,16 +201,22 @@ public sealed class RunResultScreen : MonoBehaviour
 
         introContentRoot = CreateRect("Outcome Content", screenRoot);
         SetFullScreenRect(introContentRoot);
+        objectivesResultContentRoot = CreateRect("Objectives Result Content", screenRoot);
+        SetFullScreenRect(objectivesResultContentRoot);
         ratingContentRoot = CreateRect("Rating Content", screenRoot);
         SetFullScreenRect(ratingContentRoot);
         introContentRoot.gameObject.SetActive(true);
+        objectivesResultContentRoot.gameObject.SetActive(false);
         ratingContentRoot.gameObject.SetActive(false);
 
         bool isVictory = runResult == WellnessRunResult.PerfectWin || runResult == WellnessRunResult.Win;
         string outcome = isVictory ? "YOU WON" : "YOU LOST";
         CreateText(outcome, 62f, isVictory ? WinOutcomeColor : LossOutcomeColor, new Vector2(0f, 110f), new Vector2(1000f, 110f),
             FontStyles.Bold, TextAlignmentOptions.Center, introContentRoot);
-        CreateButton("NEXT", new Vector2(0f, -50f), ShowRating, introContentRoot);
+        CreateButton("NEXT", new Vector2(0f, -50f), isVictory ? ShowObjectiveResults : ShowRating, introContentRoot);
+
+        if (isVictory)
+            CreateObjectivesResult(wellnessManager);
 
         CreateText("RUN COMPLETE", 34f, SecondaryTextColor, new Vector2(0f, 465f), new Vector2(1200f, 58f), FontStyles.Bold, TextAlignmentOptions.Center, ratingContentRoot);
 
@@ -247,6 +269,68 @@ public sealed class RunResultScreen : MonoBehaviour
         CreateButton("RETRY", new Vector2(-190f, -480f), () => CloseAndRun(wellnessManager.RestartRun), ratingContentRoot);
         CreateButton("MAIN MENU", new Vector2(190f, -480f), () => CloseAndRun(wellnessManager.ReturnToMainMenu), ratingContentRoot);
     }
+    private void CreateObjectivesResult(WellnessManager wellnessManager)
+    {
+        CreateText("OBJECTIVE RESULTS", 38f, SecondaryTextColor,
+            new Vector2(0f, ObjectiveResultsHeaderY), new Vector2(1200f, 58f),
+            FontStyles.Bold, TextAlignmentOptions.Center, objectivesResultContentRoot);
+
+        float wellnessThreshold = wellnessManager != null ? wellnessManager.WinThreshold : 50f;
+        string mainObjectiveCheck = "<color=#" + ColorUtility.ToHtmlStringRGB(ObjectivePassColor) + ">✓</color>";
+        string mainObjectiveText = mainObjectiveCheck + " MAIN OBJECTIVE  Survive the run with at least " +
+            Mathf.RoundToInt(wellnessThreshold) + " wellness.";
+        CreateText("Main Objective Result", 29f, Color.white,
+            new Vector2(0f, MainObjectiveY), new Vector2(1560f, 48f),
+            FontStyles.Bold, TextAlignmentOptions.Center, objectivesResultContentRoot).text = mainObjectiveText;
+
+        CreateText("ADDITIONAL OBJECTIVES", 25f, SecondaryTextColor,
+            new Vector2(0f, ObjectiveResultsSectionY), new Vector2(1200f, 42f),
+            FontStyles.Bold, TextAlignmentOptions.Center, objectivesResultContentRoot);
+
+        ObjectiveTracker tracker = ObjectiveTracker.Instance;
+        if (tracker == null)
+            tracker = FindFirstObjectByType<ObjectiveTracker>();
+
+        int objectiveBonus = tracker != null ? tracker.GetTotalBonus() : 0;
+        if (tracker != null)
+        {
+            int rowIndex = 0;
+            foreach (ObjectiveTracker.Objective objective in tracker.Objectives)
+            {
+                bool completed = objective.Completed;
+                int earnedPoints = completed ? tracker.GetPoints(objective.Id) : 0;
+                Color statusColor = completed ? ObjectivePassColor : ObjectiveFailColor;
+                string statusMark = completed ? "✓" : "✗";
+                string statusMarkup = "<color=#" + ColorUtility.ToHtmlStringRGB(statusColor) + ">" + statusMark +
+                    "</color>  " + objective.DisplayName;
+                float rowY = ObjectiveResultFirstRowY - rowIndex * ObjectiveResultRowSpacing;
+
+                CreateText("Objective Result - " + objective.Id, ObjectiveResultRowFontSize, Color.white,
+                    new Vector2(ObjectiveResultLabelX, rowY), new Vector2(ObjectiveResultLabelWidth, 42f),
+                    FontStyles.Normal, TextAlignmentOptions.Left, objectivesResultContentRoot).text = statusMarkup;
+                CreateText("Objective Points - " + objective.Id, ObjectiveResultPointsFontSize, Color.white,
+                    new Vector2(ObjectiveResultPointsX, rowY), new Vector2(ObjectiveResultPointsWidth, 42f),
+                    FontStyles.Bold, TextAlignmentOptions.Right, objectivesResultContentRoot).text = FormatObjectivePoints(earnedPoints);
+                rowIndex++;
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[RunResultScreen] ObjectiveTracker was not found; objective results will show no bonus.", this);
+        }
+
+        CreateText("Objective Bonus", 42f, WinOutcomeColor,
+            new Vector2(0f, ObjectiveResultTotalY), new Vector2(1000f, 58f),
+            FontStyles.Bold, TextAlignmentOptions.Center, objectivesResultContentRoot).text = "Objective bonus +" + objectiveBonus;
+        CreateButton("NEXT", new Vector2(0f, ObjectiveResultNextButtonY), ShowRating, objectivesResultContentRoot);
+    }
+
+    private static string FormatObjectivePoints(int points)
+    {
+        return points == 1 ? "1 pt" : points + " pts";
+    }
+
+
 
     private void CreateObjectiveSummary(RatingCalculator.RatingResult rating)
     {
@@ -301,9 +385,16 @@ public sealed class RunResultScreen : MonoBehaviour
         fill.raycastTarget = false;
     }
 
+    private void ShowObjectiveResults()
+    {
+        introContentRoot.gameObject.SetActive(false);
+        objectivesResultContentRoot.gameObject.SetActive(true);
+    }
+
     private void ShowRating()
     {
         introContentRoot.gameObject.SetActive(false);
+        objectivesResultContentRoot.gameObject.SetActive(false);
         ratingContentRoot.gameObject.SetActive(true);
         StartCoroutine(RevealGrade());
     }
