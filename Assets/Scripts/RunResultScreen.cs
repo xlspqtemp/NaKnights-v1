@@ -19,15 +19,6 @@ public sealed class RunResultScreen : MonoBehaviour
     private const float ComponentRowSpacing = 62f;
     private const float GreenScoreThreshold = 0.7f;
     private const float AmberScoreThreshold = 0.4f;
-    private const float ObjectiveSummaryCenterX = 710f;
-    private const float ObjectiveSummaryTitleY = 407f;
-    private const float ObjectiveSummaryFirstRowY = 376f;
-    private const float ObjectiveSummaryRowSpacing = 30f;
-    private const float ObjectiveSummaryWidth = 480f;
-    private const float ObjectiveSummaryTitleFontSize = 21f;
-    private const float ObjectiveSummaryRowFontSize = 16f;
-    private const float ObjectiveSummaryTitleHeight = 28f;
-    private const float ObjectiveSummaryRowHeight = 24f;
     private const float ObjectiveResultsHeaderY = 445f;
     private const float MainObjectiveY = 360f;
     private const float ObjectiveResultsSectionY = 305f;
@@ -41,9 +32,7 @@ public sealed class RunResultScreen : MonoBehaviour
     private const float ObjectiveResultPointsWidth = 210f;
     private const float ObjectiveResultRowFontSize = 25f;
     private const float ObjectiveResultPointsFontSize = 24f;
-    private const string WellnessObjectiveLabel = "Protect the body's wellness";
-    private const string BarriersObjectiveLabel = "Maintain barriers";
-    private const string InfectionObjectiveLabel = "Clear infections before they escalate";
+
 
     private static readonly Color ScreenBackground = new Color(0.012f, 0.025f, 0.04f, 0.97f);
     private static readonly Color SecondaryTextColor = new Color(0.69f, 0.83f, 0.88f, 1f);
@@ -258,7 +247,7 @@ public sealed class RunResultScreen : MonoBehaviour
         for (int index = 0; index < ComponentNames.Length; index++)
             CreateRatingBar(ComponentNames[index], componentScores[index], new Vector2(0f, 8f - index * ComponentRowSpacing));
 
-        CreateObjectiveSummary(rating);
+
 
         string weakestComponent = GetWeakestComponentName(componentScores);
         string weakestTip = GetWeakestComponentTip(weakestComponent);
@@ -332,36 +321,7 @@ public sealed class RunResultScreen : MonoBehaviour
 
 
 
-    private void CreateObjectiveSummary(RatingCalculator.RatingResult rating)
-    {
-        CreateText("OBJECTIVES", ObjectiveSummaryTitleFontSize, SecondaryTextColor,
-            new Vector2(ObjectiveSummaryCenterX, ObjectiveSummaryTitleY),
-            new Vector2(ObjectiveSummaryWidth, ObjectiveSummaryTitleHeight),
-            FontStyles.Bold, TextAlignmentOptions.Left);
 
-        float infectionScore = Mathf.Clamp01(0.5f * (rating.ResponsivenessScore + rating.NeglectScore));
-        CreateObjectiveSummaryRow(WellnessObjectiveLabel, rating.WellnessScore, 0);
-        CreateObjectiveSummaryRow(BarriersObjectiveLabel, rating.DefenseScore, 1);
-        CreateObjectiveSummaryRow(InfectionObjectiveLabel, infectionScore, 2);
-    }
-
-    private void CreateObjectiveSummaryRow(string label, float score, int rowIndex)
-    {
-        float rowY = ObjectiveSummaryFirstRowY - rowIndex * ObjectiveSummaryRowSpacing;
-        CreateText("Objective - " + label, ObjectiveSummaryRowFontSize, Color.white,
-            new Vector2(ObjectiveSummaryCenterX, rowY),
-            new Vector2(ObjectiveSummaryWidth, ObjectiveSummaryRowHeight),
-            FontStyles.Normal, TextAlignmentOptions.Left).text = FormatObjectiveSummaryLine(label, score);
-    }
-
-    private static string FormatObjectiveSummaryLine(string label, float score)
-    {
-        int percentage = Mathf.RoundToInt(Mathf.Clamp01(score) * 100f);
-        bool passed = score >= GreenScoreThreshold;
-        string indicator = passed ? "✔" : "✘";
-        string indicatorColor = ColorUtility.ToHtmlStringRGB(passed ? GreenBarColor : RedBarColor);
-        return "<color=#" + indicatorColor + ">" + indicator + "</color> " + label + ": " + percentage + "%";
-    }
 
     private void CreateRatingBar(string label, float score, Vector2 position)
     {

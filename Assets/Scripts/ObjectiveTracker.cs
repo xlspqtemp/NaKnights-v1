@@ -40,7 +40,7 @@ public sealed class ObjectiveTracker : MonoBehaviour
         public int NormalPoints { get; }
         public int HardPoints { get; }
 
-        private Objective(string id, string displayName, ObjectiveMetric metric,
+        internal Objective(string id, string displayName, ObjectiveMetric metric,
             int easyPoints, int normalPoints, int hardPoints)
         {
             Id = id;
@@ -66,7 +66,8 @@ public sealed class ObjectiveTracker : MonoBehaviour
     private ReadOnlyCollection<Objective> readOnlyObjectives;
     private readonly Dictionary<InfectionSpawner.InfectionMarker, double> infectionSpawnTimes =
         new Dictionary<InfectionSpawner.InfectionMarker, double>();
-    private readonly HashSet<int> countedBacterialClearInstanceIds = new HashSet<int>();
+    private readonly HashSet<InfectionSpawner.InfectionMarker> countedBacterialClears =
+        new HashSet<InfectionSpawner.InfectionMarker>();
     private InfectionSpawner infectionSpawner;
     private WellnessManager wellnessManager;
     private DayCounterUI dayCounter;
@@ -249,7 +250,7 @@ public sealed class ObjectiveTracker : MonoBehaviour
             objective.ResetCompletion();
 
         infectionSpawnTimes.Clear();
-        countedBacterialClearInstanceIds.Clear();
+        countedBacterialClears.Clear();
         clearedBacterialInfectionCount = 0;
         wellnessDrainDuringTrackedDay = false;
         wellnessBaselineInitialized = false;
@@ -391,7 +392,7 @@ public sealed class ObjectiveTracker : MonoBehaviour
             marker.infection.pathogenType != InfectionPathogenType.Bacterial)
             return;
 
-        if (!countedBacterialClearInstanceIds.Add(marker.GetInstanceID()))
+        if (!countedBacterialClears.Add(marker))
             return;
 
         clearedBacterialInfectionCount++;
