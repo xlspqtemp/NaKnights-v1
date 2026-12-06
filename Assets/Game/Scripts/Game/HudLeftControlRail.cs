@@ -24,9 +24,8 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const float HudIconScale = 1.5f;
     private const float IconButtonSize = 72f * HudIconScale;
     private const float IconSize = 62f * HudIconScale;
-    private const float QteBadgeSize = 26f;
-    private const int QteBadgeTextureSize = 64;
-    private const float QteBadgeCircleInset = 2f;
+    private const float QteBadgeSize = 38f;
+    private const int QteBadgeTextureSize = 2;
     private const string QteBadgeFontResourcePath = "BankGothicMediumSDF";
     private const string StatusReadoutFontResourcePath = "BankGothicMediumSDF";
     private const string RoutineReadoutObjectName = "CurrentRoutineReadout";
@@ -48,7 +47,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
     private const float LayerHexHorizontalCenterOffset = 250f;
     private const float LayerHexVerticalCenterOffset = 140f;
     private static readonly Dictionary<string, Sprite> LoadedIconSprites = new Dictionary<string, Sprite>();
-    private static readonly Color QteBadgeColor = new Color(0.91f, 0.08f, 0.12f, 1f);
+    private static readonly Color QteBadgeColor = new Color(0.9f, 0.08f, 0.12f, 1f);
     private static readonly Color RoutineReadoutColor = Color.black;
     private static readonly Color RandomEventReadoutColor = Color.black;
     private static readonly Color RandomEventReadoutTextColor = Color.red;
@@ -502,9 +501,9 @@ public sealed class HudLeftControlRail : MonoBehaviour
         RectTransform badgeRect = badgeObject.GetComponent<RectTransform>();
         badgeRect.anchorMin = new Vector2(1f, 1f);
         badgeRect.anchorMax = new Vector2(1f, 1f);
-        badgeRect.pivot = new Vector2(0.5f, 0.5f);
+        badgeRect.pivot = Vector2.one;
         badgeRect.sizeDelta = new Vector2(QteBadgeSize, QteBadgeSize);
-        badgeRect.anchoredPosition = new Vector2(-8f, -36f);
+        badgeRect.anchoredPosition = new Vector2(-2f, -2f);
 
         qteBadgeBackground = badgeObject.GetComponent<Image>();
         qteBadgeBackground.sprite = GetQteBadgeSprite();
@@ -526,10 +525,10 @@ public sealed class HudLeftControlRail : MonoBehaviour
             qteBadgeLabel.font = TMP_Settings.defaultFontAsset;
         qteBadgeLabel.alignment = TextAlignmentOptions.Center;
         qteBadgeLabel.fontStyle = FontStyles.Bold;
-        qteBadgeLabel.fontSize = 15f;
+        qteBadgeLabel.fontSize = 22f;
         qteBadgeLabel.enableAutoSizing = true;
-        qteBadgeLabel.fontSizeMin = 10f;
-        qteBadgeLabel.fontSizeMax = 15f;
+        qteBadgeLabel.fontSizeMin = 16f;
+        qteBadgeLabel.fontSizeMax = 24f;
         qteBadgeLabel.color = Color.white;
         qteBadgeLabel.raycastTarget = false;
 
@@ -562,9 +561,9 @@ public sealed class HudLeftControlRail : MonoBehaviour
         RectTransform badgeRect = badgeObject.GetComponent<RectTransform>();
         badgeRect.anchorMin = new Vector2(1f, 1f);
         badgeRect.anchorMax = new Vector2(1f, 1f);
-        badgeRect.pivot = new Vector2(0.5f, 0.5f);
+        badgeRect.pivot = Vector2.one;
         badgeRect.sizeDelta = new Vector2(QteBadgeSize, QteBadgeSize);
-        badgeRect.anchoredPosition = new Vector2(-8f, -36f);
+        badgeRect.anchoredPosition = new Vector2(-2f, -2f);
 
         eventCountBadgeBackground = badgeObject.GetComponent<Image>();
         eventCountBadgeBackground.sprite = GetQteBadgeSprite();
@@ -586,10 +585,10 @@ public sealed class HudLeftControlRail : MonoBehaviour
             eventCountBadgeLabel.font = TMP_Settings.defaultFontAsset;
         eventCountBadgeLabel.alignment = TextAlignmentOptions.Center;
         eventCountBadgeLabel.fontStyle = FontStyles.Bold;
-        eventCountBadgeLabel.fontSize = 15f;
+        eventCountBadgeLabel.fontSize = 22f;
         eventCountBadgeLabel.enableAutoSizing = true;
-        eventCountBadgeLabel.fontSizeMin = 10f;
-        eventCountBadgeLabel.fontSizeMax = 15f;
+        eventCountBadgeLabel.fontSizeMin = 16f;
+        eventCountBadgeLabel.fontSizeMax = 24f;
         eventCountBadgeLabel.color = Color.white;
         eventCountBadgeLabel.raycastTarget = false;
 
@@ -620,9 +619,9 @@ public sealed class HudLeftControlRail : MonoBehaviour
         RectTransform badgeRect = badgeObject.GetComponent<RectTransform>();
         badgeRect.anchorMin = new Vector2(1f, 1f);
         badgeRect.anchorMax = new Vector2(1f, 1f);
-        badgeRect.pivot = new Vector2(0.5f, 0.5f);
+        badgeRect.pivot = Vector2.one;
         badgeRect.sizeDelta = new Vector2(QteBadgeSize, QteBadgeSize);
-        badgeRect.anchoredPosition = new Vector2(-8f, -36f);
+        badgeRect.anchoredPosition = new Vector2(-2f, -2f);
 
         codexDiscoveryBadgeBackground = badgeObject.GetComponent<Image>();
         codexDiscoveryBadgeBackground.sprite = GetQteBadgeSprite();
@@ -644,10 +643,10 @@ public sealed class HudLeftControlRail : MonoBehaviour
             codexDiscoveryBadgeLabel.font = TMP_Settings.defaultFontAsset;
         codexDiscoveryBadgeLabel.alignment = TextAlignmentOptions.Center;
         codexDiscoveryBadgeLabel.fontStyle = FontStyles.Bold;
-        codexDiscoveryBadgeLabel.fontSize = 15f;
+        codexDiscoveryBadgeLabel.fontSize = 22f;
         codexDiscoveryBadgeLabel.enableAutoSizing = true;
-        codexDiscoveryBadgeLabel.fontSizeMin = 9f;
-        codexDiscoveryBadgeLabel.fontSizeMax = 15f;
+        codexDiscoveryBadgeLabel.fontSizeMin = 16f;
+        codexDiscoveryBadgeLabel.fontSizeMax = 24f;
         codexDiscoveryBadgeLabel.color = Color.white;
         codexDiscoveryBadgeLabel.raycastTarget = false;
     }
@@ -673,30 +672,18 @@ public sealed class HudLeftControlRail : MonoBehaviour
 
         Texture2D texture = new Texture2D(QteBadgeTextureSize, QteBadgeTextureSize, TextureFormat.RGBA32, false);
         texture.name = QteBadgeObjectName + " Texture";
-        texture.filterMode = FilterMode.Bilinear;
+        texture.filterMode = FilterMode.Point;
         texture.wrapMode = TextureWrapMode.Clamp;
 
         Color32[] pixels = new Color32[QteBadgeTextureSize * QteBadgeTextureSize];
-        float center = QteBadgeTextureSize * 0.5f;
-        float radius = center - QteBadgeCircleInset;
-        for (int y = 0; y < QteBadgeTextureSize; y++)
-        {
-            for (int x = 0; x < QteBadgeTextureSize; x++)
-            {
-                float dx = x + 0.5f - center;
-                float dy = y + 0.5f - center;
-                float distance = Mathf.Sqrt(dx * dx + dy * dy);
-                float alpha = Mathf.Clamp01(radius + 0.5f - distance);
-                byte alphaByte = (byte)Mathf.RoundToInt(alpha * 255f);
-                pixels[y * QteBadgeTextureSize + x] = new Color32(255, 255, 255, alphaByte);
-            }
-        }
+        for (int index = 0; index < pixels.Length; index++)
+            pixels[index] = new Color32(255, 255, 255, 255);
 
         texture.SetPixels32(pixels);
         texture.Apply(false, true);
         qteBadgeSprite = Sprite.Create(texture,
             new Rect(0f, 0f, QteBadgeTextureSize, QteBadgeTextureSize),
-            new Vector2(0.5f, 0.5f), QteBadgeTextureSize);
+            new Vector2(0.5f, 0.5f), 100f);
         qteBadgeSprite.name = QteBadgeObjectName + " Sprite";
         return qteBadgeSprite;
     }
