@@ -3401,23 +3401,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             segmentBackground.color = ContainmentProgressUnlitColor;
             segmentBackground.raycastTarget = false;
 
-            GameObject fillObject = new GameObject("Fill",
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            fillObject.transform.SetParent(segmentObject.transform, false);
-            RectTransform fillRect = fillObject.GetComponent<RectTransform>();
-            fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
-            fillRect.offsetMin = new Vector2(2f, 2f);
-            fillRect.offsetMax = new Vector2(-2f, -2f);
-
-            Image fillImage = fillObject.GetComponent<Image>();
-            fillImage.color = ContainmentProgressFillColor;
-            fillImage.type = Image.Type.Filled;
-            fillImage.fillMethod = Image.FillMethod.Horizontal;
-            fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-            fillImage.fillAmount = 0f;
-            fillImage.raycastTarget = false;
-            containmentDetailsSegments[index] = fillImage;
+            containmentDetailsSegments[index] = segmentBackground;
         }
 
         GameObject closeButtonObject = new GameObject("Close Containment Details",
@@ -3483,13 +3467,17 @@ public sealed class InfectionSpawner : MonoBehaviour
         containmentDetailsDaysLabel.text = infectionName.ToUpperInvariant();
 
         int completedDays = Mathf.Clamp(marker.containedDurationDays - daysLeft, 0, marker.containedDurationDays);
-        float progress = marker.containedDurationDays > 0
-            ? (float)completedDays / marker.containedDurationDays * ContainmentProgressSegmentCount
-            : 0f;
+        int litSegmentCount = daysLeft <= 0
+            ? ContainmentProgressSegmentCount
+            : Mathf.Clamp(completedDays + 1, 1, ContainmentProgressSegmentCount);
         for (int index = 0; index < containmentDetailsSegments.Length; index++)
         {
             if (containmentDetailsSegments[index] != null)
-                containmentDetailsSegments[index].fillAmount = Mathf.Clamp01(progress - index);
+            {
+                containmentDetailsSegments[index].color = index < litSegmentCount
+                    ? ContainmentProgressFillColor
+                    : ContainmentProgressUnlitColor;
+            }
         }
     }
 
@@ -5678,6 +5666,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         infectionSpawnDay = currentDay;
         infectionsSpawnedToday = 0;
         UpdateContainedInfections(currentDay);
+        UpdateContainmentDetailsOverlay();
         ApplyDailyUnresolvedInfectionCosts();
     }
 
