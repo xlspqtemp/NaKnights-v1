@@ -96,6 +96,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private const string TutorialCommonColdPathogenName = "Common Cold";
     private const string BCellUnitName = "B Cell";
     private const string NeutrophilUnitName = "Neutrophil";
+    private const string MacrophageUnitName = "Macrophage";
     private const string NeutrophilDisplayName = "Neutrophil";
     private const string EosinophilDisplayName = "Eosinophil";
     private const string BasophilDisplayName = "Basophil";
@@ -970,6 +971,37 @@ public sealed class InfectionSpawner : MonoBehaviour
         OnInfectionResponded?.Invoke(marker);
     }
 
+    /// <summary>Shortens a contained viral's remaining wait after a valid macrophage or neutrophil dispatch.</summary>
+    public bool AccelerateContainedViralAfterSupportDeployment(InfectionMarker marker, string unitType)
+    {
+        if (TutorialConfig.IsTutorialModeActive || marker == null || marker.isRemoving || !marker.isContained ||
+            marker.infection == null || marker.infection.pathogenType != InfectionPathogenType.Viral)
+        {
+            return false;
+        }
+
+        bool isSupportUnit = string.Equals(unitType, MacrophageUnitName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(unitType, NeutrophilUnitName, StringComparison.OrdinalIgnoreCase);
+        if (!isSupportUnit)
+            return false;
+
+        if (dayCounter == null)
+            dayCounter = FindFirstObjectByType<DayCounterUI>();
+        if (dayCounter == null || marker.containedResolveDay - dayCounter.CurrentDay <= 1)
+            return false;
+
+        marker.containedStartDay = dayCounter.CurrentDay;
+        marker.containedStartHour = dayCounter.CurrentHour;
+        marker.containedStartMinute = dayCounter.CurrentMinute;
+        marker.containedDurationDays = 1;
+        marker.containedResolveDay = dayCounter.CurrentDay + 1;
+        if (selectedContainedProgressMarker == marker)
+            UpdateContainmentDetailsOverlay();
+
+        Debug.Log($"[Containment] {unitType} support deployment shortened {marker.infection.displayName} containment to one in-game day.", this);
+        return true;
+    }
+
     /// <summary>Returns the world-space average position of each deployed squad with at least one living unit.</summary>
     public IReadOnlyList<Vector3> GetDeployedSquadPositions()
     {
@@ -1815,14 +1847,6 @@ public sealed class InfectionSpawner : MonoBehaviour
                 continue;
 
             if (marker.notificationRenderer == null)
-            {
-                GameObject notificationObject = GameObject.Find(InfectionNotificationObjectPrefix + marker.infection.displayName);
-                marker.notificationRenderer = notificationObject != null
-                    ? notificationObject.GetComponent<SpriteRenderer>()
-                    : null;
-            }
-
-            if (marker.notificationRenderer == null)
                 continue;
 
             if (!marker.notificationOriginalIconCached && marker.notificationRenderer.sprite != null)
@@ -2363,14 +2387,16 @@ public sealed class InfectionSpawner : MonoBehaviour
             {
                 if (candidate.name.StartsWith(NotificationObjectPrefix, StringComparison.Ordinal))
                 {
-                    string infectionDisplayName = candidate.name.Substring(NotificationObjectPrefix.Length);
-                    foreach (InfectionMarker marker in activeInfectionMarkers)
+                    SpriteRenderer clickedNotificationRenderer = candidate.GetComponent<SpriteRenderer>();
+                    if (clickedNotificationRenderer != null)
                     {
-                        if (marker != null && !marker.isRemoving && marker.infection != null &&
-                            string.Equals(marker.infection.displayName, infectionDisplayName, StringComparison.Ordinal))
+                        foreach (InfectionMarker marker in activeInfectionMarkers)
                         {
-                            infectionTarget = marker;
-                            return true;
+                            if (marker != null && !marker.isRemoving && marker.notificationRenderer == clickedNotificationRenderer)
+                            {
+                                infectionTarget = marker;
+                                return true;
+                            }
                         }
                     }
                 }
