@@ -237,6 +237,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         layerVisibilityGroup.blocksRaycasts = shouldBeVisible;
     }
 
+
     /// <summary>Temporarily reveals and expands this panel for its tutorial step without changing the saved user preference.</summary>
     public void SetTutorialPresentation(bool enabled)
     {

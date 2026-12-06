@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Builds the Objectives HUD button and its gameplay objective panel.</summary>
+/// <summary>Builds the Objectives HUD button and its mission board.</summary>
 public sealed class HudObjectivesPanelUI : MonoBehaviour
 {
     private const string ObjectivesIconResourcePath = "UI/Objectives icon";
@@ -11,42 +11,72 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
     private const string PanelObjectName = "ObjectivesPanel";
     private const float IconButtonSize = 72f;
     private const float IconButtonSpacing = 116f;
-    private const float PanelWidthRatio = 0.65f;
-    private const float PanelHeightRatio = 0.27f;
-    private const float PanelTopRatio = 0.08f;
-    private const float PanelMinimumWidth = 540f;
-    private const float PanelMaximumWidth = 1120f;
-    private const float PanelMinimumHeight = 184f;
-    private const float PanelMaximumHeight = 320f;
-    private const float ObjectiveBulletSize = 28f;
-    private static readonly Color PanelColor = new Color(0.005f, 0.035f, 0.052f, 0.91f);
-    private static readonly Color ObjectiveTextColor = new Color(0.0f, 0.94f, 0.55f, 1f);
-    private static readonly Color ObjectiveBulletColor = new Color(0.0f, 0.86f, 0.88f, 1f);
+    private const float PanelWidthRatio = 0.92f;
+    private const float PanelHeightRatio = 0.90f;
+    private const float PanelMaximumWidth = 1500f;
+    private const float PanelMaximumHeight = 1040f;
+
+    private static readonly Color PanelColor = new Color(0.012f, 0.055f, 0.072f, 0.98f);
+    private static readonly Color CardColor = new Color(0.025f, 0.285f, 0.32f, 1f);
+    private static readonly Color CardHeaderColor = new Color(0.035f, 0.39f, 0.43f, 1f);
+    private static readonly Color BannerColor = new Color(0.012f, 0.22f, 0.255f, 1f);
+    private static readonly Color CyanColor = new Color(0f, 0.91f, 1f, 1f);
+    private static readonly Color WellnessTextColor = new Color(0.02f, 1f, 0.24f, 1f);
+    private static readonly Color CloseButtonColor = new Color(0.86f, 0.055f, 0.075f, 1f);
+    private static readonly Color WhiteColor = Color.white;
+
+    // Legacy ObjectiveStatus colors are intentionally unused by the mission-board presentation.
     private static readonly Color ObjectiveRedColor = new Color(0.96f, 0.12f, 0.16f, 1f);
     private static readonly Color ObjectiveAmberColor = new Color(1f, 0.65f, 0.08f, 1f);
     private static readonly Color ObjectiveGreenColor = new Color(0.0f, 0.86f, 0.42f, 1f);
-    private static readonly string[] ObjectiveLabels =
+
+    private static readonly string[] CardHeaders =
     {
-        "PROTECT THE BODY'S WELLNESS",
-        "MAINTAIN BARRIERS",
-        "CLEAR INFECTIONS BEFORE THEY ESCALATE"
+        "INNATE, THE FIRST LINE OF RESPONSE",
+        "SPECIFIC, SLOW BUT STAGGERING",
+        "DEFENSE, KEEPING THE BODIES OUT"
+    };
+
+    private static readonly string[][] CardItems =
+    {
+        new[]
+        {
+            "-Clear 3 bacterias successfully.",
+            "-Respond to an infection within 20 seconds",
+            "-Complete a day with no wellness drain."
+        },
+        new[]
+        {
+            "-Contain a viral.",
+            "-Deploy a killer T cell on a viral.",
+            "-Successfully tag a bacteria using B cell."
+        },
+        new[]
+        {
+            "-Prevent barrier breaches",
+            "-Keep digestive barrier above 70 for a full day",
+            "-Restore a damaged barrier"
+        }
     };
 
     private RectTransform canvasRect;
     private RectTransform codexButtonRect;
     private RectTransform objectivesButtonRect;
     private RectTransform objectivesPanelRect;
-    private ObjectiveStatus objectiveStatus;
-    private readonly Image[] objectiveBulletImages = new Image[3];
-    private Sprite bulletSprite;
+    private readonly Image[][] cardSelectionEdges = new Image[3][];
+    private int selectedCardIndex = -1;
+    private static Sprite whiteSquareSprite;
 
-    /// <summary>Creates the Objectives icon beneath the Codex icon and prepares its panel.</summary>
+    /// <summary>Creates the Objectives icon beneath the Codex icon and prepares its mission board.</summary>
     public void Initialize(RectTransform targetCanvas, RectTransform targetCodexButton)
     {
         canvasRect = targetCanvas;
         codexButtonRect = targetCodexButton;
         if (canvasRect == null || codexButtonRect == null)
             return;
+
+        if (whiteSquareSprite == null)
+            whiteSquareSprite = CreateWhiteSquareSprite();
 
         Transform previousButton = canvasRect.Find(ButtonObjectName);
         if (previousButton != null)
@@ -58,29 +88,19 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
         CreateObjectivesButton();
         CreateObjectivesPanel();
         UpdateButtonPosition();
-        objectiveStatus = canvasRect.GetComponent<ObjectiveStatus>();
-        if (objectiveStatus != null)
-        {
-            objectiveStatus.StatusRefreshed += UpdateObjectiveColors;
-            UpdateObjectiveColors();
-        }
-    }
-
-    private void OnDestroy()
-    {
-        if (objectiveStatus != null)
-            objectiveStatus.StatusRefreshed -= UpdateObjectiveColors;
+        UpdatePanelSize();
     }
 
     private void Update()
     {
         if (objectivesPanelRect != null && objectivesPanelRect.gameObject.activeSelf && Input.GetKeyDown(KeyCode.Escape))
-            objectivesPanelRect.gameObject.SetActive(false);
+            CloseMissionBoard();
     }
 
     private void LateUpdate()
     {
         UpdateButtonPosition();
+        UpdatePanelSize();
     }
 
     private void CreateObjectivesButton()
@@ -127,88 +147,162 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         panelObject.transform.SetParent(canvasRect, false);
         objectivesPanelRect = panelObject.GetComponent<RectTransform>();
-        objectivesPanelRect.anchorMin = new Vector2(0.5f, 1f);
-        objectivesPanelRect.anchorMax = new Vector2(0.5f, 1f);
-        objectivesPanelRect.pivot = new Vector2(0.5f, 1f);
-        objectivesPanelRect.anchoredPosition = new Vector2(0f, -canvasRect.rect.height * PanelTopRatio);
-        objectivesPanelRect.sizeDelta = new Vector2(
-            Mathf.Clamp(canvasRect.rect.width * PanelWidthRatio, PanelMinimumWidth, PanelMaximumWidth),
-            Mathf.Clamp(canvasRect.rect.height * PanelHeightRatio, PanelMinimumHeight, PanelMaximumHeight));
+        objectivesPanelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        objectivesPanelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        objectivesPanelRect.pivot = new Vector2(0.5f, 0.5f);
+        objectivesPanelRect.anchoredPosition = Vector2.zero;
 
         Image panelImage = panelObject.GetComponent<Image>();
-        panelImage.color = PanelColor;
-        panelImage.raycastTarget = true;
-        panelObject.SetActive(false);
+        ConfigureImage(panelImage, PanelColor, true);
 
         TMP_FontAsset font = Resources.Load<TMP_FontAsset>(FontResourcePath) ?? TMP_Settings.defaultFontAsset;
-        for (int index = 0; index < ObjectiveLabels.Length; index++)
+        CreateText(panelObject.transform, "Mission Board Title",
+            new Vector2(0.08f, 0.895f), new Vector2(0.92f, 0.98f),
+            font, 34f, 40f, 24f, WhiteColor, TextAlignmentOptions.Center, "MISSION BOARD");
+
+        CreateWellnessBanner(panelObject.transform, font);
+
+        for (int index = 0; index < CardHeaders.Length; index++)
+            CreateMissionCard(panelObject.transform, index, font);
+
+        CreateCloseButton(panelObject.transform, font);
+        UpdatePanelSize();
+        panelObject.SetActive(false);
+    }
+
+    private void CreateWellnessBanner(Transform parent, TMP_FontAsset font)
+    {
+        RectTransform bannerBorderRect = CreateImageRect(parent, "Wellness Banner Cyan Border",
+            new Vector2(0.055f, 0.755f), new Vector2(0.945f, 0.865f), CyanColor, false);
+        Image bannerBorderImage = bannerBorderRect.GetComponent<Image>();
+        RectTransform bannerFillRect = CreateImageRect(bannerBorderRect,
+            "Wellness Banner Teal Fill", Vector2.zero, Vector2.one, BannerColor, false);
+        SetStretch(bannerFillRect, Vector2.zero, Vector2.one);
+        bannerFillRect.offsetMin = new Vector2(3f, 3f);
+        bannerFillRect.offsetMax = new Vector2(-3f, -3f);
+        bannerBorderImage.raycastTarget = false;
+
+        RectTransform checkboxRect = CreateImageRect(bannerFillRect, "Wellness Banner Checkbox",
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), CyanColor, false);
+        checkboxRect.pivot = new Vector2(0.5f, 0.5f);
+        checkboxRect.sizeDelta = new Vector2(30f, 30f);
+        checkboxRect.anchoredPosition = new Vector2(27f, 0f);
+        RectTransform checkboxFillRect = CreateImageRect(checkboxRect,
+            "Wellness Banner Checkbox Empty", Vector2.zero, Vector2.one, BannerColor, false);
+        SetStretch(checkboxFillRect, Vector2.zero, Vector2.one);
+        checkboxFillRect.offsetMin = new Vector2(3f, 3f);
+        checkboxFillRect.offsetMax = new Vector2(-3f, -3f);
+
+        TextMeshProUGUI wellnessLabel = CreateText(bannerFillRect, "Wellness Mission Text",
+            new Vector2(0f, 0f), Vector2.one, font, 24f, 30f, 16f,
+            WellnessTextColor, TextAlignmentOptions.MidlineLeft,
+            "MAINTAIN WELLNESS ABOVE 50 UNTIL DAY 14");
+        wellnessLabel.rectTransform.offsetMin = new Vector2(76f, 2f);
+        wellnessLabel.rectTransform.offsetMax = new Vector2(-16f, -2f);
+        wellnessLabel.fontStyle = FontStyles.Bold;
+    }
+
+    private void CreateMissionCard(Transform parent, int index, TMP_FontAsset font)
+    {
+        float left = 0.055f + index * 0.30f;
+        RectTransform cardRect = CreateImageRect(parent, "Mission Card " + index,
+            new Vector2(left, 0.17f), new Vector2(left + 0.29f, 0.72f), CardColor, true);
+        Button cardButton = cardRect.gameObject.AddComponent<Button>();
+        cardButton.targetGraphic = cardRect.GetComponent<Image>();
+        cardButton.transition = Selectable.Transition.None;
+        int cardIndex = index;
+        cardButton.onClick.AddListener(() => SelectCard(cardIndex));
+
+        float edgeThickness = 3f;
+        cardSelectionEdges[index] = CreateSelectionEdges(cardRect, edgeThickness);
+
+        RectTransform headerStripRect = CreateImageRect(cardRect, "Mission Card Header Strip",
+            new Vector2(0.035f, 0.84f), new Vector2(0.965f, 0.965f), CardHeaderColor, false);
+        CreateText(headerStripRect, "Mission Card Header Text",
+            Vector2.zero, Vector2.one, font, 19f, 22f, 13f,
+            WhiteColor, TextAlignmentOptions.Center, CardHeaders[index]);
+
+        for (int itemIndex = 0; itemIndex < CardItems[index].Length; itemIndex++)
         {
-            float rowPosition = 0.22f + index * 0.28f;
-            GameObject bulletObject = new GameObject("Objective Bullet " + index,
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            bulletObject.transform.SetParent(panelObject.transform, false);
-            RectTransform bulletRect = bulletObject.GetComponent<RectTransform>();
-            bulletRect.anchorMin = new Vector2(0f, 1f);
-            bulletRect.anchorMax = new Vector2(0f, 1f);
-            bulletRect.pivot = new Vector2(0.5f, 0.5f);
-            bulletRect.anchoredPosition = new Vector2(objectivesPanelRect.sizeDelta.x * 0.12f,
-                -objectivesPanelRect.sizeDelta.y * rowPosition);
-            bulletRect.sizeDelta = new Vector2(ObjectiveBulletSize, ObjectiveBulletSize);
-            Image bulletImage = bulletObject.GetComponent<Image>();
-            bulletImage.sprite = GetBulletSprite();
-            bulletImage.color = ObjectiveBulletColor;
-            bulletImage.raycastTarget = false;
-            objectiveBulletImages[index] = bulletImage;
-
-            GameObject labelObject = new GameObject("Objective Label " + index,
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-            labelObject.transform.SetParent(panelObject.transform, false);
-            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
-            labelRect.anchorMin = new Vector2(0f, 1f);
-            labelRect.anchorMax = new Vector2(0f, 1f);
-            labelRect.pivot = new Vector2(0f, 0.5f);
-            labelRect.anchoredPosition = new Vector2(objectivesPanelRect.sizeDelta.x * 0.17f,
-                -objectivesPanelRect.sizeDelta.y * rowPosition);
-            labelRect.sizeDelta = new Vector2(objectivesPanelRect.sizeDelta.x * 0.79f, 48f);
-
-            TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
-            label.font = font;
-            label.fontSize = 22f;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 14f;
-            label.fontSizeMax = 24f;
-            label.fontStyle = FontStyles.Bold;
-            label.color = ObjectiveTextColor;
-            label.alignment = TextAlignmentOptions.MidlineLeft;
-            label.text = ObjectiveLabels[index];
-            label.raycastTarget = false;
+            float rowBottom = 0.64f - itemIndex * 0.245f;
+            RectTransform rowRect = CreateEmptyRect(cardRect, "Mission Checklist Row " + itemIndex,
+                new Vector2(0.055f, rowBottom), new Vector2(0.945f, rowBottom + 0.19f));
+            CreateChecklistItem(rowRect, CardItems[index][itemIndex], font);
         }
     }
 
-    private void UpdateObjectiveColors()
+    private void CreateChecklistItem(Transform parent, string itemText, TMP_FontAsset font)
     {
-        if (objectiveStatus == null)
-            return;
+        float checkboxSize = 24f;
+        RectTransform checkboxRect = CreateImageRect(parent, "Mission Checklist Cyan Checkbox",
+            new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), CyanColor, false);
+        checkboxRect.pivot = new Vector2(0f, 0.5f);
+        checkboxRect.sizeDelta = new Vector2(checkboxSize, checkboxSize);
+        checkboxRect.anchoredPosition = new Vector2(2f, 0f);
+        RectTransform checkboxFillRect = CreateImageRect(checkboxRect,
+            "Mission Checklist Empty Checkbox", Vector2.zero, Vector2.one, CardColor, false);
+        SetStretch(checkboxFillRect, Vector2.zero, Vector2.one);
+        checkboxFillRect.offsetMin = new Vector2(2.5f, 2.5f);
+        checkboxFillRect.offsetMax = new Vector2(-2.5f, -2.5f);
 
-        if (objectiveBulletImages[0] != null)
-        {
-            objectiveBulletImages[0].color = objectiveStatus.CurrentWellness < 50f
-                ? ObjectiveRedColor
-                : objectiveStatus.CurrentWellness < 70f ? ObjectiveAmberColor : ObjectiveGreenColor;
-        }
+        TextMeshProUGUI itemLabel = CreateText(parent, "Mission Checklist Text",
+            Vector2.zero, Vector2.one, font, 18f, 20f, 13f,
+            WhiteColor, TextAlignmentOptions.MidlineLeft, itemText);
+        itemLabel.rectTransform.offsetMin = new Vector2(38f, 1f);
+        itemLabel.rectTransform.offsetMax = new Vector2(-1f, -1f);
+    }
 
-        if (objectiveBulletImages[1] != null)
-        {
-            objectiveBulletImages[1].color = objectiveStatus.DigestiveBarrierIntact && objectiveStatus.RespiratoryBarrierIntact
-                ? ObjectiveGreenColor
-                : ObjectiveRedColor;
-        }
+    private void CreateCloseButton(Transform parent, TMP_FontAsset font)
+    {
+        RectTransform closeButtonRect = CreateImageRect(parent, "Mission Board Close Button",
+            new Vector2(0.79f, 0.055f), new Vector2(0.945f, 0.13f), CloseButtonColor, true);
+        Button closeButton = closeButtonRect.gameObject.AddComponent<Button>();
+        closeButton.targetGraphic = closeButtonRect.GetComponent<Image>();
+        closeButton.transition = Selectable.Transition.None;
+        closeButton.onClick.AddListener(CloseMissionBoard);
 
-        if (objectiveBulletImages[2] != null)
+        CreateText(closeButtonRect, "Mission Board Close Label",
+            Vector2.zero, Vector2.one, font, 20f, 24f, 15f,
+            WhiteColor, TextAlignmentOptions.Center, "CLOSE");
+    }
+
+    private Image[] CreateSelectionEdges(RectTransform cardRect, float thickness)
+    {
+        Image[] edges = new Image[4];
+        edges[0] = CreateEdge(cardRect, "Selected Outline Top", new Vector2(0f, 1f),
+            new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, thickness));
+        edges[1] = CreateEdge(cardRect, "Selected Outline Bottom", new Vector2(0f, 0f),
+            new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, thickness));
+        edges[2] = CreateEdge(cardRect, "Selected Outline Left", new Vector2(0f, 0f),
+            new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(thickness, 0f));
+        edges[3] = CreateEdge(cardRect, "Selected Outline Right", new Vector2(1f, 0f),
+            new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(thickness, 0f));
+
+        for (int index = 0; index < edges.Length; index++)
+            edges[index].gameObject.SetActive(false);
+        return edges;
+    }
+
+    private Image CreateEdge(Transform parent, string objectName, Vector2 anchorMin,
+        Vector2 anchorMax, Vector2 pivot, Vector2 sizeDelta)
+    {
+        RectTransform edgeRect = CreateImageRect(parent, objectName,
+            anchorMin, anchorMax, CyanColor, false);
+        edgeRect.pivot = pivot;
+        edgeRect.sizeDelta = sizeDelta;
+        return edgeRect.GetComponent<Image>();
+    }
+
+    private void SelectCard(int cardIndex)
+    {
+        selectedCardIndex = cardIndex;
+        for (int index = 0; index < cardSelectionEdges.Length; index++)
         {
-            objectiveBulletImages[2].color = objectiveStatus.TimeEscalatedInfectionCount > 0
-                ? ObjectiveRedColor
-                : objectiveStatus.PendingInfectionCount >= 3 ? ObjectiveAmberColor : ObjectiveGreenColor;
+            if (cardSelectionEdges[index] == null)
+                continue;
+
+            for (int edgeIndex = 0; edgeIndex < cardSelectionEdges[index].Length; edgeIndex++)
+                cardSelectionEdges[index][edgeIndex].gameObject.SetActive(index == selectedCardIndex);
         }
     }
 
@@ -223,6 +317,12 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
             objectivesPanelRect.SetAsLastSibling();
     }
 
+    private void CloseMissionBoard()
+    {
+        if (objectivesPanelRect != null)
+            objectivesPanelRect.gameObject.SetActive(false);
+    }
+
     private void UpdateButtonPosition()
     {
         if (objectivesButtonRect == null || codexButtonRect == null)
@@ -230,6 +330,107 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
 
         objectivesButtonRect.anchoredPosition = codexButtonRect.anchoredPosition +
             new Vector2(0f, -IconButtonSpacing);
+    }
+
+    private void UpdatePanelSize()
+    {
+        if (objectivesPanelRect == null || canvasRect == null)
+            return;
+
+        objectivesPanelRect.sizeDelta = new Vector2(
+            Mathf.Min(canvasRect.rect.width * PanelWidthRatio, PanelMaximumWidth),
+            Mathf.Min(canvasRect.rect.height * PanelHeightRatio, PanelMaximumHeight));
+    }
+
+    private RectTransform CreateImageRect(Transform parent, string objectName,
+        Vector2 anchorMin, Vector2 anchorMax, Color color, bool raycastTarget)
+    {
+        GameObject imageObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        imageObject.transform.SetParent(parent, false);
+        RectTransform rect = imageObject.GetComponent<RectTransform>();
+        SetStretch(rect, anchorMin, anchorMax);
+        Image image = imageObject.GetComponent<Image>();
+        ConfigureImage(image, color, raycastTarget);
+        return rect;
+    }
+
+    private RectTransform CreateEmptyRect(Transform parent, string objectName,
+        Vector2 anchorMin, Vector2 anchorMax)
+    {
+        GameObject rowObject = new GameObject(objectName, typeof(RectTransform));
+        rowObject.transform.SetParent(parent, false);
+        RectTransform rect = rowObject.GetComponent<RectTransform>();
+        SetStretch(rect, anchorMin, anchorMax);
+        return rect;
+    }
+
+    private TextMeshProUGUI CreateText(Transform parent, string objectName,
+        Vector2 anchorMin, Vector2 anchorMax, TMP_FontAsset font, float fontSize,
+        float maximumFontSize, float minimumFontSize, Color color,
+        TextAlignmentOptions alignment, string text)
+    {
+        GameObject textObject = new GameObject(objectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        textObject.transform.SetParent(parent, false);
+        RectTransform rect = textObject.GetComponent<RectTransform>();
+        SetStretch(rect, anchorMin, anchorMax);
+
+        TextMeshProUGUI label = textObject.GetComponent<TextMeshProUGUI>();
+        label.font = font;
+        label.fontSize = fontSize;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = minimumFontSize;
+        label.fontSizeMax = maximumFontSize;
+        label.textWrappingMode = TextWrappingModes.Normal;
+        label.color = color;
+        label.alignment = alignment;
+        label.text = text;
+        label.raycastTarget = false;
+        return label;
+    }
+
+    private void ConfigureImage(Image image, Color color, bool raycastTarget)
+    {
+        image.sprite = whiteSquareSprite;
+        image.type = Image.Type.Simple;
+        image.color = color;
+        image.preserveAspect = false;
+        image.raycastTarget = raycastTarget;
+    }
+
+    private static void SetStretch(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax)
+    {
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static Sprite CreateWhiteSquareSprite()
+    {
+        const int textureSize = 2;
+        Texture2D texture = new Texture2D(textureSize, textureSize, TextureFormat.RGBA32, false)
+        {
+            name = "Mission Board White Square",
+            hideFlags = HideFlags.HideAndDontSave,
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        texture.SetPixels32(new[]
+        {
+            new Color32(255, 255, 255, 255),
+            new Color32(255, 255, 255, 255),
+            new Color32(255, 255, 255, 255),
+            new Color32(255, 255, 255, 255)
+        });
+        texture.Apply(false, true);
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, textureSize, textureSize),
+            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        sprite.name = "Mission Board White Square Sprite";
+        sprite.hideFlags = HideFlags.HideAndDontSave;
+        return sprite;
     }
 
     private static Sprite LoadIconSprite(string resourcePath)
@@ -246,39 +447,5 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
             new Vector2(0.5f, 0.5f), 100f);
         sprite.name = "Objectives HUD Icon";
         return sprite;
-    }
-
-    private Sprite GetBulletSprite()
-    {
-        if (bulletSprite != null)
-            return bulletSprite;
-
-        const int textureSize = 32;
-        Texture2D texture = new Texture2D(textureSize, textureSize, TextureFormat.RGBA32, false)
-        {
-            name = "Objectives Bullet Texture",
-            hideFlags = HideFlags.HideAndDontSave
-        };
-        Color32[] pixels = new Color32[textureSize * textureSize];
-        float center = (textureSize - 1) * 0.5f;
-        float radiusSquared = center * center;
-        for (int y = 0; y < textureSize; y++)
-        {
-            for (int x = 0; x < textureSize; x++)
-            {
-                float deltaX = x - center;
-                float deltaY = y - center;
-                pixels[y * textureSize + x] = deltaX * deltaX + deltaY * deltaY <= radiusSquared
-                    ? new Color32(255, 255, 255, 255)
-                    : new Color32(0, 0, 0, 0);
-            }
-        }
-        texture.SetPixels32(pixels);
-        texture.Apply(false, true);
-        bulletSprite = Sprite.Create(texture, new Rect(0f, 0f, textureSize, textureSize),
-            new Vector2(0.5f, 0.5f), 100f);
-        bulletSprite.name = "Objectives Bullet Sprite";
-        bulletSprite.hideFlags = HideFlags.HideAndDontSave;
-        return bulletSprite;
     }
 }

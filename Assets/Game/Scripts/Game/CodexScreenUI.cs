@@ -113,6 +113,44 @@ public sealed class CodexScreenUI : MonoBehaviour
         new CategoryDefinition(InfectionPathogenType.Viral, "VIRAL", "UI/Blue virus icon"),
         new CategoryDefinition(InfectionPathogenType.Fungal, "FUNGAL", "UI/Neon_Circuit_Mushroom_Emblem-removebg-preview")
     };
+    private static readonly Dictionary<string, string> PathogenImageResourcePaths =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Pollen", "Pathogen images/Allergen/Pollen grains allergen" },
+            { "Dust Mites", "Pathogen images/Allergen/Dust mites Allergen" },
+            { "Pet Dander", "Pathogen images/Allergen/Pet Dander allergen" },
+            { "Mold Spores", "Pathogen images/Allergen/Mold Spores Allergen" },
+            { "Peanut", "Pathogen images/Allergen/Peanut Allergen" },
+            { "Staph", "Pathogen images/Bacteria/Staph bacteria" },
+            { "Strep", "Pathogen images/Bacteria/Streptococcus bacteria" },
+            { "E. coli", "Pathogen images/Bacteria/E coli bacteria" },
+            { "Salmonella", "Pathogen images/Bacteria/Salmonella bacteria" },
+            { "Listeria", "Pathogen images/Bacteria/Listeria bacteria" },
+            { "Bordetella", "Pathogen images/Bacteria/Bordetella bacteria" },
+            { "Pneumococcus", "Pathogen images/Bacteria/Pneumococcus bacteria" },
+            { "Clostridium", "Pathogen images/Bacteria/Clostridium Bacteria" },
+            { "Ringworm", "Pathogen images/Fungus/Ringworm Fungus" },
+            { "Athlete's Foot", "Pathogen images/Fungus/Athlete's Foot Fungus" },
+            { "Candida", "Pathogen images/Fungus/Candida Fungus" },
+            { "Aspergillus", "Pathogen images/Fungus/Aspergillus Fungus" },
+            { "Histoplasmosis", "Pathogen images/Fungus/Hiptoplasmosis fungus" },
+            { "Sporotrichosis", "Pathogen images/Fungus/Sporotrichosis fungus" },
+            { "Cryptococcus", "Pathogen images/Fungus/Cryptococcus fungus" },
+            { "Mucormycosis", "Pathogen images/Fungus/Mucormycosis fungus" },
+            { "Pinworm", "Pathogen images/Parasite/Pinworm parasite" },
+            { "Giardia", "Pathogen images/Parasite/Giarda Parasite" },
+            { "Tapeworm", "Pathogen images/Parasite/Tapeworm parasite" },
+            { "Ascaris", "Pathogen images/Parasite/Ascaris parasite" },
+            { "Malaria", "Pathogen images/Parasite/Plasmodium Parasite" },
+            { "Common Cold", "Pathogen images/Viral/Common cold virus" },
+            { "Stomach Flu", "Pathogen images/Viral/Stomach flu virus" },
+            { "Hand, Foot, Mouth", "Pathogen images/Viral/Hand, Foot, Mouth disease virus" },
+            { "Influenza (Flu)", "Pathogen images/Viral/Influenza virus" },
+            { "Chickenpox", "Pathogen images/Viral/Shingles virus" },
+            { "Measles", "Pathogen images/Viral/Measles virus" },
+            { "COVID-19", "Pathogen images/Viral/Covid - 19 Virus" },
+            { "Dengue", "Pathogen images/Viral/Dengue Virus" }
+        };
     private const string NeutrophilRecommendationIconPath = "UI/WBC HEADSHOT ICON";
     private const string MacrophageRecommendationIconPath = "UI/Macrophage Headshot icon";
     private const string KillerTRecommendationIconPath = "UI/Killet t cell headshot icon";
@@ -1623,7 +1661,8 @@ public sealed class CodexScreenUI : MonoBehaviour
                 InfectionData entry = entriesForCategory[entryIndex];
                 bool unlocked = CodexProgress.IsPathogenUnlocked(GetPathogenName(entry));
                 float entryX = entryAreaX + entryIndex * cellWidth;
-                CreatePathogenEntry(rowRect, entry, category.IconResourcePath,
+                CreatePathogenEntry(rowRect, entry,
+                    unlocked ? GetPathogenImageResourcePath(entry) : category.IconResourcePath,
                     entryX, rowHeight, cellWidth, entryIconSize, unlocked);
             }
         }
@@ -1685,15 +1724,13 @@ public sealed class CodexScreenUI : MonoBehaviour
         imageOutline.effectDistance = new Vector2(2f, -2f);
         imageOutline.useGraphicAlpha = true;
 
-        Image pathogenTypeIcon = CreateChildImage(imageContainer.transform, "Pathogen Type Icon",
-            GetPathogenTypeIconResourcePath(infection.pathogenType));
-        float pathogenIconSize = Mathf.Min(imageWidth, imageHeight) * 0.68f;
-        SetTopLeftRect(pathogenTypeIcon.rectTransform,
-            (imageWidth - pathogenIconSize) * 0.5f,
-            (imageHeight - pathogenIconSize) * 0.5f,
-            pathogenIconSize, pathogenIconSize);
+        Image pathogenImage = CreateChildImage(imageContainer.transform, "Pathogen Image",
+            GetPathogenImageResourcePath(infection));
+        SetFullRect(pathogenImage.rectTransform);
+        pathogenImage.preserveAspect = false;
+        pathogenImage.raycastTarget = false;
 
-        TextMeshProUGUI imageCaption = CreateText("Pathogen Image Caption", panelRect, "PATHOGEN TYPE ICON", 18f,
+        TextMeshProUGUI imageCaption = CreateText("Pathogen Image Caption", panelRect, "PATHOGEN IMAGE", 18f,
             AvailableTextColor, TextAlignmentOptions.Center, FontStyles.Bold, 0.6f);
         SetTopLeftRect(imageCaption.rectTransform, imageX, imageY + imageHeight + 8f, imageWidth, 30f);
         CreatePathogenGameplayFacts(panelRect, infection, imageX, imageY + imageHeight + 48f, imageWidth);
@@ -1910,6 +1947,19 @@ public sealed class CodexScreenUI : MonoBehaviour
         return string.Empty;
     }
 
+    private static string GetPathogenImageResourcePath(InfectionData infection)
+    {
+        if (infection == null)
+            return string.Empty;
+
+        string pathogenName = GetPathogenName(infection);
+        if (!string.IsNullOrWhiteSpace(pathogenName) &&
+            PathogenImageResourcePaths.TryGetValue(pathogenName, out string imageResourcePath))
+            return imageResourcePath;
+
+        return GetPathogenTypeIconResourcePath(infection.pathogenType);
+    }
+
 
     private static string GetPathogenDescription(string pathogenName)
     {
@@ -1967,7 +2017,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         Image pathogenIcon = CreateChildImage(entryRect, "Pathogen Icon", iconResourcePath);
         SetTopLeftRect(pathogenIcon.rectTransform, (cellWidth - iconSize) * 0.5f, 6f, iconSize, iconSize);
         pathogenIcon.color = unlocked ? Color.white : LockedIconColor;
-        pathogenIcon.preserveAspect = true;
+        pathogenIcon.preserveAspect = false;
         pathogenIcon.raycastTarget = false;
 
         TextMeshProUGUI nameLabel = CreateText("Pathogen Name", entryRect, unlocked ? pathogenName : string.Empty,
