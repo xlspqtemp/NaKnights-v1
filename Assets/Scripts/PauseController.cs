@@ -9,7 +9,7 @@ using UnityEngine.UI;
 public class PauseController : MonoBehaviour
 {
     private const float HudIconScale = 1.5f;
-    private const float PauseMenuScale = 2f;
+    private const float AndroidPauseMenuScale = 2f;
     private const float PauseTutorialButtonY = -10f;
     private const float PauseSettingsButtonY = -70f;
     private const float PauseRestartButtonY = -130f;
@@ -37,8 +37,8 @@ public class PauseController : MonoBehaviour
     {
         Transform pauseCard = pausePanel != null ? pausePanel.transform.Find("PauseCard") : null;
         RectTransform pauseCardRect = pauseCard as RectTransform;
-        if (pauseCardRect != null)
-            pauseCardRect.localScale = Vector3.one * PauseMenuScale;
+        if (pauseCardRect != null && Application.platform == RuntimePlatform.Android)
+            pauseCardRect.localScale = Vector3.one * AndroidPauseMenuScale;
 
         Transform hudCanvas = GameObject.Find("HUDCanvas")?.transform;
         RectTransform pauseButtonRect = hudCanvas != null

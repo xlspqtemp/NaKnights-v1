@@ -3,6 +3,8 @@ using UnityEngine.EventSystems;
 
 public class CameraScript_Zoom : MonoBehaviour
 {
+    private const float DefaultStartupOrthographicSize = 250f;
+
     private float _currentZoom;
     private Camera _camera;
     private float previousPinchDistance;
@@ -20,9 +22,14 @@ public class CameraScript_Zoom : MonoBehaviour
     {
         _camera = GetComponentInChildren<Camera>();
         if (_camera != null && _camera.orthographic)
-            _currentZoom = Mathf.Clamp(_camera.orthographicSize, minZoom, maxZoom);
+        {
+            _currentZoom = Mathf.Clamp(DefaultStartupOrthographicSize, minZoom, maxZoom);
+            _camera.orthographicSize = _currentZoom;
+        }
         else
+        {
             _currentZoom = minZoom;
+        }
     }
 
     private void Update()
