@@ -265,7 +265,10 @@ public sealed class GameplayTutorial : MonoBehaviour
     private void RefreshStep()
     {
         titleLabel.text = StepTitles[currentStep];
-        bodyLabel.text = StepBodies[currentStep];
+        string stepBody = StepBodies[currentStep];
+        if (Application.platform == RuntimePlatform.Android)
+            stepBody = stepBody.Replace("Right-click", "Long press");
+        bodyLabel.text = stepBody;
         stepLabel.text = $"{currentStep + 1}/{StepBodies.Length}";
         Color accent = StepAccents[currentStep];
         titleLabel.color = accent;

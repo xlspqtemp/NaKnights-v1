@@ -19,6 +19,8 @@ public sealed class LymphaticTrainingConsoleUI : MonoBehaviour
     private const int BCellTrainingSeconds = 60;
     private const float DefaultModalPanelWidth = 760f;
     private const float DefaultModalPanelHeight = 620f;
+    private const float FieldGuideLongPressDurationSeconds = 0.6f;
+    private const float FieldGuideLongPressMovementThreshold = 40f;
     private const float VariantModalPanelHeight = 700f;
     private const float VariantRowHeight = 38f;
     private const float VariantRowGap = 5f;
@@ -214,8 +216,8 @@ public sealed class LymphaticTrainingConsoleUI : MonoBehaviour
         slot.Button.targetGraphic = iconBackground;
         slot.Button.transition = Selectable.Transition.ColorTint;
         slot.Button.colors = CreateButtonColors(IconBackgroundColor, IconHighlightColor);
-        slot.Button.onClick.AddListener(() => HandleLeftClick(slot));
-        AddRightClickHandler(slot.Button.gameObject, () => ShowUnitInfo(slot.Unit));
+        slot.Button.onClick.AddListener(() => HandleUnitSlotClick(slot));
+        AddUnitSlotPointerHandlers(slot.Button.gameObject, slot, () => ShowUnitInfo(slot.Unit));
 
         slot.IconRect = slot.Button.GetComponent<RectTransform>();
         slot.BackgroundImage = iconBackground;
@@ -638,17 +640,62 @@ public sealed class LymphaticTrainingConsoleUI : MonoBehaviour
     }
 
 
-    private static void AddRightClickHandler(GameObject target, Action onRightClick)
+    private void HandleUnitSlotClick(TrainingSlot slot)
+    {
+        if (slot.SuppressNextPrimaryClick)
+        {
+            slot.SuppressNextPrimaryClick = false;
+            return;
+        }
+
+        HandleLeftClick(slot);
+    }
+
+    private static void AddUnitSlotPointerHandlers(GameObject target, TrainingSlot slot, Action showFieldGuide)
     {
         EventTrigger trigger = target.AddComponent<EventTrigger>();
+
         EventTrigger.Entry pointerClick = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
         pointerClick.callback.AddListener(eventData =>
         {
             PointerEventData pointerEvent = eventData as PointerEventData;
             if (pointerEvent != null && pointerEvent.button == PointerEventData.InputButton.Right)
-                onRightClick();
+                showFieldGuide();
         });
         trigger.triggers.Add(pointerClick);
+
+        EventTrigger.Entry pointerDown = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+        pointerDown.callback.AddListener(eventData =>
+        {
+            if (Application.platform != RuntimePlatform.Android || !(eventData is PointerEventData pointerEvent) ||
+                pointerEvent.pointerId < 0 || pointerEvent.button != PointerEventData.InputButton.Left)
+                return;
+
+            slot.ActiveLongPressPointerId = pointerEvent.pointerId;
+            slot.LongPressStartTime = Time.unscaledTime;
+            slot.LongPressStartPosition = pointerEvent.position;
+        });
+        trigger.triggers.Add(pointerDown);
+
+        EventTrigger.Entry pointerUp = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+        pointerUp.callback.AddListener(eventData =>
+        {
+            if (Application.platform != RuntimePlatform.Android || !(eventData is PointerEventData pointerEvent) ||
+                pointerEvent.pointerId != slot.ActiveLongPressPointerId)
+                return;
+
+            bool heldLongEnough = Time.unscaledTime - slot.LongPressStartTime >= FieldGuideLongPressDurationSeconds;
+            bool stayedInPlace = Vector2.Distance(pointerEvent.position, slot.LongPressStartPosition) <=
+                FieldGuideLongPressMovementThreshold;
+            slot.ActiveLongPressPointerId = -1;
+
+            if (!heldLongEnough || !stayedInPlace)
+                return;
+
+            slot.SuppressNextPrimaryClick = true;
+            showFieldGuide();
+        });
+        trigger.triggers.Add(pointerUp);
     }
 
     private static Button CreateButton(string objectName, RectTransform parent, out Image background,
@@ -769,6 +816,10 @@ public sealed class LymphaticTrainingConsoleUI : MonoBehaviour
         public float TimeRemaining;
         public string ActiveVariantName;
         public int ReservedNodeIndex = -1;
+        public int ActiveLongPressPointerId = -1;
+        public float LongPressStartTime;
+        public Vector2 LongPressStartPosition;
+        public bool SuppressNextPrimaryClick;
 
         public TrainingSlot(UnitDefinition unit)
         {

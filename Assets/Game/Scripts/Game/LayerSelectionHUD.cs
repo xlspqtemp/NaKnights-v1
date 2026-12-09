@@ -108,7 +108,7 @@ internal static class LayerSelectionHUD
     private static readonly GameplayHintEntry[] LymphaticHints =
     {
         new GameplayHintEntry(LymphaticTrainingSpeedMessageText, "UI/FF icon button"),
-        new GameplayHintEntry("Right-click any unit to open its field guide.")
+        new GameplayHintEntry(GetFieldGuideHintMessage())
     };
     private static readonly GameplayHintEntry[] CirculatoryHints =
     {
@@ -733,6 +733,15 @@ internal static class LayerSelectionHUD
         GameplayHintEntry[] hints = GetGameplayHints(layerNumber);
         return hints != null ? hints.Length : 0;
     }
+
+    private static string GetFieldGuideHintMessage()
+    {
+        return Application.platform == RuntimePlatform.Android
+            ? "Long press any unit to open its field guide."
+            : "Right-click any unit to open its field guide.";
+    }
+
+
 
     private static GameplayHintEntry[] GetGameplayHints(int layerNumber)
     {
