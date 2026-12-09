@@ -159,6 +159,8 @@ public sealed class HudLeftControlRail : MonoBehaviour
         ConfigureLayerIcon();
         CreateQteCountBadge();
         layerSelectionButton = layerToggleRect.GetComponent<Button>();
+        if (layerSelectionButton != null)
+            layerSelectionButton.onClick.AddListener(() => GameplaySfxManager.Instance?.PlaySideIconClick());
         LayerSelectionDropdownController nextLayerDropdown = layerToggleRect.GetComponent<LayerSelectionDropdownController>();
         if (layerDropdownController != null)
             layerDropdownController.ExpandedStateChanged -= HandleLayerDropdownExpandedStateChanged;
@@ -737,6 +739,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
         button.transition = Selectable.Transition.ColorTint;
         button.colors = CreateIconButtonColors();
         button.onClick.AddListener(onClick);
+        button.onClick.AddListener(() => GameplaySfxManager.Instance?.PlaySideIconClick());
         return button;
     }
 

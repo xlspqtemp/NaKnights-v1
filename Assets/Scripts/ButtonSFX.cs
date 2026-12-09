@@ -71,6 +71,12 @@ public class ButtonSFX : MonoBehaviour, IPointerClickHandler, IPointerEnterHandl
             audioSource.outputAudioMixerGroup = outputGroup;
     }
 
+    /// <summary>Replaces the configured click sound while preserving this button's hover feedback.</summary>
+    public void SetClickClip(AudioClip assignedClickClip)
+    {
+        clickClip = assignedClickClip;
+    }
+
     /// <summary>Plays this button's click sound.</summary>
     public void PlayClick()
     {

@@ -45,8 +45,15 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
     private RenderTexture videoTexture;
     private WoundRepairPoint currentWound;
     private static WoundRepairPoint lastFocusedWound;
+    private static WoundBreachQtePopupUI activePopup;
     private Vector2 previousCanvasSize = new Vector2(-1f, -1f);
     private bool videoPreparationRequested;
+
+    /// <summary>Gets whether the wound QTE popup is currently visible.</summary>
+    public bool IsVisible => overlayRoot != null && overlayRoot.activeInHierarchy;
+
+    /// <summary>Gets whether any wound QTE popup is currently visible.</summary>
+    public static bool IsAnyVisible => activePopup != null && activePopup.IsVisible;
 
     /// <summary>Shows the wound alert whenever a wound repair QTE becomes active.</summary>
     public static void ShowFor(WoundRepairPoint wound)
@@ -136,6 +143,8 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (activePopup == this)
+            activePopup = null;
         if (videoPlayer != null)
         {
             videoPlayer.prepareCompleted -= HandleVideoPrepared;
@@ -234,6 +243,7 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
             return;
 
         currentWound = wound;
+        activePopup = this;
         ApplyLayout();
         overlayRoot.SetActive(true);
         if (videoPlayer == null || videoPlayer.clip == null)
@@ -254,6 +264,8 @@ public sealed class WoundBreachQtePopupUI : MonoBehaviour
     private void Hide()
     {
         currentWound = null;
+        if (activePopup == this)
+            activePopup = null;
         if (overlayRoot != null)
             overlayRoot.SetActive(false);
         if (videoPlayer != null && videoPlayer.isPrepared)

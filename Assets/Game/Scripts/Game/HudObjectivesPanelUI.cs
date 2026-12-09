@@ -87,7 +87,7 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
     private RectTransform objectivesPanelRect;
     private readonly Image[][] cardSelectionEdges = new Image[3][];
     private readonly TextMeshProUGUI[] checklistLabels = new TextMeshProUGUI[ObjectiveCount];
-    private readonly TextMeshProUGUI[] checklistCheckmarks = new TextMeshProUGUI[ObjectiveCount];
+    private readonly Image[] checklistCheckboxFills = new Image[ObjectiveCount];
     private RectTransform objectiveCountBadgeRect;
     private TextMeshProUGUI objectiveCountBadgeLabel;
     private ObjectiveTracker subscribedTracker;
@@ -174,6 +174,7 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
             fadeDuration = 0.12f
         };
         button.onClick.AddListener(ToggleObjectivesPanel);
+        button.onClick.AddListener(() => GameplaySfxManager.Instance?.PlaySideIconClick());
         CreateObjectiveCountBadge(buttonObject.transform);
 
         HudHoverTooltip tooltip = buttonObject.AddComponent<HudHoverTooltip>();
@@ -284,11 +285,9 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
         checkboxFillRect.offsetMin = new Vector2(2.5f, 2.5f);
         checkboxFillRect.offsetMax = new Vector2(-2.5f, -2.5f);
 
-        TextMeshProUGUI checkmark = CreateText(checkboxRect, "Mission Checklist Checkmark",
-            Vector2.zero, Vector2.one, font, 18f, 20f, 13f,
-            ObjectiveGreenColor, TextAlignmentOptions.Center, "✓");
-        checkmark.gameObject.SetActive(false);
-        checklistCheckmarks[objectiveIndex] = checkmark;
+        Image checkboxFillImage = checkboxFillRect.GetComponent<Image>();
+        checkboxFillImage.color = CardColor;
+        checklistCheckboxFills[objectiveIndex] = checkboxFillImage;
 
         TextMeshProUGUI itemLabel = CreateText(parent, "Mission Checklist Text",
             Vector2.zero, Vector2.one, font, 18f, 20f, 13f,
@@ -403,8 +402,8 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
             ObjectiveTracker.Objective objective = FindObjective(tracker, ObjectiveIds[index]);
             bool isCompleted = objective != null && objective.Completed;
             bool isInProgress = objective != null && objective.InProgress;
-            if (checklistCheckmarks[index] != null)
-                checklistCheckmarks[index].gameObject.SetActive(isCompleted);
+            if (checklistCheckboxFills[index] != null)
+                checklistCheckboxFills[index].color = isCompleted ? ObjectiveGreenColor : CardColor;
             if (checklistLabels[index] != null)
             {
                 checklistLabels[index].text = CardItems[index / 3][index % 3].TrimStart('-', ' ');

@@ -287,6 +287,8 @@ public sealed class CodexScreenUI : MonoBehaviour
     private bool conceptModalIsCollectMode;
     private bool conceptCardFlightInProgress;
     private CameraScript cameraController;
+    private PauseController pauseController;
+    private InfectionIntelPopup infectionIntelPopup;
 
     /// <summary>Creates the full-screen Codex UI under the gameplay HUD canvas.</summary>
     public void Initialize(RectTransform targetCanvas)
@@ -399,6 +401,13 @@ public sealed class CodexScreenUI : MonoBehaviour
         }
 
         UpdateConceptVideoPlayButtonPulse();
+        bool overlaysOpen = AreConceptCardOverlaysOpen();
+        if (overlaysOpen)
+        {
+            HideFloatingConceptCards();
+            return;
+        }
+
         if (conceptCardFlightInProgress)
             return;
 
@@ -427,6 +436,38 @@ public sealed class CodexScreenUI : MonoBehaviour
             Color iconColor = card.IconImage.color;
             iconColor.a = 0.82f + 0.18f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * ConceptDiscoveryPulseSpeed));
             card.IconImage.color = iconColor;
+        }
+    }
+
+    private bool AreConceptCardOverlaysOpen()
+    {
+        if (rootObject != null && rootObject.activeInHierarchy)
+            return true;
+
+        if (AdaptiveResponsePopup.IsPopupVisible || WoundBreachQtePopupUI.IsAnyVisible || Time.timeScale <= 0f)
+            return true;
+
+        if (pauseController == null)
+            pauseController = FindFirstObjectByType<PauseController>();
+        if (pauseController != null && pauseController.IsPaused)
+            return true;
+
+        if (infectionIntelPopup == null)
+            infectionIntelPopup = FindFirstObjectByType<InfectionIntelPopup>();
+        return infectionIntelPopup != null && infectionIntelPopup.IsOpen;
+    }
+
+    private void HideFloatingConceptCards()
+    {
+        foreach (FloatingConceptCard card in floatingConceptCards.Values)
+        {
+            if (card == null)
+                continue;
+
+            if (card.IconRect != null)
+                card.IconRect.gameObject.SetActive(false);
+            if (card.GlowRect != null)
+                card.GlowRect.gameObject.SetActive(false);
         }
     }
 
@@ -1043,7 +1084,7 @@ public sealed class CodexScreenUI : MonoBehaviour
         if (conceptCardFlightInProgress)
             return;
 
-        bool shouldShow = IsConceptCardLayerSelected(conceptCardId) &&
+        bool shouldShow = !AreConceptCardOverlaysOpen() && IsConceptCardLayerSelected(conceptCardId) &&
             (conceptModalRoot == null || !conceptModalRoot.gameObject.activeSelf);
         card.IconRect.gameObject.SetActive(shouldShow);
         card.GlowRect.gameObject.SetActive(shouldShow);

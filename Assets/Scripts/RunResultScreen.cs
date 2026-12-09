@@ -199,10 +199,11 @@ public sealed class RunResultScreen : MonoBehaviour
         ratingContentRoot.gameObject.SetActive(false);
 
         bool isVictory = runResult == WellnessRunResult.PerfectWin || runResult == WellnessRunResult.Win;
+        GameplaySfxManager.Instance?.PlayRunOutcomeSound(isVictory);
         string outcome = isVictory ? "YOU WON" : "YOU LOST";
         CreateText(outcome, 62f, isVictory ? WinOutcomeColor : LossOutcomeColor, new Vector2(0f, 110f), new Vector2(1000f, 110f),
             FontStyles.Bold, TextAlignmentOptions.Center, introContentRoot);
-        CreateButton("NEXT", new Vector2(0f, -50f), isVictory ? ShowObjectiveResults : ShowRating, introContentRoot);
+        CreateButton("NEXT", new Vector2(0f, -50f), isVictory ? ShowObjectiveResults : ContinueFromLossOutcome, introContentRoot);
 
         if (isVictory)
             CreateObjectivesResult(wellnessManager);
@@ -344,6 +345,13 @@ public sealed class RunResultScreen : MonoBehaviour
         fill.color = GetRatingBarColor(score);
         fill.raycastTarget = false;
     }
+    private void ContinueFromLossOutcome()
+    {
+        GameplaySfxManager.Instance?.StopLossOutcomeLoop();
+        ShowRating();
+    }
+
+
 
     private void ShowObjectiveResults()
     {

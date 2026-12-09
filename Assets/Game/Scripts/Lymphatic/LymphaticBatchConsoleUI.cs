@@ -252,16 +252,19 @@ public sealed class LymphaticBatchConsoleUI : MonoBehaviour
         followButtonBackground = followButton.GetComponent<Image>();
         followButtonIcon = followButton.transform.Find("Icon")?.GetComponent<Image>();
         followButton.onClick.AddListener(ToggleFollow);
+        followButton.onClick.AddListener(() => GameplaySfxManager.Instance?.PlayCommandClick());
         AttachHoverTooltip(followButton, "Follow");
         abortButton = CreateActionButton("Abort Target", AbortCommandIconResourcePath, panelRect, 90f, out _);
         abortButtonBackground = abortButton.GetComponent<Image>();
         abortButtonIcon = abortButton.transform.Find("Icon")?.GetComponent<Image>();
         abortButton.onClick.AddListener(AbortSelectedBatch);
+        abortButton.onClick.AddListener(() => GameplaySfxManager.Instance?.PlayCommandClick());
         AttachHoverTooltip(abortButton, "Abort Target");
         destroyButton = CreateActionButton("Destroy Batch", DestroyCommandIconResourcePath, panelRect, 168f, out _);
         destroyButtonBackground = destroyButton.GetComponent<Image>();
         destroyButtonIcon = destroyButton.transform.Find("Icon")?.GetComponent<Image>();
         destroyButton.onClick.AddListener(DestroySelectedBatch);
+        destroyButton.onClick.AddListener(() => GameplaySfxManager.Instance?.PlayCommandClick());
         AttachHoverTooltip(destroyButton, "Destroy Batch");
         BuildNeutrophilVariantPanel(parent);
     }

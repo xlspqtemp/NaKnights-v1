@@ -448,6 +448,7 @@ MonoBehaviour:
     veryRarePathogenWeightPercent: 0
     namedInfectionChance: 20
     barrierDamageMultiplier: 0.5
+    digestiveBarrierDecayPerSecond: 1.2
     innateVariantSpecialistDamageMultiplier: 3
   - difficultyName: Normal
     maxActiveSquads: 2
@@ -472,6 +473,7 @@ MonoBehaviour:
     veryRarePathogenWeightPercent: 0
     namedInfectionChance: 40
     barrierDamageMultiplier: 1
+    digestiveBarrierDecayPerSecond: 1.6
     innateVariantSpecialistDamageMultiplier: 3
   - difficultyName: Medium
     maxActiveSquads: 2
@@ -496,6 +498,7 @@ MonoBehaviour:
     veryRarePathogenWeightPercent: 20
     namedInfectionChance: 50
     barrierDamageMultiplier: 1.5
+    digestiveBarrierDecayPerSecond: 2
     innateVariantSpecialistDamageMultiplier: 3
   - difficultyName: Hard
     maxActiveSquads: 2
@@ -520,6 +523,7 @@ MonoBehaviour:
     veryRarePathogenWeightPercent: 80
     namedInfectionChance: 60
     barrierDamageMultiplier: 2
+    digestiveBarrierDecayPerSecond: 2.4
     innateVariantSpecialistDamageMultiplier: 3
 --- !u!4 &672681963
 Transform:
@@ -1498,6 +1502,7 @@ GameObject:
   - component: {fileID: 1705339928}
   - component: {fileID: 1705339933}
   - component: {fileID: 1705339932}
+  - component: {fileID: 1705339934}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -1621,6 +1626,35 @@ CanvasGroup:
   m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 0
+--- !u!114 &1705339934
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1705339927}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d84f8535daa7a249b87221767ba2a00, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameplaySfxManager
+  pathogenDamageClipOne: {fileID: 0}
+  pathogenDamageClipTwo: {fileID: 0}
+  unitsAttackingClip: {fileID: 0}
+  pendingInfectionsPanelClip: {fileID: 0}
+  hemostasisClip: {fileID: 0}
+  macrophageTrainingClip: {fileID: 0}
+  lymphocyteTrainingClip: {fileID: 0}
+  opsonizationClip: {fileID: 0}
+  digestiveWindingClip: {fileID: 0}
+  respiratoryCoughClip: {fileID: 0}
+  sideIconClickClip: {fileID: 0}
+  closeButtonClickClip: {fileID: 8300000, guid: d54ac5f2cac0aec47a3afb2ae9ea6a96, type: 3}
+  victoryOutcomeClip: {fileID: 0}
+  lossOutcomeClip: {fileID: 0}
+  minimumDistance: 2
+  maximumDistance: 20
+  worldVolume: 0.8
 --- !u!1 &1990149562
 GameObject:
   m_ObjectHideFlags: 0

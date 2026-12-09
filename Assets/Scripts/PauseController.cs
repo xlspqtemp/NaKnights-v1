@@ -26,6 +26,9 @@ public class PauseController : MonoBehaviour
 
     private bool isPaused;
 
+    /// <summary>Gets whether the gameplay pause overlay is currently active.</summary>
+    public bool IsPaused => isPaused;
+
     private void Awake()
     {
         CreatePauseRaycastBlocker();

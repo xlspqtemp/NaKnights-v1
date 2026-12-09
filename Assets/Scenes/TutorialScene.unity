@@ -3078,6 +3078,11 @@ MonoBehaviour:
   opsonizationClip: {fileID: 8300000, guid: 314912058dbd3cb4da1e3b10b7ffd082, type: 3}
   digestiveWindingClip: {fileID: 8300000, guid: 99ae5314c5397de4aaf412ef66d2231a, type: 3}
   respiratoryCoughClip: {fileID: 8300000, guid: 223ab2e31b62dfa4291d439e7b113b56, type: 3}
+  sideIconClickClip: {fileID: 8300000, guid: e160b33b01c4ffc4bb9ed443cabacfb1, type: 3}
+  commandClickClip: {fileID: 8300000, guid: f651f48932a889246aa6bac382b3f9bc, type: 3}
+  closeButtonClickClip: {fileID: 8300000, guid: d54ac5f2cac0aec47a3afb2ae9ea6a96, type: 3}
+  victoryOutcomeClip: {fileID: 8300000, guid: 5222955ffe970024fa0c95434dd06296, type: 3}
+  lossOutcomeClip: {fileID: 8300000, guid: 1da4a591c8dee434cba83ef94c49c992, type: 3}
   minimumDistance: 2
   maximumDistance: 20
   worldVolume: 0.8
@@ -16741,7 +16746,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BarrierHealth
   breachSfx: {fileID: 8300000, guid: 878b15c79cf92d9448b1e7382f91c680, type: 3}
   breachAudioSource: {fileID: 1400702075}
-  CurrentBarrier: 100
+  currentBarrier: 100
 --- !u!1 &1407515462
 GameObject:
   m_ObjectHideFlags: 0
@@ -20518,6 +20523,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialFlowManager
   chapters: []
+  completedStepSfx: {fileID: 0}
   references:
     version: 2
     RefIds: []
@@ -21565,7 +21571,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BarrierHealth
   breachSfx: {fileID: 8300000, guid: 878b15c79cf92d9448b1e7382f91c680, type: 3}
   breachAudioSource: {fileID: 1832997535}
-  CurrentBarrier: 100
+  currentBarrier: 100
 --- !u!20 &1854060992 stripped
 Camera:
   m_CorrespondingSourceObject: {fileID: 5829909678943089893, guid: 61465ffed8038cf4bb1bfed51569b900, type: 3}

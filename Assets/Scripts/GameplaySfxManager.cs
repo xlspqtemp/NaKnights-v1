@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Audio;
+using UnityEngine.UI;
 
 /// <summary>Coordinates distance-aware gameplay sound effects and state-driven audio loops.</summary>
 [DisallowMultipleComponent]
@@ -32,6 +34,13 @@ public sealed class GameplaySfxManager : MonoBehaviour
     [SerializeField] private AudioClip digestiveWindingClip;
     [SerializeField] private AudioClip respiratoryCoughClip;
 
+    [Header("UI Feedback")]
+    [SerializeField] private AudioClip sideIconClickClip;
+    [SerializeField] private AudioClip commandClickClip;
+    [SerializeField] private AudioClip closeButtonClickClip;
+    [SerializeField] private AudioClip victoryOutcomeClip;
+    [SerializeField] private AudioClip lossOutcomeClip;
+
     [Header("3D Audio")]
     [SerializeField, Min(0f)] private float minimumDistance = DefaultMinimumDistance;
     [SerializeField, Min(0.1f)] private float maximumDistance = DefaultMaximumDistance;
@@ -45,10 +54,13 @@ public sealed class GameplaySfxManager : MonoBehaviour
     private readonly List<AudioSource> worldAudioSources = new List<AudioSource>();
     private readonly Dictionary<AudioSource, int> sourceLayerRestrictions = new Dictionary<AudioSource, int>();
     private readonly Dictionary<AudioSource, float> sourceBaseVolumes = new Dictionary<AudioSource, float>();
+    private readonly HashSet<Button> registeredCloseButtons = new HashSet<Button>();
     private AudioSource uiAudioSource;
+    private AudioSource outcomeAudioSource;
     private AudioSource pendingInfectionsAudioSource;
     private AudioSource respiratoryCoughAudioSource;
     private AudioMixerGroup outputMixerGroup;
+    private float nextCloseButtonScanTime;
 
     /// <summary>Gets the active gameplay SFX manager, if one is present in the loaded scene.</summary>
     public static GameplaySfxManager Instance => instance;
@@ -67,10 +79,14 @@ public sealed class GameplaySfxManager : MonoBehaviour
             uiAudioSource = gameObject.AddComponent<AudioSource>();
         uiAudioSource.playOnAwake = false;
         uiAudioSource.loop = false;
-        uiAudioSource.spatialBlend = 0f;
+        outcomeAudioSource = gameObject.AddComponent<AudioSource>();
+        outcomeAudioSource.playOnAwake = false;
+        outcomeAudioSource.loop = false;
+        outcomeAudioSource.spatialBlend = 0f;
         ResolveOutputMixerGroup();
         if (uiAudioSource.outputAudioMixerGroup == null && outputMixerGroup != null)
             uiAudioSource.outputAudioMixerGroup = outputMixerGroup;
+        outcomeAudioSource.outputAudioMixerGroup = outputMixerGroup;
         pendingInfectionsAudioSource = ConfigureWorldSource(gameObject.AddComponent<AudioSource>(),
             pendingInfectionsPanelClip, false, CirculatoryLayerNumber, false);
         respiratoryCoughAudioSource = ConfigureWorldSource(gameObject.AddComponent<AudioSource>(),
@@ -83,6 +99,7 @@ public sealed class GameplaySfxManager : MonoBehaviour
 
     private void Update()
     {
+        RegisterCloseButtonSounds();
         ApplyZoomAwareWorldVolumes();
         if (combatLoops.Count == 0)
             return;
@@ -121,8 +138,104 @@ public sealed class GameplaySfxManager : MonoBehaviour
         foreach (string key in new List<string>(activityLoopSources.Keys))
             StopActivityLoop(key);
 
+        StopLossOutcomeLoop();
+        foreach (Button closeButton in registeredCloseButtons)
+        {
+            if (closeButton != null)
+                closeButton.onClick.RemoveListener(PlayCloseButtonClick);
+        }
+        registeredCloseButtons.Clear();
+
         if (instance == this)
             instance = null;
+    }
+
+    /// <summary>Plays the opening sound for one of the designated gameplay HUD side icons.</summary>
+    public void PlaySideIconClick()
+    {
+        if (sideIconClickClip != null && uiAudioSource != null)
+            uiAudioSource.PlayOneShot(sideIconClickClip);
+    }
+    /// <summary>Plays the command click sound for Follow, Abort Target, and Destroy Batch.</summary>
+    public void PlayCommandClick()
+    {
+        if (commandClickClip != null && uiAudioSource != null)
+            uiAudioSource.PlayOneShot(commandClickClip);
+    }
+
+
+
+    /// <summary>Plays the shared sound used by gameplay close and back buttons.</summary>
+    public void PlayCloseButtonClick()
+    {
+        if (closeButtonClickClip != null && uiAudioSource != null)
+            uiAudioSource.PlayOneShot(closeButtonClickClip);
+    }
+
+    /// <summary>Plays the result sound once for wins or loops the loss sound until dismissed.</summary>
+    public void PlayRunOutcomeSound(bool isVictory)
+    {
+        StopLossOutcomeLoop();
+        if (isVictory)
+        {
+            if (victoryOutcomeClip != null && uiAudioSource != null)
+                uiAudioSource.PlayOneShot(victoryOutcomeClip);
+            return;
+        }
+
+        if (lossOutcomeClip == null || outcomeAudioSource == null)
+            return;
+
+        outcomeAudioSource.clip = lossOutcomeClip;
+        outcomeAudioSource.loop = true;
+        outcomeAudioSource.Play();
+    }
+
+    /// <summary>Stops the looping loss sound when the player advances from the loss screen.</summary>
+    public void StopLossOutcomeLoop()
+    {
+        if (outcomeAudioSource == null)
+            return;
+
+        outcomeAudioSource.Stop();
+        outcomeAudioSource.loop = false;
+        outcomeAudioSource.clip = null;
+    }
+
+    private void RegisterCloseButtonSounds()
+    {
+        if (Time.unscaledTime < nextCloseButtonScanTime)
+            return;
+
+        nextCloseButtonScanTime = Time.unscaledTime + 0.5f;
+        Button[] buttons = FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (Button button in buttons)
+        {
+            if (button == null || registeredCloseButtons.Contains(button) || !IsCloseButton(button))
+                continue;
+
+            ButtonSFX existingButtonSfx = button.GetComponent<ButtonSFX>();
+            if (existingButtonSfx != null && closeButtonClickClip != null)
+                existingButtonSfx.SetClickClip(closeButtonClickClip);
+            else if (existingButtonSfx == null)
+                button.onClick.AddListener(PlayCloseButtonClick);
+            registeredCloseButtons.Add(button);
+        }
+    }
+
+    private static bool IsCloseButton(Button button)
+    {
+        if (button.gameObject.name.IndexOf("close", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            return true;
+
+        TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label == null)
+            return false;
+
+        string labelText = label.text.Trim();
+        return labelText.Equals("CLOSE", System.StringComparison.OrdinalIgnoreCase) ||
+               labelText.Equals("BACK", System.StringComparison.OrdinalIgnoreCase) ||
+               labelText == "X" || labelText == "×";
     }
 
     /// <summary>Starts the pathogen-damage and unit-attack loops at the struck pathogen.</summary>
