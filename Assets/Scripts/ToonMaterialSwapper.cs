@@ -14,12 +14,12 @@ public sealed class ToonMaterialSwapper : MonoBehaviour
     private const int OpaqueRenderQueue = (int)RenderQueue.Geometry;
     private const float OpaqueAlphaThreshold = 0.999f;
     private const float BaseColorStep = 0.6f;
-    private const float BaseShadeFeather = 0.1f;
+    private const float BaseShadeFeather = 0.025f;
     private const float FirstShadeStep = 0.45f;
-    private const float FirstShadeFeather = 0.1f;
+    private const float FirstShadeFeather = 0.025f;
     private const float SecondShadeStep = 0.1f;
-    private const float SecondShadeFeather = 0.1f;
-    private const float OutlineWidth = 1.5f;
+    private const float SecondShadeFeather = 0.025f;
+    private const float OutlineWidth = 4.16f;
     private const float RimLightPower = 0.12f;
     private static readonly Color RimLightColor = new Color(0.12f, 0.62f, 0.76f, 1f);
     private static readonly Color OutlineColor = new Color(0.015f, 0.035f, 0.075f, 1f);
@@ -40,6 +40,8 @@ public sealed class ToonMaterialSwapper : MonoBehaviour
     private readonly List<RendererMaterialSnapshot> rendererSnapshots = new List<RendererMaterialSnapshot>();
     private readonly List<Material> runtimeMaterials = new List<Material>();
     private bool materialsApplied;
+    private bool hasPathogenTint;
+    private Color pathogenBaseColor;
 
     private void Awake()
     {
@@ -97,6 +99,8 @@ public sealed class ToonMaterialSwapper : MonoBehaviour
 
     private void ApplyPathogenTint(Color baseColor)
     {
+        hasPathogenTint = true;
+        pathogenBaseColor = baseColor;
         ApplyToRenderers();
         foreach (Material material in runtimeMaterials)
         {
@@ -148,6 +152,30 @@ public sealed class ToonMaterialSwapper : MonoBehaviour
 
             swapper.ApplyToRenderers(toonShader);
         }
+    }
+
+    /// <summary>Rebuilds the runtime toon materials using the current shading and outline settings.</summary>
+    public void RefreshToonMaterials()
+    {
+        for (int index = rendererSnapshots.Count - 1; index >= 0; index--)
+        {
+            RendererMaterialSnapshot snapshot = rendererSnapshots[index];
+            if (snapshot.renderer != null)
+                snapshot.renderer.sharedMaterials = snapshot.originalMaterials;
+        }
+        rendererSnapshots.Clear();
+
+        for (int index = 0; index < runtimeMaterials.Count; index++)
+        {
+            if (runtimeMaterials[index] != null)
+                Destroy(runtimeMaterials[index]);
+        }
+        runtimeMaterials.Clear();
+        materialsApplied = false;
+
+        ApplyToRenderers();
+        if (hasPathogenTint)
+            ApplyPathogenTint(pathogenBaseColor);
     }
 
     private void ApplyToRenderers()
