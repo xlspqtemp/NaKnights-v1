@@ -1109,7 +1109,9 @@ public sealed class WoundRepairPoint : MonoBehaviour
         if (!isBreached || !isRepairing || repairProgress < 100f)
             return;
 
-        bool completedRepairQte = breachTriggersQte && isRepairing && repairProgress >= 100f;
+        bool completedRepairQte = breachTriggersQte && isWoundQteActive && isRepairing &&
+            !isWaitingForInfectionClear && repairProgress >= 100f &&
+            !string.IsNullOrWhiteSpace(wellnessEventKey);
         GameplaySfxManager.Instance?.StopWoundRepairLoop(this);
         WoundBreachQtePopupUI.HideFor(this);
         isBreached = false;

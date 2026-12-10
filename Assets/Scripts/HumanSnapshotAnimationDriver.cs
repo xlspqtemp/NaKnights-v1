@@ -9,6 +9,15 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
     private const float SleepingModelRollDegrees = -90f;
     private const float FramingPadding = 1.12f;
     private const float FramingSmoothing = 8f;
+    private const string RespiratoryModelScenePath = "/Layers/Respiratory/Layer- Respiratory System";
+    private const float SnapshotLungTargetShoulderWidthRatio = 0.72f;
+    private const float SnapshotLungForwardOffsetRatio = 0.08f;
+    private const float SnapshotLungModelPulseScale = 0.11f;
+    private const float SnapshotLungModelPulseSpeed = 3.2f;
+    private const float WoundMarkerPulseScale = 0.22f;
+    private const float WoundMarkerPulseSpeed = 4f;
+    private static readonly int SnapshotLungBaseColorPropertyId = Shader.PropertyToID("_BaseColor");
+    private static readonly int SnapshotLungColorPropertyId = Shader.PropertyToID("_Color");
     private static readonly int IdleState = Animator.StringToHash("Base Layer.Breathing Idle");
     private static readonly int SleepingState = Animator.StringToHash("Base Layer.Sleeping Idle");
     private static readonly int WakingUpState = Animator.StringToHash("Base Layer.Getting Up");
@@ -33,7 +42,17 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
     private readonly Dictionary<string, WoundHighlight> woundHighlights =
         new Dictionary<string, WoundHighlight>(System.StringComparer.OrdinalIgnoreCase);
     private Material woundHighlightMaterial;
+    private GameObject snapshotLungModel;
+    private Renderer[] snapshotLungRenderers;
+    private MaterialPropertyBlock snapshotLungPropertyBlock;
+    private Vector3 snapshotLungBaseScale = Vector3.one;
+    private Transform snapshotSpineOne;
+    private Transform snapshotSpineTwo;
+    private Transform snapshotLeftShoulder;
+    private Transform snapshotRightShoulder;
     private static readonly Color WoundHighlightColor = new Color(1f, 0.025f, 0.035f, 1f);
+    private static readonly Color LungQtePulseLowColor = new Color(0.04f, 0.35f, 0.48f, 0.38f);
+    private static readonly Color LungQtePulseHighColor = new Color(0.1f, 0.95f, 1f, 0.68f);
 
     private sealed class WoundHighlight
     {
@@ -238,6 +257,17 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
 
     private void UpdateWoundHighlights()
     {
+        float woundPulse = (Mathf.Sin(Time.unscaledTime * WoundMarkerPulseSpeed * Mathf.PI * 2f) + 1f) * 0.5f;
+        float woundPulseScale = Mathf.Lerp(1f - WoundMarkerPulseScale, 1f + WoundMarkerPulseScale, woundPulse);
+        Color woundPulseColor = Color.Lerp(new Color(0.55f, 0.01f, 0.015f, 1f), WoundHighlightColor, woundPulse);
+        if (woundHighlightMaterial != null)
+        {
+            if (woundHighlightMaterial.HasProperty("_BaseColor"))
+                woundHighlightMaterial.SetColor("_BaseColor", woundPulseColor);
+            if (woundHighlightMaterial.HasProperty("_Color"))
+                woundHighlightMaterial.SetColor("_Color", woundPulseColor);
+        }
+
         foreach (WoundHighlight highlight in woundHighlights.Values)
         {
             if (highlight.markerObject != null && highlight.markerObject.activeSelf)
@@ -261,9 +291,117 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
 
             woundPosition -= previewCamera.transform.forward * (highlight.markerRadius * 0.75f);
             highlight.markerObject.transform.position = woundPosition;
-            highlight.markerObject.transform.localScale = Vector3.one * (highlight.markerRadius * 2f);
+            highlight.markerObject.transform.localScale = Vector3.one * (highlight.markerRadius * 2f * woundPulseScale);
             highlight.markerObject.SetActive(true);
         }
+    }
+
+    private void UpdateSnapshotLungQteModel()
+    {
+        if (characterAnimator == null)
+            return;
+
+        bool shouldShowLungs = LungInfectionResponse.HasAnyPendingOrActiveQte;
+        if (snapshotLungModel == null && !shouldShowLungs)
+            return;
+        if (snapshotLungModel == null)
+            BuildSnapshotLungQteModel();
+        if (snapshotLungModel == null)
+            return;
+
+        if (snapshotLungModel.activeSelf != shouldShowLungs)
+            snapshotLungModel.SetActive(shouldShowLungs);
+        if (!shouldShowLungs)
+            return;
+
+        UpdateSnapshotLungPlacement();
+        float pulse = (Mathf.Sin(Time.unscaledTime * SnapshotLungModelPulseSpeed * Mathf.PI * 2f) + 1f) * 0.5f;
+        float scaleMultiplier = 1f + pulse * SnapshotLungModelPulseScale;
+        snapshotLungModel.transform.localScale = snapshotLungBaseScale * scaleMultiplier;
+
+        if (snapshotLungPropertyBlock == null)
+            snapshotLungPropertyBlock = new MaterialPropertyBlock();
+        Color pulseColor = Color.Lerp(LungQtePulseLowColor, LungQtePulseHighColor, pulse);
+        foreach (Renderer lungRenderer in snapshotLungRenderers)
+        {
+            if (lungRenderer == null)
+                continue;
+
+            lungRenderer.GetPropertyBlock(snapshotLungPropertyBlock);
+            snapshotLungPropertyBlock.SetColor(SnapshotLungBaseColorPropertyId, pulseColor);
+            snapshotLungPropertyBlock.SetColor(SnapshotLungColorPropertyId, pulseColor);
+            lungRenderer.SetPropertyBlock(snapshotLungPropertyBlock);
+        }
+    }
+
+    private void BuildSnapshotLungQteModel()
+    {
+        GameObject respiratoryModel = GameObject.Find(RespiratoryModelScenePath);
+        if (respiratoryModel == null)
+        {
+            Debug.LogWarning("Human Snapshot lung QTE model could not find the Respiratory layer model.", this);
+            return;
+        }
+
+        MeshFilter sourceMeshFilter = respiratoryModel.GetComponent<MeshFilter>();
+        MeshRenderer sourceMeshRenderer = respiratoryModel.GetComponent<MeshRenderer>();
+        if (sourceMeshFilter == null || sourceMeshFilter.sharedMesh == null || sourceMeshRenderer == null)
+        {
+            Debug.LogWarning("Human Snapshot lung QTE model requires a respiratory MeshFilter and MeshRenderer.", this);
+            return;
+        }
+
+        Transform[] characterBones = characterAnimator.GetComponentsInChildren<Transform>(true);
+        snapshotSpineOne = FindBone(characterBones, "mixamorig:Spine1");
+        snapshotSpineTwo = FindBone(characterBones, "mixamorig:Spine2");
+        snapshotLeftShoulder = FindBone(characterBones, "mixamorig:LeftShoulder");
+        snapshotRightShoulder = FindBone(characterBones, "mixamorig:RightShoulder");
+
+        snapshotLungModel = new GameObject("Human Snapshot Lung QTE Model", typeof(MeshFilter), typeof(MeshRenderer));
+        snapshotLungModel.layer = characterAnimator.gameObject.layer;
+        snapshotLungModel.transform.SetParent(characterAnimator.transform, false);
+        snapshotLungModel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        snapshotLungModel.transform.localScale = Vector3.one;
+
+        MeshFilter snapshotMeshFilter = snapshotLungModel.GetComponent<MeshFilter>();
+        snapshotMeshFilter.sharedMesh = sourceMeshFilter.sharedMesh;
+        MeshRenderer snapshotMeshRenderer = snapshotLungModel.GetComponent<MeshRenderer>();
+        snapshotMeshRenderer.sharedMaterials = sourceMeshRenderer.sharedMaterials;
+        snapshotMeshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        snapshotMeshRenderer.receiveShadows = false;
+        snapshotMeshRenderer.allowOcclusionWhenDynamic = false;
+
+        float shoulderWidth = snapshotLeftShoulder != null && snapshotRightShoulder != null
+            ? Vector3.Distance(snapshotLeftShoulder.position, snapshotRightShoulder.position)
+            : sourceMeshFilter.sharedMesh.bounds.size.x;
+        float requestedWorldWidth = Mathf.Max(0.01f, shoulderWidth * SnapshotLungTargetShoulderWidthRatio);
+        float meshWidth = Mathf.Max(0.001f, sourceMeshFilter.sharedMesh.bounds.size.x);
+        float parentWorldScale = Mathf.Max(0.001f, characterAnimator.transform.lossyScale.x);
+        snapshotLungBaseScale = Vector3.one * (requestedWorldWidth / (meshWidth * parentWorldScale));
+        snapshotLungRenderers = new Renderer[] { snapshotMeshRenderer };
+        UpdateSnapshotLungPlacement();
+        snapshotLungModel.SetActive(false);
+    }
+
+    private void UpdateSnapshotLungPlacement()
+    {
+        if (snapshotLungModel == null || characterAnimator == null)
+            return;
+
+        Transform chestBone = snapshotSpineTwo != null ? snapshotSpineTwo : snapshotSpineOne;
+        if (chestBone == null)
+            return;
+
+        Vector3 chestCenter = snapshotSpineOne != null && snapshotSpineTwo != null
+            ? Vector3.Lerp(snapshotSpineOne.position, snapshotSpineTwo.position, 0.55f)
+            : chestBone.position;
+        Vector3 towardPreviewCamera = previewCamera != null
+            ? (previewCamera.transform.position - chestCenter).normalized
+            : characterAnimator.transform.forward;
+        snapshotLungModel.transform.position = chestCenter + towardPreviewCamera *
+            (snapshotLungBaseScale.x * characterAnimator.transform.lossyScale.x *
+                SnapshotLungForwardOffsetRatio / SnapshotLungTargetShoulderWidthRatio);
+        snapshotLungModel.transform.rotation = characterAnimator.transform.rotation * Quaternion.Euler(90f, 0f, 0f);
     }
 
     private void OnDestroy()
@@ -274,6 +412,10 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
                 Destroy(highlight.markerObject);
         }
         woundHighlights.Clear();
+
+        if (snapshotLungModel != null)
+            Destroy(snapshotLungModel);
+        snapshotLungRenderers = null;
 
         if (woundHighlightMaterial != null)
             Destroy(woundHighlightMaterial);
@@ -313,6 +455,7 @@ public sealed class HumanSnapshotAnimationDriver : MonoBehaviour
             characterTransform.rotation = characterBaseWorldRotation;
         }
 
+        UpdateSnapshotLungQteModel();
         UpdateWoundHighlights();
 
         Bounds combinedBounds = default;

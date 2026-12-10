@@ -13,6 +13,25 @@ public sealed class LungInfectionResponse : MonoBehaviour
     /// <summary>Notifies listeners when a lung repair response starts or stops.</summary>
     public static event Action<LungInfectionResponse, bool> RepairQTEStateChanged;
 
+    /// <summary>Gets whether any enabled lung currently has a pending repair QTE or active repair.</summary>
+    public static bool HasAnyPendingOrActiveQte
+    {
+        get
+        {
+            for (int index = ActiveResponses.Count - 1; index >= 0; index--)
+            {
+                LungInfectionResponse response = ActiveResponses[index];
+                if (response != null && response.isActiveAndEnabled &&
+                    (response.HasPendingQte || response.IsResponseInProgress))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>Gets whether this response currently has an associated event QTE.</summary>
     public bool HasPendingQte => pendingWellnessEventKeys.Count > 0;
 
