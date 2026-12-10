@@ -351,6 +351,11 @@ public sealed class InfectionSpawner : MonoBehaviour
     private TextMeshProUGUI containmentDetailsTitleLabel;
     private TextMeshProUGUI containmentDetailsDaysLabel;
     private Image[] containmentDetailsSegments;
+    private InfectionMarker selectedWaveProgressMarker;
+    private GameObject waveProgressOverlayObject;
+    private TextMeshProUGUI waveProgressTitleLabel;
+    private TextMeshProUGUI waveProgressInfectionLabel;
+    private Image[] waveProgressSegments;
     private Sprite resolvedResearchNotificationIcon;
     private GameObject[] idleSquad;
     private readonly List<DispatchedWbcSquad> dispatchedWbcSquads = new List<DispatchedWbcSquad>();
@@ -1736,6 +1741,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         HandleSquadPromptCancellation();
         bool containedDendriticClicked = HandleContainedDendriticClick(antigenIconClicked);
         HandleMapClick(antigenIconClicked || containedDendriticClicked);
+        UpdatePathogenWaveProgressOverlay();
         EnsurePendingInfectionsPanelSubscription();
     }
 
@@ -2310,10 +2316,27 @@ public sealed class InfectionSpawner : MonoBehaviour
 
         if (TryGetInfectionTargetAtScreenPosition(Input.mousePosition, out InfectionMarker infectionTarget))
         {
+            bool selectingDeploymentTarget = HasPendingDeploymentTargetSelection();
             if (IsContainedViralInfection(infectionTarget))
             {
+                selectedWaveProgressMarker = null;
                 TryOpenContainmentResearchPanel(infectionTarget);
                 return;
+            }
+
+            if (selectingDeploymentTarget)
+            {
+                selectedWaveProgressMarker = null;
+                if (waveProgressOverlayObject != null)
+                    waveProgressOverlayObject.SetActive(false);
+            }
+            else if (IsWaveBasedInfection(infectionTarget) && infectionTarget.waveIndicatorUnlocked)
+            {
+                selectedWaveProgressMarker = infectionTarget;
+            }
+            else
+            {
+                selectedWaveProgressMarker = null;
             }
 
             OnInfectionMapIconClicked?.Invoke(infectionTarget);
@@ -6419,6 +6442,201 @@ public sealed class InfectionSpawner : MonoBehaviour
         marker.waveIndicatorLabel.textWrappingMode = TextWrappingModes.NoWrap;
         marker.waveIndicatorLabel.raycastTarget = false;
         UpdatePathogenWaveIndicator(marker);
+    }
+
+    public bool TryOpenPathogenWaveProgress(InfectionMarker marker)
+    {
+        if (marker == null || marker.isRemoving || !activeInfectionMarkers.Contains(marker) ||
+            !IsWaveBasedInfectionInCombat(marker) || HasPendingDeploymentTargetSelection())
+        {
+            return false;
+        }
+
+        selectedWaveProgressMarker = marker;
+        EnsurePathogenWaveProgressOverlay();
+        if (waveProgressOverlayObject == null)
+            return false;
+
+        UpdatePathogenWaveProgressOverlay();
+        return waveProgressOverlayObject.activeSelf;
+    }
+
+    private bool IsWaveBasedInfectionInCombat(InfectionMarker marker)
+    {
+        if (!IsWaveBasedInfection(marker) || marker.isRemoving)
+            return false;
+
+        foreach (DispatchedWbcSquad squad in dispatchedWbcSquads)
+        {
+            if (squad != null && squad.infectionTarget == marker && squad.combatStarted &&
+                marker.waveIndicatorUnlocked)
+            {
+                return true;
+            }
+        }
+
+        if (lymphaticBatchSpawner == null)
+            lymphaticBatchSpawner = FindFirstObjectByType<LymphaticBatchSpawner>();
+        if (lymphaticBatchSpawner == null)
+            return false;
+
+        lymphaticBatchSpawner.GetBatches(activeLymphaticBatches);
+        foreach (LymphaticBatchGroup batch in activeLymphaticBatches)
+        {
+            if (batch != null && batch.TargetInfection == marker &&
+                batch.Status == LymphaticBatchGroup.BatchStatus.Working)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void EnsurePathogenWaveProgressOverlay()
+    {
+        if (waveProgressOverlayObject != null)
+            return;
+
+        waveProgressOverlayObject = new GameObject("Pathogen Wave Progress Overlay",
+            typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        Canvas overlayCanvas = waveProgressOverlayObject.GetComponent<Canvas>();
+        overlayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        overlayCanvas.overrideSorting = true;
+        overlayCanvas.sortingOrder = 119;
+
+        CanvasScaler scaler = waveProgressOverlayObject.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        GameObject frameObject = new GameObject("Pathogen Wave Progress Frame",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        frameObject.transform.SetParent(waveProgressOverlayObject.transform, false);
+        RectTransform frameRect = frameObject.GetComponent<RectTransform>();
+        frameRect.anchorMin = new Vector2(0.5f, 0.5f);
+        frameRect.anchorMax = new Vector2(0.5f, 0.5f);
+        frameRect.pivot = new Vector2(0.5f, 0.5f);
+        frameRect.anchoredPosition = Vector2.zero;
+        frameRect.sizeDelta = new Vector2(520f, 176f);
+        Image frameImage = frameObject.GetComponent<Image>();
+        frameImage.color = ContainmentProgressFillColor;
+        frameImage.raycastTarget = true;
+
+        GameObject panelObject = new GameObject("Pathogen Wave Progress Panel",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        panelObject.transform.SetParent(frameObject.transform, false);
+        RectTransform panelRect = panelObject.GetComponent<RectTransform>();
+        panelRect.anchorMin = Vector2.zero;
+        panelRect.anchorMax = Vector2.one;
+        panelRect.offsetMin = new Vector2(2f, 2f);
+        panelRect.offsetMax = new Vector2(-2f, -2f);
+        Image panelImage = panelObject.GetComponent<Image>();
+        panelImage.color = new Color(0.018f, 0.035f, 0.055f, 0.97f);
+        panelImage.raycastTarget = true;
+
+        waveProgressTitleLabel = CreateContainmentOverlayText("Wave Progress Title", panelObject.transform,
+            new Vector2(0f, -15f), new Vector2(440f, 38f), 22f, ContainmentProgressFillColor,
+            TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+        waveProgressInfectionLabel = CreateContainmentOverlayText("Wave Progress Infection Name", panelObject.transform,
+            new Vector2(0f, -57f), new Vector2(470f, 24f), 16f, Color.white,
+            TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+
+        waveProgressSegments = new Image[ContainmentProgressSegmentCount];
+        float segmentWidth = (ContainmentProgressBarWidth -
+            ContainmentProgressBarGap * (ContainmentProgressSegmentCount - 1)) / ContainmentProgressSegmentCount;
+        for (int index = 0; index < ContainmentProgressSegmentCount; index++)
+        {
+            GameObject segmentObject = new GameObject("Pathogen Wave Segment " + (index + 1),
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            segmentObject.transform.SetParent(panelObject.transform, false);
+            RectTransform segmentRect = segmentObject.GetComponent<RectTransform>();
+            segmentRect.anchorMin = new Vector2(0f, 1f);
+            segmentRect.anchorMax = new Vector2(0f, 1f);
+            segmentRect.pivot = new Vector2(0f, 1f);
+            segmentRect.anchoredPosition = new Vector2(
+                ContainmentDetailsBarInset + index * (segmentWidth + ContainmentProgressBarGap), -92f);
+            segmentRect.sizeDelta = new Vector2(segmentWidth, ContainmentProgressBarHeight);
+            Image segmentImage = segmentObject.GetComponent<Image>();
+            segmentImage.color = ContainmentProgressUnlitColor;
+            segmentImage.raycastTarget = false;
+            waveProgressSegments[index] = segmentImage;
+        }
+
+        GameObject closeButtonObject = new GameObject("Close Pathogen Wave Progress",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        closeButtonObject.transform.SetParent(panelObject.transform, false);
+        RectTransform closeButtonRect = closeButtonObject.GetComponent<RectTransform>();
+        closeButtonRect.anchorMin = Vector2.one;
+        closeButtonRect.anchorMax = Vector2.one;
+        closeButtonRect.pivot = Vector2.one;
+        closeButtonRect.anchoredPosition = new Vector2(-10f, -10f);
+        closeButtonRect.sizeDelta = new Vector2(28f, 28f);
+        Image closeButtonImage = closeButtonObject.GetComponent<Image>();
+        closeButtonImage.color = new Color(0f, 0.85f, 1f, 0.16f);
+        Button closeButton = closeButtonObject.GetComponent<Button>();
+        closeButton.targetGraphic = closeButtonImage;
+        closeButton.onClick.AddListener(ClosePathogenWaveProgressOverlay);
+        CreateContainmentOverlayText("Close Label", closeButtonObject.transform, Vector2.zero,
+            new Vector2(28f, 28f), 17f, ContainmentProgressFillColor, TextAlignmentOptions.Center,
+            Vector2.zero, Vector2.zero, "X");
+
+        waveProgressOverlayObject.SetActive(false);
+    }
+
+    private void UpdatePathogenWaveProgressOverlay()
+    {
+        if (HasPendingDeploymentTargetSelection())
+        {
+            selectedWaveProgressMarker = null;
+            if (waveProgressOverlayObject != null)
+                waveProgressOverlayObject.SetActive(false);
+            return;
+        }
+
+        InfectionMarker marker = selectedWaveProgressMarker;
+        if (marker == null || marker.isRemoving || !activeInfectionMarkers.Contains(marker) ||
+            !IsWaveBasedInfectionInCombat(marker))
+        {
+            selectedWaveProgressMarker = null;
+            if (waveProgressOverlayObject != null)
+                waveProgressOverlayObject.SetActive(false);
+            return;
+        }
+
+        EnsurePathogenWaveProgressOverlay();
+        if (waveProgressOverlayObject == null)
+            return;
+
+        int completedWaveCount = marker.allWavesCleared
+            ? NonViralPathogenWaveSizes.Length
+            : Mathf.Clamp(marker.currentWaveNumber - 1, 0, NonViralPathogenWaveSizes.Length);
+        int remainingWaveCount = NonViralPathogenWaveSizes.Length - completedWaveCount;
+        waveProgressTitleLabel.text = marker.allWavesCleared
+            ? "ALL WAVES CLEARED"
+            : "WAVES REMAINING: " + remainingWaveCount;
+        waveProgressInfectionLabel.text = marker.infection.displayName.ToUpperInvariant() +
+            (marker.allWavesCleared ? "  |  COMPLETE" : "  |  WAVE " + marker.currentWaveNumber +
+                " / " + NonViralPathogenWaveSizes.Length);
+        for (int index = 0; index < waveProgressSegments.Length; index++)
+        {
+            if (waveProgressSegments[index] != null)
+            {
+                waveProgressSegments[index].color = index < completedWaveCount
+                    ? ContainmentProgressFillColor
+                    : ContainmentProgressUnlitColor;
+            }
+        }
+
+        if (!waveProgressOverlayObject.activeSelf)
+            waveProgressOverlayObject.SetActive(true);
+    }
+
+    private void ClosePathogenWaveProgressOverlay()
+    {
+        selectedWaveProgressMarker = null;
+        if (waveProgressOverlayObject != null)
+            waveProgressOverlayObject.SetActive(false);
     }
 
     private void UpdatePathogenWaveIndicators()

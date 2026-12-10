@@ -57,7 +57,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
     private const string WindAssistRootObjectName = "DigestiveBarrierWindAssist";
     private const string WindButtonObjectName = "WindHoldButton";
     private const string WindButtonLabelObjectName = "WindButtonLabel";
-    private const string WindLockedTooltipObjectName = "WindLockedTooltip";
     private const string WindProgressTrackObjectName = "WindProgressTrack";
     private const string WindProgressFillObjectName = "WindProgressFill";
     private const string WindSweetSpotBandObjectName = "WindSweetSpotBand";
@@ -133,14 +132,12 @@ public sealed class DigestiveSystemController : MonoBehaviour
     private Image windProgressImage;
     private Image windSweetSpotImage;
     private TextMeshProUGUI windButtonLabel;
-    private TextMeshProUGUI windLockedTooltip;
     private AudioSource barrierWarningAudioSource;
     private bool barrierWarningTunePaused;
     private bool windPointerHeld;
     private bool suppressVomitClickAfterWind;
     private float windPointerHeldDuration;
     private float breachGraceRemaining = -1f;
-    private readonly HashSet<LungInfectionResponse> activeRespiratoryRepairs = new HashSet<LungInfectionResponse>();
     private TextMeshProUGUI eatLabel;
     private TextMeshProUGUI vomitLabel;
     private TextMeshProUGUI vomitSleepingLabel;
@@ -178,7 +175,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
     {
         RoutineSystem.OnRoutineActivityChanged += HandleRoutineActivityChanged;
         RandomEventSystem.OnRandomEventTriggered += HandleRandomEventTriggered;
-        LungInfectionResponse.RepairQTEStateChanged += HandleRespiratoryRepairQteStateChanged;
     }
 
     private void Start()
@@ -240,7 +236,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
         if (dayCounter == null)
             Debug.LogError("DigestiveSystemController could not find the DayCounterUI.", this);
 
-        RefreshActiveRespiratoryRepairs();
         RefreshButtonStates();
         RefreshWindAssistUI();
     }
@@ -468,7 +463,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
         windLabelRect.sizeDelta = new Vector2(WindButtonSize - 14f, 28f);
         windLabelRect.anchoredPosition = new Vector2(0f, -42f);
         windButtonLabel.fontSize = 10f;
-        windLockedTooltip = CreateWindLockedTooltip(rootRect);
 
         if (barrierWarningTune != null)
         {
@@ -560,19 +554,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
         return label;
     }
 
-    private TextMeshProUGUI CreateWindLockedTooltip(RectTransform parent)
-    {
-        TextMeshProUGUI tooltip = CreateWindAssistLabel(WindLockedTooltipObjectName, parent);
-        RectTransform tooltipRect = tooltip.rectTransform;
-        tooltipRect.anchoredPosition = new Vector2(0f, WindAssistRootSize * 0.5f + 14f);
-        tooltipRect.sizeDelta = new Vector2(300f, 36f);
-        tooltip.fontSize = 14f;
-        tooltip.color = new Color(1f, 0.84f, 0.35f, 1f);
-        tooltip.text = "Finish the lung repair first";
-        tooltip.gameObject.SetActive(false);
-        return tooltip;
-    }
-
     private static ColorBlock CreateWindAssistButtonColors()
     {
         return new ColorBlock
@@ -596,12 +577,9 @@ public sealed class DigestiveSystemController : MonoBehaviour
 
     private void HandleWindPointerDown(BaseEventData eventData)
     {
-        if (activeRespiratoryRepairs.Count == 0)
-        {
-            windPointerHeld = true;
-            windPointerHeldDuration = 0f;
-            suppressVomitClickAfterWind = false;
-        }
+        windPointerHeld = true;
+        windPointerHeldDuration = 0f;
+        suppressVomitClickAfterWind = false;
     }
 
     private void HandleWindPointerReleased(BaseEventData eventData)
@@ -691,11 +669,10 @@ public sealed class DigestiveSystemController : MonoBehaviour
             return;
         }
 
-        bool respiratoryRepairActive = activeRespiratoryRepairs.Count > 0;
         if (windPointerHeld)
             windPointerHeldDuration += Mathf.Max(0f, gameplayDelta);
         bool windRequested = windPointerHeld || (windKey != KeyCode.None && Input.GetKey(windKey));
-        bool isRestoringBarrier = gameplayDelta > 0f && windRequested && !respiratoryRepairActive &&
+        bool isRestoringBarrier = gameplayDelta > 0f && windRequested &&
             barrierHealth.CurrentBarrier < BarrierMaximum;
         GameplaySfxManager.Instance?.SetDigestiveWindLoop(isRestoringBarrier, transform);
         if (gameplayDelta <= 0f)
@@ -756,26 +733,17 @@ public sealed class DigestiveSystemController : MonoBehaviour
     {
         float barrierValue = barrierHealth != null ? Mathf.Clamp(barrierHealth.CurrentBarrier, 0f, BarrierMaximum) : BarrierMaximum;
         float barrierPercent = barrierValue / BarrierMaximum * 100f;
-        bool respiratoryRepairActive = activeRespiratoryRepairs.Count > 0;
-        bool locked = respiratoryRepairActive;
-
-        if (windProgressImage != null)
-            windProgressImage.fillAmount = barrierValue / BarrierMaximum;
-        if (windSweetSpotImage != null)
-            windSweetSpotImage.enabled = enableSweetSpotBand;
         if (windButton != null)
-            windButton.interactable = !locked;
+            windButton.interactable = true;
         if (windButtonBackground != null)
-            windButtonBackground.color = locked ? WindButtonLockedColor : WindButtonNormalColor;
+            windButtonBackground.color = WindButtonNormalColor;
         if (windButtonLabel != null)
         {
-            windButtonLabel.text = locked ? "LOCKED" : Application.isMobilePlatform
+            windButtonLabel.text = Application.isMobilePlatform
                 ? "TAP + HOLD"
                 : $"CLICK + HOLD\n{windKey.ToString().ToUpperInvariant()}";
-            windButtonLabel.color = locked ? new Color(0.76f, 0.78f, 0.82f, 1f) : Color.white;
+            windButtonLabel.color = Color.white;
         }
-        if (windLockedTooltip != null)
-            windLockedTooltip.gameObject.SetActive(locked);
 
         LayerSelectionHUD.SetDigestiveBarrierWarning(barrierPercent);
         RefreshBarrierWarningTune(barrierPercent);
@@ -813,35 +781,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
         else if (!barrierWarningAudioSource.isPlaying)
         {
             barrierWarningAudioSource.Play();
-        }
-    }
-
-    private void HandleRespiratoryRepairQteStateChanged(LungInfectionResponse response, bool isActive)
-    {
-        if (response == null)
-            return;
-
-        if (isActive)
-        {
-            activeRespiratoryRepairs.Add(response);
-            windPointerHeld = false;
-        }
-        else
-        {
-            activeRespiratoryRepairs.Remove(response);
-        }
-
-        RefreshWindAssistUI();
-    }
-
-    private void RefreshActiveRespiratoryRepairs()
-    {
-        activeRespiratoryRepairs.Clear();
-        LungInfectionResponse[] responses = FindObjectsByType<LungInfectionResponse>(FindObjectsSortMode.None);
-        for (int index = 0; index < responses.Length; index++)
-        {
-            if (responses[index] != null && responses[index].IsResponseInProgress)
-                activeRespiratoryRepairs.Add(responses[index]);
         }
     }
 
@@ -1218,7 +1157,6 @@ public sealed class DigestiveSystemController : MonoBehaviour
     {
         RoutineSystem.OnRoutineActivityChanged -= HandleRoutineActivityChanged;
         RandomEventSystem.OnRandomEventTriggered -= HandleRandomEventTriggered;
-        LungInfectionResponse.RepairQTEStateChanged -= HandleRespiratoryRepairQteStateChanged;
         windPointerHeld = false;
         if (barrierWarningAudioSource != null && barrierWarningAudioSource.isPlaying)
             barrierWarningAudioSource.Stop();

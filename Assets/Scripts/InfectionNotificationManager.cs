@@ -628,6 +628,13 @@ public sealed class InfectionNotificationManager : MonoBehaviour
         if (infectionSpawner.TryOpenContainmentResearchPanel(nearestNotification.marker))
             return;
 
+        if (infectionSpawner.TryOpenPathogenWaveProgress(nearestNotification.marker))
+        {
+            if (infectionIntelPopup != null && infectionIntelPopup.IsOpen)
+                infectionIntelPopup.Close();
+            return;
+        }
+
         EnsureIntelPopup();
         infectionIntelPopup.Show(nearestNotification.marker, infectionSpawner);
         CodexProgress.RecordExtracellularPathogenIntelOpened(nearestNotification.marker);
