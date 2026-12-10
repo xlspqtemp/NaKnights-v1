@@ -173,6 +173,7 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
             colorMultiplier = 1f,
             fadeDuration = 0.12f
         };
+        TutorialHudIconStyle.Apply(button);
         button.onClick.AddListener(ToggleObjectivesPanel);
         button.onClick.AddListener(() => GameplaySfxManager.Instance?.PlaySideIconClick());
         CreateObjectiveCountBadge(buttonObject.transform);

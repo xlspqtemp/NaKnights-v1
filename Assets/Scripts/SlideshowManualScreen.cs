@@ -141,7 +141,7 @@ public static class SlideshowManualScreen
         }
 
         GameplayHintButtonIndicator hintButtonIndicator = entryObject.AddComponent<GameplayHintButtonIndicator>();
-        hintButtonIndicator.Initialize(hintLabel, hoverTooltip, canvasRect, entryRect);
+        hintButtonIndicator.Initialize(entryButton, hintLabel, hoverTooltip, canvasRect, entryRect);
         entryButton.onClick.AddListener(() => LayerSelectionHUD.CycleGameplayHint());
     }
 
@@ -594,7 +594,9 @@ public sealed class GameplayHintButtonIndicator : MonoBehaviour
 {
     private static readonly Color VisibleHintColor = new Color(0.12f, 0.82f, 0.84f, 1f);
     private static readonly Color HiddenHintColor = new Color(0.55f, 0.72f, 0.76f, 1f);
+    private static readonly Color DisabledHintColor = new Color(0.42f, 0.46f, 0.48f, 1f);
 
+    private Button hintButton;
     private TextMeshProUGUI hintLabel;
     private HudHoverTooltip hoverTooltip;
     private RectTransform canvasRect;
@@ -611,31 +613,40 @@ public sealed class GameplayHintButtonIndicator : MonoBehaviour
     }
 
     /// <summary>Connects the visual state to the button label and hover tooltip.</summary>
-    internal void Initialize(TextMeshProUGUI label, HudHoverTooltip tooltip,
+    internal void Initialize(Button button, TextMeshProUGUI label, HudHoverTooltip tooltip,
         RectTransform tooltipCanvas, RectTransform tooltipButton)
     {
+        hintButton = button;
         hintLabel = label;
         hoverTooltip = tooltip;
         canvasRect = tooltipCanvas;
         buttonRect = tooltipButton;
+        if (hintButton != null)
+        {
+            ColorBlock colors = hintButton.colors;
+            colors.disabledColor = Color.clear;
+            hintButton.colors = colors;
+        }
         Refresh();
     }
 
     private void Refresh()
     {
         bool hintsAllowed = GameplayHints.AreHintsAllowed;
-        if (gameObject.activeSelf != hintsAllowed)
-            gameObject.SetActive(hintsAllowed);
-        if (!hintsAllowed)
-            return;
+        if (hintButton != null)
+            hintButton.interactable = hintsAllowed;
 
         bool hintVisible = GameplayHints.IsVisible;
         if (hintLabel != null)
-            hintLabel.color = hintVisible ? VisibleHintColor : HiddenHintColor;
+            hintLabel.color = !hintsAllowed
+                ? DisabledHintColor
+                : hintVisible ? VisibleHintColor : HiddenHintColor;
         if (hoverTooltip != null && canvasRect != null && buttonRect != null)
         {
-            hoverTooltip.Initialize(canvasRect, buttonRect,
-                hintVisible ? "Hide this hint; the next hint is queued" : "Show the next gameplay hint");
+            string tooltipText = !hintsAllowed
+                ? "Hints are unavailable on Hard difficulty"
+                : hintVisible ? "Hide this hint; the next hint is queued" : "Show the next gameplay hint";
+            hoverTooltip.Initialize(canvasRect, buttonRect, tooltipText);
         }
     }
 }

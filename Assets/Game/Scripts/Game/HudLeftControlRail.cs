@@ -171,6 +171,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
         snapshotIconButton = CreateIconButton(SnapshotButtonObjectName, SnapshotIconResourcePath, ToggleSnapshot);
         consoleIconButton = CreateIconButton(ConsoleButtonObjectName, ConsoleIconResourcePath, ToggleConsole);
         codexIconButton = CreateIconButton(CodexIconObjectName, CodexIconResourcePath, OpenCodex);
+        TutorialHudIconStyle.Apply(codexIconButton);
         codexScreen = hudCanvas.GetComponent<CodexScreenUI>();
         if (codexScreen == null)
             codexScreen = hudCanvas.gameObject.AddComponent<CodexScreenUI>();
@@ -856,7 +857,7 @@ public sealed class HudLeftControlRail : MonoBehaviour
             consoleRect.anchorMin = Vector2.zero;
             consoleRect.anchorMax = Vector2.zero;
             consoleRect.pivot = Vector2.zero;
-            consoleRect.anchoredPosition = new Vector2(bounds.width * 0.059f, bounds.height * 0.257f);
+            consoleRect.anchoredPosition = new Vector2(bounds.width * 0.074f, bounds.height * 0.257f);
             consoleRect.sizeDelta = new Vector2(consoleWidth, consoleHeight);
             consoleRect.localScale = Vector3.one;
         }
@@ -1250,6 +1251,27 @@ internal sealed class HudHoverTooltip : MonoBehaviour, IPointerEnterHandler, IPo
     {
         if (tooltipRect != null)
             Destroy(tooltipRect.gameObject);
+    }
+}
+
+internal static class TutorialHudIconStyle
+{
+    private static readonly Color TutorialNormalColor = new Color(0.48f, 0.52f, 0.54f, 1f);
+    private static readonly Color TutorialHighlightedColor = new Color(0.62f, 0.66f, 0.68f, 1f);
+    private static readonly Color TutorialPressedColor = new Color(0.38f, 0.42f, 0.44f, 1f);
+
+    /// <summary>Applies a muted tutorial tint without disabling the HUD button.</summary>
+    internal static void Apply(Button button)
+    {
+        if (button == null || !TutorialConfig.IsTutorialModeActive)
+            return;
+
+        ColorBlock colors = button.colors;
+        colors.normalColor = TutorialNormalColor;
+        colors.highlightedColor = TutorialHighlightedColor;
+        colors.pressedColor = TutorialPressedColor;
+        colors.selectedColor = TutorialNormalColor;
+        button.colors = colors;
     }
 }
 
