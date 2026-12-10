@@ -13,6 +13,7 @@ public sealed class TutorialFlowWaitForInfectionClearedStep : TutorialFlowStep, 
     [NonSerialized] private TutorialFlowRuntime tutorialFlowRuntime;
     [NonSerialized] private TutorialFlowStepMessageOverlay messageOverlay;
     [NonSerialized] private float nextPollTime;
+    [NonSerialized] private bool infectionWasCleared;
 
     /// <summary>Creates an empty infection-clear wait step for Unity serialization.</summary>
     public TutorialFlowWaitForInfectionClearedStep()
@@ -34,9 +35,12 @@ public sealed class TutorialFlowWaitForInfectionClearedStep : TutorialFlowStep, 
 
     protected override void OnEnter()
     {
+        infectionWasCleared = false;
         infectionSpawner = UnityEngine.Object.FindFirstObjectByType<InfectionSpawner>();
         tutorialFlowRuntime = UnityEngine.Object.FindFirstObjectByType<TutorialFlowRuntime>();
         tutorialFlowRuntime?.Register(this);
+        if (infectionSpawner != null)
+            infectionSpawner.OnInfectionCleared += HandleInfectionCleared;
         messageOverlay = UnityEngine.Object.FindFirstObjectByType<TutorialFlowStepMessageOverlay>();
         if (messageOverlay != null)
             messageOverlay.ShowMessage(messageText);
@@ -58,15 +62,27 @@ public sealed class TutorialFlowWaitForInfectionClearedStep : TutorialFlowStep, 
         InfectionSpawner.InfectionMarker marker = infectionMarkerGetter != null
             ? infectionMarkerGetter()
             : null;
-        if (marker != null && marker.allWavesCleared && infectionSpawner != null &&
+        if (infectionWasCleared || marker != null && marker.allWavesCleared && infectionSpawner != null &&
             !infectionSpawner.IsInfectionActive(marker))
         {
             Complete();
         }
     }
 
+    private void HandleInfectionCleared(InfectionSpawner.InfectionMarker clearedMarker)
+    {
+        if (clearedMarker == null || infectionMarkerGetter == null ||
+            !ReferenceEquals(clearedMarker, infectionMarkerGetter()))
+            return;
+
+        infectionWasCleared = true;
+        Complete();
+    }
+
     protected override void OnExit()
     {
+        if (infectionSpawner != null)
+            infectionSpawner.OnInfectionCleared -= HandleInfectionCleared;
         tutorialFlowRuntime?.Unregister(this);
         if (messageOverlay != null)
             messageOverlay.ClearMessage();
@@ -75,5 +91,6 @@ public sealed class TutorialFlowWaitForInfectionClearedStep : TutorialFlowStep, 
         tutorialFlowRuntime = null;
         messageOverlay = null;
         nextPollTime = 0f;
+        infectionWasCleared = false;
     }
 }

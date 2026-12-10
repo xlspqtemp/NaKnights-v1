@@ -243,6 +243,7 @@ public sealed class TutorialFlowManager : MonoBehaviour
         stepWaitingForAdvance = null;
         advanceAtUnscaledTime = 0f;
         tutorialFinished = true;
+        GameplaySfxManager.Instance?.SuppressCombatAudio();
         ExitCurrentStep();
         PlayerPrefs.SetInt(TutorialCompletedPreferenceKey, 1);
         PlayerPrefs.Save();

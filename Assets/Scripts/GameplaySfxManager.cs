@@ -61,6 +61,7 @@ public sealed class GameplaySfxManager : MonoBehaviour
     private AudioSource respiratoryCoughAudioSource;
     private AudioMixerGroup outputMixerGroup;
     private float nextCloseButtonScanTime;
+    private bool combatAudioSuppressed;
 
     /// <summary>Gets the active gameplay SFX manager, if one is present in the loaded scene.</summary>
     public static GameplaySfxManager Instance => instance;
@@ -238,10 +239,19 @@ public sealed class GameplaySfxManager : MonoBehaviour
                labelText == "X" || labelText == "×";
     }
 
+    /// <summary>Stops current combat loops and blocks new combat loops during a scene transition.</summary>
+    public void SuppressCombatAudio()
+    {
+        combatAudioSuppressed = true;
+        foreach (InfectionSpawner.InfectionMarker marker in new List<InfectionSpawner.InfectionMarker>(combatLoops.Keys))
+            StopCombatLoops(marker);
+    }
+
     /// <summary>Starts the pathogen-damage and unit-attack loops at the struck pathogen.</summary>
     public void StartCombatLoops(InfectionSpawner.InfectionMarker marker, GameObject attacker, GameObject pathogen)
     {
-        if (marker == null || attacker == null || pathogen == null || marker.isContained || marker.isRemoving || marker.resolutionPending)
+        if (combatAudioSuppressed || marker == null || attacker == null || pathogen == null ||
+            marker.isContained || marker.isRemoving || marker.resolutionPending)
             return;
 
         if (combatLoops.TryGetValue(marker, out CombatLoopState existingState) && existingState.emitter != null)
