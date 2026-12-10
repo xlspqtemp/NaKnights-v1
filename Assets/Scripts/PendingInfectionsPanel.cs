@@ -33,12 +33,18 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
     private const string GameplaySceneName = "Game";
     private const string FontResourcePath = "BankGothicMediumSDF";
     private const string WhiteSwatchResourcePath = "HUDWhiteSwatch";
-    private const string CollapsedPreferenceKey = "pendingPanelCollapsed";
+    private const string SidePanelTextureResourcePath = "UI/Multipurpose side panel";
+    private const string ExpandedPreferenceKey = "pendingPanelExpanded";
     private const string SortPreferenceKey = "pendingPanelSortMode";
+    private const string SidePanelToggleObjectName = "Pending Infections Side Panel Toggle";
     private const float PanelWidth = 360f;
     private const float PanelHeight = 320f;
     private const float PanelRightInset = 18f;
     private const float PanelTopOffset = 92f;
+    private const float SidePanelTabWidth = 52f;
+    private const float SidePanelTabHeight = 148f;
+    private const float SidePanelTabScale = 1.8345f;
+    private const float SidePanelOpenEdgeGap = 8f;
     private const float PanelSlideDuration = 0.25f;
     private const float PanelHiddenOffset = PanelWidth + PanelRightInset;
     private const float HeaderHeight = 40f;
@@ -68,12 +74,12 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
     private static readonly Color SortMenuColor = new Color(0.012f, 0.028f, 0.04f, 0.99f);
     private static readonly Color SortOptionColor = new Color(0.035f, 0.09f, 0.13f, 1f);
     private static readonly Color SortSelectedColor = new Color(0.035f, 0.3f, 0.33f, 1f);
+    private static Sprite sidePanelToggleSprite;
 
     [SerializeField] private GameObject rowPrefab;
     [SerializeField] private TMP_FontAsset panelFont;
     [SerializeField] private Sprite whiteSwatchSprite;
     [SerializeField] private Color failedColor = new Color(0.95f, 0.2f, 0.18f, 0.98f);
-    [SerializeField] private bool startCollapsed = false;
 
     /// <summary>Raised when a live infection row is clicked, even if camera focus is currently blocked.</summary>
     public event System.Action<InfectionSpawner.InfectionMarker> OnRowClickedPublic;
@@ -105,8 +111,9 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
     private RectTransform contentRect;
     private Canvas rootCanvas;
     private CanvasGroup layerVisibilityGroup;
-    private Button collapseButton;
-    private TextMeshProUGUI collapseButtonLabel;
+    private Button sidePanelToggleButton;
+    private RectTransform sidePanelToggleRect;
+    private Image sidePanelToggleImage;
     private Button sortButton;
     private TextMeshProUGUI sortButtonLabel;
     private GameObject sortMenuObject;
@@ -146,7 +153,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
 
     private void Awake()
     {
-        isCollapsed = PlayerPrefs.GetInt(CollapsedPreferenceKey, startCollapsed ? 1 : 0) != 0;
+        isCollapsed = PlayerPrefs.GetInt(ExpandedPreferenceKey, 0) == 0;
         sortMode = (InfectionSortMode)Mathf.Clamp(PlayerPrefs.GetInt(SortPreferenceKey, (int)InfectionSortMode.Newest),
             (int)InfectionSortMode.Newest, (int)InfectionSortMode.Category);
         ResolveResources();
@@ -220,9 +227,11 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
 
         SyncRows();
         UpdateRows(GameplaySpeed.DeltaTime);
+        if (panelSlideCoroutine == null)
+            UpdateSidePanelTogglePosition();
     }
 
-    /// <summary>Shows the pending-infection panel only while the circulatory layer is active.</summary>
+    /// <summary>Updates layer visibility while allowing the side tab to open the list on demand.</summary>
     public void SetLayerVisible(bool isVisible)
     {
         isLayerVisible = isVisible;
@@ -231,7 +240,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         if (layerVisibilityGroup == null)
             return;
 
-        bool shouldBeVisible = isLayerVisible || tutorialPresentationActive;
+        bool shouldBeVisible = isLayerVisible || tutorialPresentationActive || !isCollapsed;
         layerVisibilityGroup.alpha = shouldBeVisible ? 1f : 0f;
         layerVisibilityGroup.interactable = shouldBeVisible;
         layerVisibilityGroup.blocksRaycasts = shouldBeVisible;
@@ -261,7 +270,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         ApplyPanelCollapsedState();
         if (layerVisibilityGroup != null)
         {
-            bool shouldBeVisible = isLayerVisible || tutorialPresentationActive;
+            bool shouldBeVisible = isLayerVisible || tutorialPresentationActive || !isCollapsed;
             layerVisibilityGroup.alpha = shouldBeVisible ? 1f : 0f;
             layerVisibilityGroup.interactable = shouldBeVisible;
             layerVisibilityGroup.blocksRaycasts = shouldBeVisible;
@@ -592,6 +601,16 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
             panelFont = Resources.Load<TMP_FontAsset>(FontResourcePath);
         if (whiteSwatchSprite == null)
             whiteSwatchSprite = Resources.Load<Sprite>(WhiteSwatchResourcePath);
+        if (sidePanelToggleSprite == null)
+        {
+            Texture2D sidePanelTexture = Resources.Load<Texture2D>(SidePanelTextureResourcePath);
+            if (sidePanelTexture != null)
+            {
+                sidePanelToggleSprite = Sprite.Create(sidePanelTexture,
+                    new Rect(0f, 0f, sidePanelTexture.width, sidePanelTexture.height),
+                    new Vector2(0.5f, 0.5f), 100f);
+            }
+        }
     }
 
     private bool TryBuildPanel()
@@ -651,9 +670,9 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         layerVisibilityGroup = panelObject.GetComponent<CanvasGroup>();
         if (layerVisibilityGroup == null)
             layerVisibilityGroup = panelObject.AddComponent<CanvasGroup>();
-        layerVisibilityGroup.alpha = isLayerVisible ? 1f : 0f;
-        layerVisibilityGroup.interactable = isLayerVisible;
-        layerVisibilityGroup.blocksRaycasts = isLayerVisible;
+        layerVisibilityGroup.alpha = isLayerVisible || tutorialPresentationActive || !isCollapsed ? 1f : 0f;
+        layerVisibilityGroup.interactable = isLayerVisible || tutorialPresentationActive || !isCollapsed;
+        layerVisibilityGroup.blocksRaycasts = isLayerVisible || tutorialPresentationActive || !isCollapsed;
 
         GameObject panelBodyObject = CreateUiObject("Pending Infections Panel Body", panelContainerRect);
         panelRect = panelBodyObject.GetComponent<RectTransform>();
@@ -678,33 +697,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         header.rectTransform.anchorMax = new Vector2(1f, 1f);
         header.rectTransform.pivot = new Vector2(0.5f, 1f);
         header.rectTransform.anchoredPosition = new Vector2(0f, -8f);
-        header.rectTransform.sizeDelta = new Vector2(-60f, HeaderHeight - 8f);
-
-        GameObject toggleObject = CreateUiObject("Pending Infections Toggle", panelContainerRect);
-        RectTransform toggleRect = toggleObject.GetComponent<RectTransform>();
-        toggleRect.anchorMin = Vector2.one;
-        toggleRect.anchorMax = Vector2.one;
-        toggleRect.pivot = Vector2.one;
-        toggleRect.anchoredPosition = new Vector2(-10f, -8f);
-        toggleRect.sizeDelta = new Vector2(30f, 28f);
-        Image toggleImage = toggleObject.GetComponent<Image>();
-        toggleImage.sprite = whiteSwatchSprite;
-        toggleImage.color = new Color(0.035f, 0.09f, 0.13f, 0.98f);
-        toggleImage.raycastTarget = true;
-        Outline toggleOutline = toggleObject.AddComponent<Outline>();
-        toggleOutline.effectColor = AccentColor;
-        toggleOutline.effectDistance = new Vector2(1f, -1f);
-        toggleOutline.useGraphicAlpha = true;
-        collapseButton = toggleObject.AddComponent<Button>();
-        collapseButton.targetGraphic = toggleImage;
-        collapseButton.transition = Selectable.Transition.None;
-        collapseButton.onClick.AddListener(TogglePanelCollapsed);
-        collapseButtonLabel = CreateText("Pending Infections Toggle Glyph", toggleObject.transform, "▼", 15f,
-            FontStyles.Bold, AccentColor, TextAlignmentOptions.Center);
-        collapseButtonLabel.rectTransform.anchorMin = Vector2.zero;
-        collapseButtonLabel.rectTransform.anchorMax = Vector2.one;
-        collapseButtonLabel.rectTransform.offsetMin = Vector2.zero;
-        collapseButtonLabel.rectTransform.offsetMax = Vector2.zero;
+        header.rectTransform.sizeDelta = new Vector2(-20f, HeaderHeight - 8f);
 
         GameObject accentObject = CreateUiObject("Header Accent", panelRect);
         RectTransform accentRect = accentObject.GetComponent<RectTransform>();
@@ -737,7 +730,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         emptyStateLabel.rectTransform.offsetMax = Vector2.zero;
         emptyStateLabel.gameObject.SetActive(true);
         CreateSortControls(panelRect);
-
+        CreateSidePanelToggle();
         ApplyPanelCollapsedState();
 
         return true;
@@ -752,6 +745,8 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         sortControlRect.pivot = new Vector2(0.5f, 1f);
         sortControlRect.anchoredPosition = new Vector2(0f, -HeaderHeight - 4f);
         sortControlRect.sizeDelta = new Vector2(-20f, SortControlHeight - 4f);
+
+
 
         Image sortControlImage = sortControlObject.GetComponent<Image>();
         sortControlImage.sprite = whiteSwatchSprite;
@@ -823,6 +818,73 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         sortMenuObject.SetActive(false);
     }
 
+    private void CreateSidePanelToggle()
+    {
+        if (rootCanvas == null)
+            return;
+
+        Transform existingToggle = rootCanvas.transform.Find(SidePanelToggleObjectName);
+        if (existingToggle != null)
+            Destroy(existingToggle.gameObject);
+
+        GameObject toggleObject = new GameObject(SidePanelToggleObjectName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        toggleObject.transform.SetParent(rootCanvas.transform, false);
+        sidePanelToggleRect = toggleObject.GetComponent<RectTransform>();
+        sidePanelToggleRect.anchorMin = new Vector2(1f, 0.5f);
+        sidePanelToggleRect.anchorMax = new Vector2(1f, 0.5f);
+        sidePanelToggleRect.pivot = new Vector2(1f, 0.5f);
+        sidePanelToggleRect.sizeDelta = new Vector2(SidePanelTabWidth, SidePanelTabHeight);
+
+        sidePanelToggleImage = toggleObject.GetComponent<Image>();
+        sidePanelToggleImage.sprite = sidePanelToggleSprite;
+        sidePanelToggleImage.color = Color.white;
+        sidePanelToggleImage.preserveAspect = true;
+        sidePanelToggleImage.raycastTarget = true;
+        if (sidePanelToggleImage.sprite == null)
+            Debug.LogWarning("Pending infections side panel texture was not found: " + SidePanelTextureResourcePath);
+
+        sidePanelToggleButton = toggleObject.GetComponent<Button>();
+        sidePanelToggleButton.targetGraphic = sidePanelToggleImage;
+        sidePanelToggleButton.transition = Selectable.Transition.None;
+        sidePanelToggleButton.onClick.AddListener(TogglePanelCollapsed);
+        toggleObject.transform.SetAsLastSibling();
+        UpdateSidePanelToggleVisual();
+    }
+
+    private float GetSidePanelToggleTargetX(bool collapsed)
+    {
+        float panelLeftEdge = -PanelRightInset - PanelWidth;
+        float scaledTabWidth = SidePanelTabWidth * SidePanelTabScale;
+        return collapsed
+            ? -PanelRightInset
+            : panelLeftEdge - SidePanelOpenEdgeGap - scaledTabWidth;
+    }
+
+    private void UpdateSidePanelTogglePosition()
+    {
+        if (sidePanelToggleRect == null || rootCanvas == null)
+            return;
+
+        RectTransform canvasRect = rootCanvas.transform as RectTransform;
+        if (canvasRect == null)
+            return;
+
+        float centerY = canvasRect.rect.height * 0.5f - PanelTopOffset - PanelHeight * 0.5f;
+        sidePanelToggleRect.anchoredPosition = new Vector2(
+            GetSidePanelToggleTargetX(isCollapsed), centerY);
+    }
+
+    private void UpdateSidePanelToggleVisual()
+    {
+        if (sidePanelToggleRect == null)
+            return;
+
+        float tabScale = SidePanelTabScale * (isCollapsed ? 1f : -1f);
+        sidePanelToggleRect.localScale = new Vector3(tabScale, SidePanelTabScale, 1f);
+        UpdateSidePanelTogglePosition();
+    }
+
     private void ToggleSortMenu()
     {
         if (sortMenuObject != null)
@@ -874,12 +936,18 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
     {
         GameplaySfxManager.Instance?.PlayPendingInfectionsPanelClick();
         isCollapsed = !isCollapsed;
-        if (collapseButtonLabel != null)
-            collapseButtonLabel.text = isCollapsed ? "▶" : "▼";
+        UpdateSidePanelToggleVisual();
+        if (layerVisibilityGroup != null)
+        {
+            bool shouldBeVisible = isLayerVisible || tutorialPresentationActive || !isCollapsed;
+            layerVisibilityGroup.alpha = shouldBeVisible ? 1f : 0f;
+            layerVisibilityGroup.interactable = shouldBeVisible;
+            layerVisibilityGroup.blocksRaycasts = shouldBeVisible;
+        }
         if (panelSlideCoroutine != null)
             StopCoroutine(panelSlideCoroutine);
         panelSlideCoroutine = StartCoroutine(AnimatePanelSlide(isCollapsed ? PanelHiddenOffset : 0f));
-        PlayerPrefs.SetInt(CollapsedPreferenceKey, isCollapsed ? 1 : 0);
+        PlayerPrefs.SetInt(ExpandedPreferenceKey, isCollapsed ? 0 : 1);
         PlayerPrefs.Save();
         SyncRows();
     }
@@ -888,8 +956,7 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
     {
         if (panelRect != null)
             panelRect.anchoredPosition = new Vector2(isCollapsed ? PanelHiddenOffset : 0f, 0f);
-        if (collapseButtonLabel != null)
-            collapseButtonLabel.text = isCollapsed ? "▶" : "▼";
+        UpdateSidePanelToggleVisual();
     }
 
     private IEnumerator AnimatePanelSlide(float targetX)
@@ -898,6 +965,8 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
             yield break;
 
         float startX = panelRect.anchoredPosition.x;
+        float startTabX = sidePanelToggleRect != null ? sidePanelToggleRect.anchoredPosition.x : 0f;
+        float targetTabX = GetSidePanelToggleTargetX(isCollapsed);
         float elapsed = 0f;
         while (elapsed < PanelSlideDuration)
         {
@@ -907,12 +976,19 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
             Vector2 position = panelRect.anchoredPosition;
             position.x = Mathf.Lerp(startX, targetX, easedProgress);
             panelRect.anchoredPosition = position;
+            if (sidePanelToggleRect != null)
+            {
+                Vector2 tabPosition = sidePanelToggleRect.anchoredPosition;
+                tabPosition.x = Mathf.Lerp(startTabX, targetTabX, easedProgress);
+                sidePanelToggleRect.anchoredPosition = tabPosition;
+            }
             yield return null;
         }
 
         Vector2 finalPosition = panelRect.anchoredPosition;
         finalPosition.x = targetX;
         panelRect.anchoredPosition = finalPosition;
+        UpdateSidePanelTogglePosition();
         panelSlideCoroutine = null;
     }
 
