@@ -43,6 +43,8 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
         }
 
         yield return null;
+        while (TutorialSceneTransitionFade.IsBriefingActive)
+            yield return null;
 
         infectionSpawner = FindFirstObjectByType<InfectionSpawner>();
         if (infectionSpawner == null)
@@ -105,12 +107,6 @@ public sealed class TutorialFlowLayerTestChapter : MonoBehaviour
 
         TutorialFlowChapter chapter = new TutorialFlowChapter(ChapterName, new List<TutorialFlowStep>
         {
-            new TutorialFlowMessageStep(
-                "Welcome, player! This is your first day of\n" +
-                "training. Let's get you briefed on the basics.\n" +
-                "In this tutorial, you'll learn to train, deploy,\n" +
-                "and keep the body healthy.",
-                TutorialFlowMessagePosition.Center),
             new TutorialFlowWaitStep(navigationInstruction, navigationCondition),
             new TutorialFlowWaitForInfectionClickStep(
                 "Click the infection icon to inspect the pathogen.",

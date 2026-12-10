@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>Runs ordered TutorialFlow chapters and steps.</summary>
 public sealed class TutorialFlowManager : MonoBehaviour
 {
-    private const string GameSceneName = "Game";
     private const string TutorialCompletedPreferenceKey = "tutorialCompleted";
     private const string TutorialStepCompleteAudioResourcePath = "SFX/TutorialStepComplete";
     private const float CompletionFeedbackDuration = 0.6f;
@@ -250,7 +248,6 @@ public sealed class TutorialFlowManager : MonoBehaviour
         PlayerPrefs.Save();
         LeaderboardManager.CompleteTutorialForActiveSession();
         OnTutorialFinished?.Invoke();
-        TutorialFlowStepMessageOverlay.QueueGameOpeningMessage();
-        SceneManager.LoadScene(GameSceneName);
+        TutorialSceneTransitionFade.PlayClosingSceneAndLoadGame();
     }
 }
