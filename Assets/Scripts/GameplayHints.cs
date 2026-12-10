@@ -6,7 +6,11 @@ public static class GameplayHints
 {
     public static event Action StateChanged;
 
+    private const int HardDifficultyIndex = 3;
     private static readonly Dictionary<int, int> NextHintIndexesByLayer = new Dictionary<int, int>();
+
+    /// <summary>Gets whether contextual hints are allowed for the active difficulty.</summary>
+    public static bool AreHintsAllowed => DifficultySettings.ActiveRunDifficultyIndex != HardDifficultyIndex;
 
     /// <summary>Gets whether a single contextual hint is currently displayed.</summary>
     public static bool IsVisible { get; private set; }
@@ -26,6 +30,16 @@ public static class GameplayHints
     /// <returns>True when a hint is visible after the toggle.</returns>
     public static bool Cycle(int layerNumber, int hintCount)
     {
+        if (!AreHintsAllowed)
+        {
+            if (IsVisible)
+            {
+                IsVisible = false;
+                StateChanged?.Invoke();
+            }
+            return false;
+        }
+
         if (IsVisible)
         {
             int visibleLayerHintCount = layerNumber == VisibleLayer ? hintCount : 0;

@@ -623,6 +623,12 @@ public sealed class GameplayHintButtonIndicator : MonoBehaviour
 
     private void Refresh()
     {
+        bool hintsAllowed = GameplayHints.AreHintsAllowed;
+        if (gameObject.activeSelf != hintsAllowed)
+            gameObject.SetActive(hintsAllowed);
+        if (!hintsAllowed)
+            return;
+
         bool hintVisible = GameplayHints.IsVisible;
         if (hintLabel != null)
             hintLabel.color = hintVisible ? VisibleHintColor : HiddenHintColor;

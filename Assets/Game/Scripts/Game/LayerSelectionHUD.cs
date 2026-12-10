@@ -702,7 +702,7 @@ internal static class LayerSelectionHUD
         if (gameplayHintPanel == null || gameplayHintLabel == null || gameplayHintIcon == null)
             return;
 
-        if (!GameplayHints.IsVisible || GameplayHints.VisibleLayer != selectedLayer)
+        if (!GameplayHints.AreHintsAllowed || !GameplayHints.IsVisible || GameplayHints.VisibleLayer != selectedLayer)
         {
             gameplayHintPanel.SetActive(false);
             return;

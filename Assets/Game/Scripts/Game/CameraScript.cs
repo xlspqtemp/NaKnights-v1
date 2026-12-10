@@ -990,7 +990,11 @@ public class CameraScript : MonoBehaviour
     {
         ResolvePendingInfectionsPanelController();
         if (pendingInfectionsPanelController != null)
+        {
             pendingInfectionsPanelController.SetLayerVisible(selectedLayer == 2 && !layerHudVisibilityDeferred);
+            pendingInfectionsPanelController.SetSidePanelToggleAvailable(
+                (selectedLayer == 1 || selectedLayer == 2) && !layerHudVisibilityDeferred);
+        }
     }
 
     private void SetPendingInfectionsPanelVisible(bool isVisible)

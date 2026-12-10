@@ -385,7 +385,7 @@ public class MainMenuController : MonoBehaviour
 
         difficultySeverityText = CreateDifficultyInfoLabel(panel.transform, "DifficultySeverity", "",
             29, TextColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0f, -83f), new Vector2(780f, 100f));
+            new Vector2(0f, -101f), new Vector2(780f, 140f));
         difficultySeverityText.textWrappingMode = TextWrappingModes.Normal;
         difficultySeverityText.overflowMode = TextOverflowModes.Ellipsis;
         difficultySeverityText.richText = true;
@@ -607,7 +607,17 @@ public class MainMenuController : MonoBehaviour
             _ => ColorizeSeverity("MODERATE", ModerateSeverityColor) + " TO " + ColorizeSeverity("SEVERE", SevereSeverityColor)
         };
 
-        return "-" + severityRange + "\nPATHOGENS";
+        return "-" + severityRange + "\nPATHOGENS\n" + GetDifficultyCallout(optionIndex);
+    }
+
+    private static string GetDifficultyCallout(int optionIndex)
+    {
+        return optionIndex switch
+        {
+            0 => "- FOR BEGINNERS",
+            1 => "- BALANCED GAMEPLAY",
+            _ => "- NO HINTS"
+        };
     }
 
     private static string ColorizeSeverity(string label, Color color)

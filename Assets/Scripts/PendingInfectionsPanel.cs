@@ -246,6 +246,13 @@ public sealed class PendingInfectionsPanel : MonoBehaviour
         layerVisibilityGroup.blocksRaycasts = shouldBeVisible;
     }
 
+    /// <summary>Shows the side-panel tab only on layers where it can be used.</summary>
+    public void SetSidePanelToggleAvailable(bool isAvailable)
+    {
+        if (sidePanelToggleRect != null && sidePanelToggleRect.gameObject.activeSelf != isAvailable)
+            sidePanelToggleRect.gameObject.SetActive(isAvailable);
+    }
+
 
     /// <summary>Temporarily reveals and expands this panel for its tutorial step without changing the saved user preference.</summary>
     public void SetTutorialPresentation(bool enabled)
