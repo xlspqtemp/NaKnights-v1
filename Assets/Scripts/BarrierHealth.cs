@@ -5,8 +5,11 @@ using UnityEngine.Serialization;
 public sealed class BarrierHealth : MonoBehaviour
 {
     private const float MaximumBarrier = 100f;
+    private const float DebugBarrierAdjustment = 10f;
     private const string DigestiveOrdersContainerPath = "/Event Handlers/HUDCanvas/DigestiveOrdersContainer";
     private const string RespiratoryOrdersContainerPath = "/Event Handlers/HUDCanvas/RespiratoryOrdersContainer";
+
+    private static int lastDebugBarrierShortcutFrame = -1;
 
     public AudioClip breachSfx;
     [SerializeField] private AudioSource breachAudioSource;
@@ -62,6 +65,43 @@ public sealed class BarrierHealth : MonoBehaviour
     {
         RefreshBreachState();
         RefreshBreachAudio();
+        HandleDebugBarrierShortcuts();
+    }
+
+    private void HandleDebugBarrierShortcuts()
+    {
+        if (lastDebugBarrierShortcutFrame == Time.frameCount)
+            return;
+        lastDebugBarrierShortcutFrame = Time.frameCount;
+
+        bool controlHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+        if (!controlHeld)
+            return;
+
+        bool decreasePressed = Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus);
+        bool shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        bool increasePressed = (shiftHeld && Input.GetKeyDown(KeyCode.Equals)) || Input.GetKeyDown(KeyCode.KeypadPlus);
+        if (!decreasePressed && !increasePressed)
+            return;
+
+        float adjustment = decreasePressed ? -DebugBarrierAdjustment : DebugBarrierAdjustment;
+        BarrierHealth[] activeBarriers = FindObjectsByType<BarrierHealth>(FindObjectsSortMode.None);
+        foreach (BarrierHealth barrier in activeBarriers)
+            barrier.AdjustBarrier(adjustment);
+    }
+
+    private void AdjustBarrier(float amount)
+    {
+        float previousBarrier = CurrentBarrier;
+        CurrentBarrier = Mathf.Clamp(CurrentBarrier + amount, 0f, MaximumBarrier);
+        float appliedChange = CurrentBarrier - previousBarrier;
+
+        if (appliedChange < 0f)
+            OnBarrierDamaged?.Invoke(-appliedChange);
+        else if (appliedChange > 0f)
+            OnBarrierRestored?.Invoke(appliedChange);
+
+        RefreshBreachState();
     }
 
     private void OnDisable()
