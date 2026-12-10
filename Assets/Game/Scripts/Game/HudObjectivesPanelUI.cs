@@ -440,7 +440,7 @@ public sealed class HudObjectivesPanelUI : MonoBehaviour
 
     private void ToggleObjectivesPanel()
     {
-        if (objectivesPanelRect == null)
+        if (TutorialConfig.IsTutorialModeActive || objectivesPanelRect == null)
             return;
 
         bool shouldOpen = !objectivesPanelRect.gameObject.activeSelf;

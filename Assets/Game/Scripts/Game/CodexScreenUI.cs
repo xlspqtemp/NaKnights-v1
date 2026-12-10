@@ -641,6 +641,8 @@ public sealed class CodexScreenUI : MonoBehaviour
     /// <summary>Opens the Codex on its landing view and blocks input to the HUD beneath it.</summary>
     public void Open()
     {
+        if (TutorialConfig.IsTutorialModeActive)
+            return;
         if (rootObject == null)
             Initialize(canvasRect);
         if (rootObject == null || rootObject.activeSelf || transitionInProgress)

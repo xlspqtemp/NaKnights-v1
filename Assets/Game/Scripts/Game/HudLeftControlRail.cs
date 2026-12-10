@@ -1260,7 +1260,7 @@ internal static class TutorialHudIconStyle
     private static readonly Color TutorialHighlightedColor = new Color(0.62f, 0.66f, 0.68f, 1f);
     private static readonly Color TutorialPressedColor = new Color(0.38f, 0.42f, 0.44f, 1f);
 
-    /// <summary>Applies a muted tutorial tint without disabling the HUD button.</summary>
+    /// <summary>Applies a muted, non-interactable state to a HUD button during tutorial mode.</summary>
     internal static void Apply(Button button)
     {
         if (button == null || !TutorialConfig.IsTutorialModeActive)
@@ -1271,7 +1271,9 @@ internal static class TutorialHudIconStyle
         colors.highlightedColor = TutorialHighlightedColor;
         colors.pressedColor = TutorialPressedColor;
         colors.selectedColor = TutorialNormalColor;
+        colors.disabledColor = TutorialNormalColor;
         button.colors = colors;
+        button.interactable = false;
     }
 }
 

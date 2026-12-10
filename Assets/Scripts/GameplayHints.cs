@@ -9,8 +9,10 @@ public static class GameplayHints
     private const int HardDifficultyIndex = 3;
     private static readonly Dictionary<int, int> NextHintIndexesByLayer = new Dictionary<int, int>();
 
-    /// <summary>Gets whether contextual hints are allowed for the active difficulty.</summary>
-    public static bool AreHintsAllowed => DifficultySettings.ActiveRunDifficultyIndex != HardDifficultyIndex;
+    /// <summary>Gets whether contextual hints are allowed for the active difficulty and scene.</summary>
+    public static bool AreHintsAllowed =>
+        DifficultySettings.ActiveRunDifficultyIndex != HardDifficultyIndex &&
+        !TutorialConfig.IsTutorialModeActive;
 
     /// <summary>Gets whether a single contextual hint is currently displayed.</summary>
     public static bool IsVisible { get; private set; }
