@@ -22,6 +22,8 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
     private const float PageJumpTopOffset = 10f;
     private const float ScreenshotPadding = 0f;
     private const string FontResourcePath = "BankGothicMediumSDF";
+    private const string TaggingMechanicDescription = "Deploy a B cell onto a pathogen to mark it as tagged. Once tagged, the pathogen becomes much easier for phagocytes like neutrophils and macrophages to destroy. This mirrors opsonization, where antibodies coat a pathogen so phagocytes can recognize and engulf it.";
+    private const string ViralContainmentDescription = "Viruses can't be damaged by regular units, so the infection is only contained rather than destroyed. Only a Killer T cell trained for that specific virus can eliminate it. This reflects how cytotoxic T cells recognize their matching antigen on infected cells and destroy them.";
 
     private static readonly Color HeaderColor = new Color(0.015f, 0.43f, 0.22f, 0.98f);
     private static readonly Color PanelColor = new Color(0.002f, 0.025f, 0.032f, 0.96f);
@@ -50,6 +52,8 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
             "Open the Lymphatic layer and use the Training Console to prepare a cell batch. Select a cell type and confirm its training options. Some specialized cells require a pathogen choice or an unlocked antigen. When the training timer finishes, the batch is ready to deploy."),
         new GameplayTopic("DEPLOYING", "Gameplay screenshots/Deployment",
             "Switch to the Circulatory layer and select a completed batch. Choose a compatible infection target to mobilize the cells. The game checks whether the selected unit can respond to that pathogen, so an incompatible target cannot be dispatched."),
+        new GameplayTopic("TAGGING MECHANIC", "Gameplay screenshots/Tagging", TaggingMechanicDescription),
+        new GameplayTopic("VIRAL CONTAINMENT", "Gameplay screenshots/Containment", ViralContainmentDescription),
         new GameplayTopic("MAINTAINING BARRIERS", "Gameplay screenshots/Maintaining barriers",
             "Keep the Respiratory and Digestive barriers from reaching zero. Respond to respiratory threats with Cough, and wind the Digestive barrier with its on-screen control or Space. Incoming events can damage a barrier; act before it is breached."),
         new GameplayTopic("HUMAN SNAPSHOT", "Gameplay screenshots/Human snapshot",
@@ -124,6 +128,9 @@ public sealed class CodexGameplayPageUI : MonoBehaviour
 
     private void CreateScreenshot(GameplayTopic topic, RectTransform panelRect, float panelWidth, float panelHeight)
     {
+        if (string.IsNullOrWhiteSpace(topic.ScreenshotResourcePath))
+            return;
+
         Texture2D screenshot = Resources.Load<Texture2D>(topic.ScreenshotResourcePath);
         if (screenshot == null)
         {
