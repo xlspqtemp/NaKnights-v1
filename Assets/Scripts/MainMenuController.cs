@@ -90,6 +90,8 @@ public class MainMenuController : MonoBehaviour
     private TextMeshProUGUI descriptionText;
     private TextMeshProUGUI difficultyOverviewText;
     private TextMeshProUGUI difficultySeverityText;
+    private Button startGameButton;
+    private bool showingHardUnlockRequirements;
     private Image selectedDifficultyIcon;
     private ScrollRect difficultyInfoScrollRect;
     private TMP_FontAsset difficultyInfoFont;
@@ -235,9 +237,10 @@ public class MainMenuController : MonoBehaviour
 
         CreateDifficultySelector(difficultyPanel.transform);
 
-        Button startButton = CreateButton(difficultyPanel.transform, "StartGameButton", "START", ButtonWidth,
+        startGameButton = CreateButton(difficultyPanel.transform, "StartGameButton", "START", ButtonWidth,
             ButtonHeight, new Vector2(StartButtonX, StartButtonY), StartGame);
-        ApplyActionButtonStyle(startButton, StartActionColor);
+        ApplyActionButtonStyle(startGameButton, StartActionColor);
+        RefreshDifficultyOptionStates();
         Button backButton = CreateButton(difficultyPanel.transform, "DifficultyBackButton", "BACK", ButtonWidth,
             ButtonHeight, new Vector2(BackButtonX, StartButtonY), ReturnToMainMenu);
         ApplyActionButtonStyle(backButton, BackActionColor);
@@ -289,7 +292,7 @@ public class MainMenuController : MonoBehaviour
             Vector2 position = new Vector2(-475f, 128f - index * 128f);
             Button button = CreateButton(parent, "DifficultyOption" + DifficultyNames[index] + "Button",
                 DifficultyNames[index], DifficultyOptionWidth, DifficultyOptionHeight, position,
-                () => SetSelectedDifficulty(VisibleDifficultyPresetIndices[optionIndex]));
+                () => HandleDifficultyOptionClicked(VisibleDifficultyPresetIndices[optionIndex]));
             HideDifficultyOptionExtraText(button);
 
             Image difficultyIcon = CreateImage(button.transform, "DifficultyIcon", Color.white,
@@ -487,22 +490,49 @@ public class MainMenuController : MonoBehaviour
     }
 
 
-    private void SetSelectedDifficulty(int difficultyPresetIndex)
+    private void HandleDifficultyOptionClicked(int difficultyPresetIndex)
     {
-        int optionIndex = GetDifficultyOptionIndex(difficultyPresetIndex);
-        if (difficultyOptionButtons == null || optionIndex < 0 ||
+        if (difficultyPresetIndex == HardDifficultyPresetIndex &&
             !DifficultySettings.IsDifficultyUnlocked(difficultyPresetIndex))
         {
+            showingHardUnlockRequirements = true;
+            RefreshDifficultyOptionStates();
+            RefreshDifficultyInfoPanel();
             return;
         }
 
+        SetSelectedDifficulty(difficultyPresetIndex);
+    }
+
+    private void SetSelectedDifficulty(int difficultyPresetIndex)
+    {
+        int optionIndex = GetDifficultyOptionIndex(difficultyPresetIndex);
+        if (difficultyOptionButtons == null || optionIndex < 0)
+            return;
+        if (!DifficultySettings.IsDifficultyUnlocked(difficultyPresetIndex))
+        {
+            HandleDifficultyOptionClicked(difficultyPresetIndex);
+            return;
+        }
+
+        showingHardUnlockRequirements = false;
         selectedDifficultyIndex = difficultyPresetIndex;
         DifficultySettings.ConfigureStats(difficultyStats);
         DifficultySettings.SaveSelectedDifficulty(selectedDifficultyIndex);
+        RefreshDifficultyOptionStates();
+        RefreshDifficultyInfoPanel();
+    }
+
+    private void RefreshDifficultyOptionStates()
+    {
+        if (difficultyOptionButtons == null)
+            return;
+
         for (int index = 0; index < difficultyOptionButtons.Length; index++)
         {
             int visiblePresetIndex = VisibleDifficultyPresetIndices[index];
-            bool isSelected = visiblePresetIndex == selectedDifficultyIndex;
+            bool isSelected = visiblePresetIndex == selectedDifficultyIndex ||
+                (showingHardUnlockRequirements && visiblePresetIndex == HardDifficultyPresetIndex);
             bool isUnlocked = DifficultySettings.IsDifficultyUnlocked(visiblePresetIndex);
             difficultyOptionBackgrounds[index].color = isUnlocked
                 ? isSelected ? SelectedDifficultyColor : ButtonColor
@@ -514,18 +544,34 @@ public class MainMenuController : MonoBehaviour
                 iconColor.a = isUnlocked ? (isSelected ? 1f : 0.78f) : 0.38f;
                 difficultyOptionIcons[index].color = iconColor;
             }
-            difficultyOptionButtons[index].interactable = isUnlocked;
+            difficultyOptionButtons[index].interactable = isUnlocked ||
+                visiblePresetIndex == HardDifficultyPresetIndex;
             if (difficultyOptionLockLabels[index] != null)
                 difficultyOptionLockLabels[index].gameObject.SetActive(!isUnlocked);
         }
 
-        RefreshDifficultyInfoPanel();
+        if (startGameButton != null)
+            startGameButton.interactable = !showingHardUnlockRequirements &&
+                DifficultySettings.IsDifficultyUnlocked(selectedDifficultyIndex);
     }
 
     private void RefreshDifficultyInfoPanel()
     {
         if (descriptionText == null)
             return;
+        if (showingHardUnlockRequirements)
+        {
+            descriptionText.text = "WIN A RUN ON NORMAL OR MEDIUM TO UNLOCK HARD.";
+            if (difficultyOverviewText != null)
+                difficultyOverviewText.text = "- FINISH WITH MORE THAN 50 WELLNESS";
+            if (difficultySeverityText != null)
+                difficultySeverityText.text = "- HARD UNLOCKS AFTER THE QUALIFYING WIN";
+
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(descriptionText.rectTransform);
+            return;
+        }
+
 
         int optionIndex = GetDifficultyOptionIndex(selectedDifficultyIndex);
         if (optionIndex < 0)
@@ -852,11 +898,19 @@ public class MainMenuController : MonoBehaviour
         if (difficultyPanel != null)
             difficultyPanel.SetActive(true);
 
+        showingHardUnlockRequirements = false;
+        RefreshDifficultyOptionStates();
         RefreshDifficultyInfoPanel();
     }
 
     private void StartGame()
     {
+        if (showingHardUnlockRequirements ||
+            !DifficultySettings.IsDifficultyUnlocked(selectedDifficultyIndex))
+        {
+            return;
+        }
+
         DifficultySettings.ConfigureStats(difficultyStats);
         DifficultySettings.SaveSelectedDifficulty(selectedDifficultyIndex);
         RunPersistence.BeginNewRun(selectedDifficultyIndex);
