@@ -858,7 +858,7 @@ public class CameraScript : MonoBehaviour
         HideAllSystemControls();
 
         bool showLayerHud = layerNumber == 1 || layerNumber == 2;
-        SetLayerHudPanelsVisible(showLayerHud && !layerHudVisibilityDeferred);
+        SetLayerHudPanelsVisible(!layerHudVisibilityDeferred);
         SetPendingInfectionsPanelVisible(layerNumber == 2 && !layerHudVisibilityDeferred);
         if (layersPanelRect != null)
         {
@@ -957,7 +957,7 @@ public class CameraScript : MonoBehaviour
             yield return null;
 
         layerHudVisibilityDeferred = false;
-        SetLayerHudPanelsVisible(selectedLayer == 1 || selectedLayer == 2);
+        SetLayerHudPanelsVisible(true);
         SetPendingInfectionsPanelVisible(selectedLayer == 2);
     }
 
