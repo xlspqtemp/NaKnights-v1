@@ -847,9 +847,12 @@ public class MainMenuController : MonoBehaviour
 
     private void StartNewRun()
     {
-        int difficultyIndex = DifficultySettings.SelectedDifficultyIndex;
-        RunPersistence.BeginNewRun(difficultyIndex);
-        SceneManager.LoadScene(GameSceneName);
+        if (resumePanel != null)
+            resumePanel.SetActive(false);
+        if (difficultyPanel != null)
+            difficultyPanel.SetActive(true);
+
+        RefreshDifficultyInfoPanel();
     }
 
     private void StartGame()
