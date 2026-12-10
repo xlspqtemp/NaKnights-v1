@@ -19,6 +19,7 @@ public sealed class LymphaticTrainingConsoleUI : MonoBehaviour
     private const int BCellTrainingSeconds = 60;
     private const float DefaultModalPanelWidth = 760f;
     private const float DefaultModalPanelHeight = 620f;
+    private const float ModalPanelScale = 1.5f;
     private const float FieldGuideLongPressDurationSeconds = 0.6f;
     private const float FieldGuideLongPressMovementThreshold = 40f;
     private const float VariantModalPanelHeight = 700f;
@@ -578,6 +579,7 @@ public sealed class LymphaticTrainingConsoleUI : MonoBehaviour
         RectTransform panelRect = panelObject.GetComponent<RectTransform>();
         SetRect(panelRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             Vector2.zero, new Vector2(width, height));
+        panelRect.localScale = Vector3.one * ModalPanelScale;
         Image panelImage = panelObject.GetComponent<Image>();
         panelImage.color = ModalPanelColor;
         panelImage.raycastTarget = true;

@@ -266,8 +266,13 @@ public sealed class GameplayTutorial : MonoBehaviour
     {
         titleLabel.text = StepTitles[currentStep];
         string stepBody = StepBodies[currentStep];
-        if (Application.platform == RuntimePlatform.Android)
-            stepBody = stepBody.Replace("Right-click", "Long press");
+        if (Application.isMobilePlatform)
+        {
+            stepBody = stepBody.Replace("Right-click", "Long-press")
+                .Replace("right-click", "long-press")
+                .Replace("Click ", "Tap ")
+                .Replace("click ", "tap ");
+        }
         bodyLabel.text = stepBody;
         stepLabel.text = $"{currentStep + 1}/{StepBodies.Length}";
         Color accent = StepAccents[currentStep];

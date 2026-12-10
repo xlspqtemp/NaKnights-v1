@@ -849,6 +849,18 @@ public sealed class TutorialManager : MonoBehaviour
                string.Equals(steps[currentStepIndex].actionId, actionId, StringComparison.Ordinal);
     }
 
+    private static string AdaptPointerInstructions(string instruction)
+    {
+        if (!Application.isMobilePlatform || string.IsNullOrEmpty(instruction))
+            return instruction;
+
+        return instruction.Replace("Right-click", "Long-press")
+            .Replace("right-click", "long-press")
+            .Replace("Click ", "Tap ")
+            .Replace("click ", "tap ");
+    }
+
+
     private void RunStepEntryAction(TutorialStep step)
     {
         if (step == null)
@@ -1168,7 +1180,8 @@ public sealed class TutorialManager : MonoBehaviour
         RevealTargetGroup("lymphaticBatchConsole");
         if (bodyLabel != null)
         {
-            bodyLabel.text = "Your Neutrophil batch is ready. Right-click its slot, select NEUTROPHIL, then click the infection icon to deploy it. The bacteria must be cleared before you can continue.";
+            bodyLabel.text = AdaptPointerInstructions(
+                "Your Neutrophil batch is ready. Right-click its slot, select NEUTROPHIL, then click the infection icon to deploy it. The bacteria must be cleared before you can continue.");
             ResizePanelToBodyContent();
         }
 
@@ -1305,9 +1318,10 @@ public sealed class TutorialManager : MonoBehaviour
             titleLabel.text = step.title ?? string.Empty;
         if (bodyLabel != null)
         {
-            bodyLabel.text = IsCurrentAction("clearTutorialBacteria") && tutorialBacteriaBatchPrepared
+            string stepBody = IsCurrentAction("clearTutorialBacteria") && tutorialBacteriaBatchPrepared
                 ? "Your Neutrophil batch is ready. Right-click its slot, select NEUTROPHIL, then click the infection icon to deploy it. The bacteria must be cleared before you can continue."
                 : step.body ?? string.Empty;
+            bodyLabel.text = AdaptPointerInstructions(stepBody);
             bodyLabel.enableAutoSizing = false;
             bodyLabel.fontSize = bodyFontSize;
         }

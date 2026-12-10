@@ -112,7 +112,7 @@ internal static class LayerSelectionHUD
     };
     private static readonly GameplayHintEntry[] CirculatoryHints =
     {
-        new GameplayHintEntry("Right-click a Neutrophil to change its unit type.", "UI/WBC HEADSHOT ICON"),
+        new GameplayHintEntry(GetNeutrophilVariantHintMessage(), "UI/WBC HEADSHOT ICON"),
         new GameplayHintEntry("Use Follow to track your units.", "UI/Follow command icon White"),
         new GameplayHintEntry("Use Abort Target to cancel a unit's current pathogen target.", "UI/Abort target icon Yellow"),
         new GameplayHintEntry("Use Destroy Batch to remove the current unit batch.", "UI/Destroy batches icon"),
@@ -734,9 +734,16 @@ internal static class LayerSelectionHUD
         return hints != null ? hints.Length : 0;
     }
 
+    private static string GetNeutrophilVariantHintMessage()
+    {
+        return Application.isMobilePlatform
+            ? "Long-press a ready Neutrophil batch slot to choose its variant."
+            : "Right-click a ready Neutrophil batch slot to choose its variant.";
+    }
+
     private static string GetFieldGuideHintMessage()
     {
-        return Application.platform == RuntimePlatform.Android
+        return Application.isMobilePlatform
             ? "Long press any unit to open its field guide."
             : "Right-click any unit to open its field guide.";
     }
