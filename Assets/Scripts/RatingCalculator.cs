@@ -68,7 +68,7 @@ public static class RatingCalculator
 
         float infectionMultiplier = GetInfectionCountMultiplier(snapshot);
         float wellnessScore = CalculateWellnessScore(snapshot);
-        float responsivenessScore = CalculateResponsivenessScore(snapshot, config) * infectionMultiplier;
+        float responsivenessScore = CalculateResponsivenessScore(snapshot);
         float neglectScore = CalculateNeglectScore(snapshot, config) * infectionMultiplier;
         float efficiencyScore = CalculateEfficiencyScore(snapshot);
         float defenseScore = CalculateDefenseScore(snapshot);
@@ -139,33 +139,14 @@ public static class RatingCalculator
         return Mathf.Clamp01(0.6f * averageWellness + 0.4f * finalWellness);
     }
 
-    private static float CalculateResponsivenessScore(RunStats.RatingSnapshot snapshot, RatingConfig config)
+    private static float CalculateResponsivenessScore(RunStats.RatingSnapshot snapshot)
     {
-        if (snapshot == null || snapshot.infections == null || snapshot.infections.Count == 0)
-            return 1f;
+        if (snapshot == null || snapshot.pathogensSpawned <= 0)
+            return 0f;
 
-        float totalScore = 0f;
-        float fullMarksSeconds = Mathf.Max(0f, config.fullMarksResponseSeconds);
-        float zeroMarksSeconds = Mathf.Max(fullMarksSeconds, config.zeroMarksResponseSeconds);
-        for (int index = 0; index < snapshot.infections.Count; index++)
-        {
-            RunStats.InfectionRecord infection = snapshot.infections[index];
-            float infectionScore = 0f;
-            if (infection != null && infection.firstDeploymentGameMinutes >= 0f)
-            {
-                // RunStats stores game-minute precision, so this is a minute-resolution estimate.
-                float responseSeconds = Mathf.Max(0f,
-                    (infection.firstDeploymentGameMinutes - infection.spawnGameMinutes) * 60f);
-                if (responseSeconds <= fullMarksSeconds)
-                    infectionScore = 1f;
-                else if (responseSeconds < zeroMarksSeconds && zeroMarksSeconds > fullMarksSeconds)
-                    infectionScore = 1f - (responseSeconds - fullMarksSeconds) / (zeroMarksSeconds - fullMarksSeconds);
-            }
-            totalScore += Mathf.Clamp01(infectionScore);
-        }
-
-        return Mathf.Clamp01(totalScore / snapshot.infections.Count);
+        return Mathf.Clamp01((float)snapshot.pathogensRespondedTo / snapshot.pathogensSpawned);
     }
+
 
     private static float CalculateNeglectScore(RunStats.RatingSnapshot snapshot, RatingConfig config)
     {

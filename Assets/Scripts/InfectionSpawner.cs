@@ -842,6 +842,9 @@ public sealed class InfectionSpawner : MonoBehaviour
 
     private static InfectionSpawner activeInstance;
 
+    /// <summary>Gets the active infection spawner for run-level pathogen metrics.</summary>
+    public static InfectionSpawner Instance => activeInstance;
+
     /// <summary>Gets whether the squad destination prompt is currently shown.</summary>
     public static bool IsSquadPromptVisible => activeInstance != null &&
         activeInstance.promptBannerObject != null && activeInstance.promptBannerObject.activeSelf &&

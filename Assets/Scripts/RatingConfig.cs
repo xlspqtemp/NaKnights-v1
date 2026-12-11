@@ -11,10 +11,6 @@ public sealed class RatingConfig : ScriptableObject
     [Range(0f, 1f)] public float efficiencyWeight = 0.15f;
     [Range(0f, 1f)] public float defenseWeight = 0.15f;
 
-    [Header("Response Time Bounds (Game Seconds)")]
-    [Min(0f)] public float fullMarksResponseSeconds = 20f;
-    [Min(0f)] public float zeroMarksResponseSeconds = 90f;
-
     [Header("Neglect Scale")]
     [Min(0f)] public float neglectScalePerInfection = 3f;
     [Min(0f)] public float neglectScalePerEscalation = 2f;
@@ -48,13 +44,13 @@ public sealed class RatingConfig : ScriptableObject
     private void PrintSampleRatingLetters()
     {
         const float targetDays = 14f;
-        PrintSample("Excellent", CreateSample(14f, 98f, 96f, 10f, 0, 0, 5, 0, 5, 5, 1f), targetDays);
-        PrintSample("Good", CreateSample(12f, 82f, 76f, 50f, 1, 2, 4, 2, 4, 3, 0.8f), targetDays);
-        PrintSample("Average", CreateSample(9f, 68f, 61f, 60f, 2, 2, 3, 4, 3, 2, 0.6f), targetDays);
-        PrintSample("Poor", CreateSample(5f, 38f, 32f, 85f, 3, 5, 1, 12, 4, 1, 0.3f), targetDays);
-        PrintSample("Terrible", CreateSample(1f, 10f, 5f, 90f, 5, 5, 0, 0, 0, 0, 0.05f), targetDays);
-        PrintSample("Died on day 3", CreateSample(2f, 18f, 0f, 90f, 3, 5, 1, 5, 2, 0, 0.1f), targetDays);
-        PrintSample("Died instantly", CreateSample(0f, 100f, 100f, 0f, 0, 0, 5, 0, 5, 5, 1f), targetDays);
+        PrintSample("Excellent", CreateSample(14f, 98f, 96f, 5, 0, 0, 5, 0, 5, 5, 1f), targetDays);
+        PrintSample("Good", CreateSample(12f, 82f, 76f, 4, 1, 2, 4, 2, 4, 3, 0.8f), targetDays);
+        PrintSample("Average", CreateSample(9f, 68f, 61f, 3, 2, 2, 3, 4, 3, 2, 0.6f), targetDays);
+        PrintSample("Poor", CreateSample(5f, 38f, 32f, 1, 3, 5, 1, 12, 4, 1, 0.3f), targetDays);
+        PrintSample("Terrible", CreateSample(1f, 10f, 5f, 0, 5, 5, 0, 0, 0, 0, 0.05f), targetDays);
+        PrintSample("Died on day 3", CreateSample(2f, 18f, 0f, 0, 3, 5, 1, 5, 2, 0, 0.1f), targetDays);
+        PrintSample("Died instantly", CreateSample(0f, 100f, 100f, 5, 0, 0, 5, 0, 5, 5, 1f), targetDays);
     }
 
     private void PrintSample(string scenario, RunStats.RatingSnapshot snapshot, float targetDays)
@@ -67,7 +63,7 @@ public sealed class RatingConfig : ScriptableObject
         float daysSurvived,
         float averageWellness,
         float finalWellness,
-        float responseSeconds,
+        int respondedPathogenCount,
         int unresolvedDaysPerInfection,
         int escalationCount,
         int matchedDeploymentCount,
@@ -83,6 +79,8 @@ public sealed class RatingConfig : ScriptableObject
         {
             daysSurvived = daysSurvived,
             finalWellness = finalWellness,
+            pathogensSpawned = infectionCount,
+            pathogensRespondedTo = Mathf.Clamp(respondedPathogenCount, 0, infectionCount),
             digestiveBarrierUptimeFraction = barrierUptime,
             respiratoryBarrierUptimeFraction = barrierUptime,
             woundRepairQteAttempts = qteAttempts,
@@ -91,15 +89,11 @@ public sealed class RatingConfig : ScriptableObject
 
         for (int infectionIndex = 0; infectionIndex < infectionCount; infectionIndex++)
         {
-            bool deployed = infectionIndex < deploymentsCount;
             snapshot.infections.Add(new RunStats.InfectionRecord
             {
                 pathogenName = "Sample Pathogen " + (infectionIndex + 1),
                 pathogenType = "Bacterial",
                 spawnGameMinutes = 0f,
-                firstDeploymentGameMinutes = deployed && infectionIndex < matchedDeploymentCount
-                    ? responseSeconds / 60f
-                    : deployed ? responseSeconds / 60f : -1f,
                 escalated = infectionIndex < escalationCount,
                 daysUnresolved = unresolvedDaysPerInfection
             });

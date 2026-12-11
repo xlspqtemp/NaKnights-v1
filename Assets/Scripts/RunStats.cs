@@ -52,6 +52,8 @@ public sealed class RunStats : MonoBehaviour
     {
         public float daysSurvived;
         public float finalWellness;
+        public int pathogensSpawned;
+        public int pathogensRespondedTo;
         public float supplySpent;
         public int woundRepairQteAttempts;
         public int woundRepairQteSuccesses;
@@ -116,10 +118,13 @@ public sealed class RunStats : MonoBehaviour
             return null;
 
         InitializeRunClock();
+        InfectionSpawner infectionSpawner = InfectionSpawner.Instance;
         RatingSnapshot snapshot = new RatingSnapshot
         {
             daysSurvived = Mathf.Max(0f, (GetGameTimeMinutes() - runStartGameMinutes) / MinutesPerGameDay),
             finalWellness = wellnessManager != null ? wellnessManager.CurrentWellness : 0f,
+            pathogensSpawned = infectionSpawner != null ? infectionSpawner.pathogensSpawned : 0,
+            pathogensRespondedTo = infectionSpawner != null ? infectionSpawner.pathogensRespondedTo : 0,
             supplySpent = run.supplySpent,
             woundRepairQteAttempts = run.woundRepairQteAttempts,
             woundRepairQteSuccesses = run.woundRepairQteSuccesses,
