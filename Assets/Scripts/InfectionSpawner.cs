@@ -201,6 +201,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private int hoursUntilNextInfectionSpawn;
     private bool infectionSpawnTimerInitialized;
     private int infectionsSpawnedToday;
+    public int pathogensSpawned { get; private set; }
     private int infectionSpawnDay = -1;
     private bool tutorialViralIsolationActive;
     private InfectionMarker isolatedTutorialViralMarker;
@@ -389,6 +390,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         save.infectionSpawnHoursRemaining = hoursUntilNextInfectionSpawn;
         save.infectionSpawnTimerInitialized = infectionSpawnTimerInitialized;
         save.infectionsSpawnedToday = infectionsSpawnedToday;
+        save.pathogensSpawned = pathogensSpawned;
         save.infectionSpawnDay = infectionSpawnDay;
         save.infections.Clear();
         foreach (InfectionMarker marker in activeInfectionMarkers)
@@ -503,6 +505,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         hoursUntilNextInfectionSpawn = Mathf.Max(1, save.infectionSpawnHoursRemaining);
         infectionSpawnTimerInitialized = save.infectionSpawnTimerInitialized;
         infectionsSpawnedToday = Mathf.Max(0, save.infectionsSpawnedToday);
+        pathogensSpawned = Mathf.Max(0, save.pathogensSpawned);
         infectionSpawnDay = save.infectionSpawnDay;
         RefreshLeukocyteSupplyBar();
         restoredRunStatsBindings.Clear();
@@ -617,7 +620,7 @@ public sealed class InfectionSpawner : MonoBehaviour
                 Destroy(visual);
         }
         if (marker.threatVisuals.Count < savedMarker.threatVisuals.Count)
-            SpawnInfectionThreatVisuals(marker, savedMarker.threatVisuals.Count - marker.threatVisuals.Count);
+            SpawnInfectionThreatVisuals(marker, savedMarker.threatVisuals.Count - marker.threatVisuals.Count, false);
 
         int count = Mathf.Min(marker.threatVisuals.Count, savedMarker.threatVisuals.Count);
         for (int index = 0; index < count; index++)
@@ -1645,6 +1648,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private void Awake()
     {
         activeInstance = this;
+        pathogensSpawned = 0;
         isOxygenBuffActive = false;
         infectionEntries = CreateDefaultInfectionEntries();
         infectionAudioSource = GetComponent<AudioSource>();
@@ -6701,7 +6705,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     }
 
 
-    private int SpawnInfectionThreatVisuals(InfectionMarker marker, int spawnCount)
+    private int SpawnInfectionThreatVisuals(InfectionMarker marker, int spawnCount, bool countTowardRunTotal = true)
     {
         int spawnedCount = 0;
         if (marker == null || spawnCount <= 0)
@@ -6735,6 +6739,8 @@ public sealed class InfectionSpawner : MonoBehaviour
             }
 
             GameObject visual = Instantiate(bacteriaPrefab, spawnHit.position, Quaternion.identity);
+            if (countTowardRunTotal)
+                pathogensSpawned++;
             PathogenWanderController wanderController = visual.GetComponent<PathogenWanderController>();
             bool canNavigate = wanderController == null ||
                 wanderController.Initialize(marker.infection.pathogenType, spawnHit.position);

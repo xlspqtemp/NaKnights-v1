@@ -36,6 +36,7 @@ public sealed class RunSaveData
     public int infectionSpawnHoursRemaining;
     public bool infectionSpawnTimerInitialized;
     public int infectionsSpawnedToday;
+    public int pathogensSpawned;
     public int infectionSpawnDay;
     public float headshotCooldownRemaining;
     public List<InfectionSaveData> infections = new List<InfectionSaveData>();
