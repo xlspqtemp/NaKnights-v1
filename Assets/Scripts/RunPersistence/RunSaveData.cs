@@ -37,6 +37,7 @@ public sealed class RunSaveData
     public bool infectionSpawnTimerInitialized;
     public int infectionsSpawnedToday;
     public int pathogensSpawned;
+    public int pathogensRespondedTo;
     public int infectionSpawnDay;
     public float headshotCooldownRemaining;
     public List<InfectionSaveData> infections = new List<InfectionSaveData>();
@@ -93,6 +94,7 @@ public sealed class InfectionSaveData
     public bool allWavesCleared;
     public bool waveIndicatorUnlocked;
     public bool threatVisualsDespawned;
+    public bool targetHasBeenRespondedTo;
     public List<UnitSaveData> threatVisuals = new List<UnitSaveData>();
 }
 
@@ -104,6 +106,7 @@ public sealed class UnitSaveData
     public float currentHp;
     public float maxHp;
     public bool active;
+    public bool hasBeenRespondedTo;
     public bool arrived;
     public Vector3 destination;
     public bool hasDestination;

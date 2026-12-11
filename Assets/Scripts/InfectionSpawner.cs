@@ -202,6 +202,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     private bool infectionSpawnTimerInitialized;
     private int infectionsSpawnedToday;
     public int pathogensSpawned { get; private set; }
+    public int pathogensRespondedTo { get; private set; }
     private int infectionSpawnDay = -1;
     private bool tutorialViralIsolationActive;
     private InfectionMarker isolatedTutorialViralMarker;
@@ -391,6 +392,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         save.infectionSpawnTimerInitialized = infectionSpawnTimerInitialized;
         save.infectionsSpawnedToday = infectionsSpawnedToday;
         save.pathogensSpawned = pathogensSpawned;
+        save.pathogensRespondedTo = pathogensRespondedTo;
         save.infectionSpawnDay = infectionSpawnDay;
         save.infections.Clear();
         foreach (InfectionMarker marker in activeInfectionMarkers)
@@ -444,7 +446,8 @@ public sealed class InfectionSpawner : MonoBehaviour
                 currentWaveSpawnedCount = marker.currentWaveSpawnedCount,
                 allWavesCleared = marker.allWavesCleared,
                 waveIndicatorUnlocked = marker.waveIndicatorUnlocked,
-                threatVisualsDespawned = marker.threatVisualsDespawned
+                threatVisualsDespawned = marker.threatVisualsDespawned,
+                targetHasBeenRespondedTo = marker.targetHasBeenRespondedTo
             };
             if (marker.infection.preferredBodyParts != null)
                 savedMarker.preferredBodyParts.AddRange(marker.infection.preferredBodyParts);
@@ -506,6 +509,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         infectionSpawnTimerInitialized = save.infectionSpawnTimerInitialized;
         infectionsSpawnedToday = Mathf.Max(0, save.infectionsSpawnedToday);
         pathogensSpawned = Mathf.Max(0, save.pathogensSpawned);
+        pathogensRespondedTo = Mathf.Max(0, save.pathogensRespondedTo);
         infectionSpawnDay = save.infectionSpawnDay;
         RefreshLeukocyteSupplyBar();
         restoredRunStatsBindings.Clear();
@@ -568,6 +572,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             marker.allWavesCleared = savedMarker.allWavesCleared;
             marker.waveIndicatorUnlocked = savedMarker.waveIndicatorUnlocked;
             marker.threatVisualsDespawned = savedMarker.threatVisualsDespawned;
+            marker.targetHasBeenRespondedTo = savedMarker.targetHasBeenRespondedTo;
             RestoreThreatVisuals(marker, savedMarker);
             if (marker.isContained)
                 SpawnContainedDendriticCell(marker);
@@ -723,6 +728,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     {
         Health health = unit.GetComponent<Health>();
         NavMeshAgent agent = unit.GetComponent<NavMeshAgent>();
+        PathogenResponseState responseState = unit.GetComponent<PathogenResponseState>();
         return new UnitSaveData
         {
             position = unit.transform.position,
@@ -730,6 +736,7 @@ public sealed class InfectionSpawner : MonoBehaviour
             currentHp = health != null ? health.CurrentHp : 0f,
             maxHp = health != null ? health.MaxHp : 0f,
             active = unit.activeSelf,
+            hasBeenRespondedTo = responseState != null && responseState.hasBeenRespondedTo,
             hasDestination = agent != null && agent.enabled && agent.hasPath,
             destination = agent != null && agent.enabled && agent.hasPath ? agent.destination : unit.transform.position,
             attackCooldownRemaining = 0f,
@@ -743,6 +750,9 @@ public sealed class InfectionSpawner : MonoBehaviour
     {
         if (unit == null || savedUnit == null)
             return;
+        PathogenResponseState responseState = unit.GetComponent<PathogenResponseState>();
+        if (responseState != null)
+            responseState.hasBeenRespondedTo = savedUnit.hasBeenRespondedTo;
         NavMeshAgent agent = unit.GetComponent<NavMeshAgent>();
         if (agent != null && agent.enabled)
         {
@@ -976,7 +986,26 @@ public sealed class InfectionSpawner : MonoBehaviour
         if (marker == null || marker.isRemoving || !activeInfectionMarkers.Contains(marker))
             return;
 
+        marker.targetHasBeenRespondedTo = true;
+        foreach (GameObject pathogen in marker.threatVisuals)
+            MarkPathogenRespondedTo(pathogen);
+
         OnInfectionResponded?.Invoke(marker);
+    }
+
+    private void MarkPathogenRespondedTo(GameObject pathogen)
+    {
+        if (pathogen == null)
+            return;
+
+        PathogenResponseState responseState = pathogen.GetComponent<PathogenResponseState>();
+        if (responseState == null)
+            responseState = pathogen.AddComponent<PathogenResponseState>();
+        if (responseState.hasBeenRespondedTo)
+            return;
+
+        responseState.hasBeenRespondedTo = true;
+        pathogensRespondedTo++;
     }
 
     /// <summary>Shortens a contained viral's remaining wait after a valid macrophage or neutrophil dispatch.</summary>
@@ -1548,6 +1577,7 @@ public sealed class InfectionSpawner : MonoBehaviour
         public int unresolvedDays;
         public bool wasBarrierMutated;
         public bool wellnessGainAwardedOnResolve;
+        public bool targetHasBeenRespondedTo;
         public Vector3 worldPosition;
         public int vesselSpawnPointIndex;
         public int currentWaveNumber;
@@ -1649,6 +1679,7 @@ public sealed class InfectionSpawner : MonoBehaviour
     {
         activeInstance = this;
         pathogensSpawned = 0;
+        pathogensRespondedTo = 0;
         isOxygenBuffActive = false;
         infectionEntries = CreateDefaultInfectionEntries();
         infectionAudioSource = GetComponent<AudioSource>();
@@ -6739,8 +6770,15 @@ public sealed class InfectionSpawner : MonoBehaviour
             }
 
             GameObject visual = Instantiate(bacteriaPrefab, spawnHit.position, Quaternion.identity);
+            PathogenResponseState responseState = visual.GetComponent<PathogenResponseState>();
+            if (responseState == null)
+                responseState = visual.AddComponent<PathogenResponseState>();
             if (countTowardRunTotal)
+            {
                 pathogensSpawned++;
+                if (marker.targetHasBeenRespondedTo)
+                    MarkPathogenRespondedTo(visual);
+            }
             PathogenWanderController wanderController = visual.GetComponent<PathogenWanderController>();
             bool canNavigate = wanderController == null ||
                 wanderController.Initialize(marker.infection.pathogenType, spawnHit.position);
